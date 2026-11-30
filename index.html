@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07140e">
+<title>Guiñote · Mesa aragonesa</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<noscript><div class="noscript">Este juego necesita JavaScript activado para poder jugar.</div></noscript>
+
+<!-- Símbolos SVG reutilizables: palos, iconos y reversos -->
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="sym-oros" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="12" cy="12" r="7.1" fill="none" stroke="currentColor" stroke-width=".8" opacity=".65"/>
+      <circle cx="12" cy="12" r="5.7" fill="currentColor" opacity=".13"/>
+      <path d="M12 6.7l1.38 3.44 3.7.33-2.8 2.42.84 3.63L12 14.75l-3.12 1.77.84-3.63-2.8-2.42 3.7-.33z" fill="currentColor"/>
+      <circle cx="12" cy="12" r="1.1" fill="currentColor" opacity=".55"/>
+    </symbol>
+    <symbol id="sym-copas" viewBox="0 0 24 24">
+      <path d="M7.1 3.1h9.8c0 5.25-2 8.15-4.9 8.15S7.1 8.35 7.1 3.1z" fill="currentColor" opacity=".17" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 11.25v6.1" stroke="currentColor" stroke-width="1.4"/>
+      <path d="M8.1 20.7h7.8M9.6 17.55h4.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      <path d="M10.15 5.6h3.7" stroke="currentColor" stroke-width=".9" opacity=".65"/>
+      <path d="M11.35 2.1h1.3v1.9h-1.3z" fill="currentColor"/>
+      <path d="M11.05 2.8h1.9v.5h-1.9z" fill="currentColor"/>
+    </symbol>
+    <symbol id="sym-espadas" viewBox="0 0 24 24">
+      <path d="M12 1.5l1.8 2.5-1.15 10.5h-1.3L10.2 4z" fill="currentColor" opacity=".17" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M12 4.1v10.1" stroke="currentColor" stroke-width="1.1"/>
+      <path d="M7.1 14.9h9.8" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+      <path d="M12 14.9v5.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+      <circle cx="12" cy="21.2" r="1.25" fill="currentColor"/>
+      <path d="M8.05 19.25l.85 2M15.95 19.25l-.85 2" stroke="currentColor" stroke-width="1" opacity=".65"/>
+    </symbol>
+    <symbol id="sym-bastos" viewBox="0 0 24 24">
+      <path d="M4.55 20.85L19 6.1" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/>
+      <path d="M7.2 18.2l-1.75-1.8M10.15 15.2l-1.75-1.8M13.1 12.2l-1.75-1.8M16.05 9.2l-1.75-1.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+      <path d="M9.15 13.05l1.85-1.85M12.1 10.05l1.85-1.85M15.05 7.05l1.85-1.85" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" opacity=".6"/>
+      <circle cx="5.15" cy="21.25" r="1.1" fill="currentColor"/>
+      <circle cx="19.7" cy="6.55" r="1.1" fill="currentColor"/>
+    </symbol>
+    <symbol id="ico-card" viewBox="0 0 16 20">
+      <rect x="1.3" y="1.3" width="13.4" height="17.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/>
+      <path d="M5 5h6M5 8h6M5 11h4" stroke="currentColor" stroke-width="1" opacity=".55" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============================ BARRA SUPERIOR ============================ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-seal" aria-hidden="true">G</div>
+    <div class="brand-text">
+      <h1>GUIÑOTE</h1>
+      <p>Mesa aragonesa · 4 jugadores</p>
+    </div>
+  </div>
+
+  <div class="scoreboard" aria-label="Marcador de la partida" title="Puntos de la mano actual y piedras ganadas">
+    <div class="score-row us">
+      <span class="team-name">Nosotros</span>
+      <span class="stones" id="stonesUs" aria-hidden="true"></span>
+      <span class="score-pts"><b id="ptsUs">0</b><small>pts</small></span>
+    </div>
+    <div class="score-row them">
+      <span class="team-name">Rivales</span>
+      <span class="stones" id="stonesThem" aria-hidden="true"></span>
+      <span class="score-pts"><b id="ptsThem">0</b><small>pts</small></span>
+    </div>
+    <div class="score-target">Primero a <b>5</b> piedras</div>
+  </div>
+
+  <div class="top-actions">
+    <button class="btn primary" id="btnNewMatch" type="button">Nueva partida</button>
+    <button class="btn" id="btnNewHand" type="button">Nueva mano</button>
+    <button class="btn ghost" id="btnReset" type="button">Reiniciar</button>
+    <button class="btn icon-toggle" id="btnAnimations" type="button" aria-pressed="true" title="Activar o desactivar animaciones">
+      <span class="mini-dot" aria-hidden="true"></span><span>Animaciones</span>
+    </button>
+    <button class="btn ghost" id="btnRules" type="button">Reglas</button>
+  </div>
+</header>
+
+<!-- ============================ MESA Y LATERAL ============================ -->
+<main class="layout">
+  <section class="table-column" aria-label="Mesa de juego">
+    <div class="table-frame">
+      <div class="felt" id="felt">
+        <div class="felt-deco" aria-hidden="true"></div>
+
+        <div class="seat seat-top" id="seat-top"></div>
+        <div class="seat seat-left" id="seat-left"></div>
+        <div class="seat seat-right" id="seat-right"></div>
+
+        <div class="stock-area" id="stockArea" aria-label="Mazo de robo y triunfo"></div>
+
+        <div class="status-banner" id="statusBanner" role="status" aria-live="polite">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span class="status-main" id="statusMain">La mesa está lista</span>
+          <span class="status-sub" id="statusSub">Pulsa «Nueva partida»</span>
+        </div>
+
+        <div class="trick-area" id="trickArea" aria-label="Baza actual"></div>
+
+        <div class="seat seat-bottom" id="seat-bottom">
+          <div class="human-bar" id="humanBar"></div>
+          <div class="hand" id="humanHand" aria-label="Tus cartas"></div>
+        </div>
+
+        <div class="table-toast" id="tableToast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="sidebar" aria-label="Información de la partida">
+    <section class="panel">
+      <header class="panel-head">
+        <h2>La mesa</h2>
+        <span class="panel-chip" id="phaseChip">En espera</span>
+      </header>
+      <div class="phase-box">
+        <div class="phase-trump" id="sidebarTrump"></div>
+        <div class="phase-copy">
+          <strong id="trumpName">Sin triunfo</strong>
+          <span id="phaseText">Pulsa «Nueva partida» para sentarte a la mesa.</span>
+        </div>
+      </div>
+      <div class="table-meta" id="tableMeta"></div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Tanteo</h2>
+        <span class="panel-chip" id="handNoChip">Mano 0</span>
+      </header>
+      <div class="tanteo" id="tanteo"></div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Últimas bazas</h2>
+        <span class="panel-chip" id="trickCountChip">0 / 10</span>
+      </header>
+      <div class="history" id="history">
+        <p class="history-empty">Aún no se ha jugado ninguna baza.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Registro</h2>
+        <button class="tiny-link" id="btnClearLog" type="button">Limpiar</button>
+      </header>
+      <div class="log" id="log">
+        <p class="log-empty">Sin jugadas todavía.</p>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<!-- ============================ MODALES ============================ -->
+<div class="overlay" id="overlayConfirm" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-icon" aria-hidden="true">!</div>
+    <h2 id="confirmTitle">¿Continuar?</h2>
+    <p id="confirmText"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="confirmCancel" type="button">Cancelar</button>
+      <button class="btn danger" id="confirmOk" type="button">Continuar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayResult" aria-hidden="true">
+  <div class="modal result-modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+    <div class="result-eyebrow" id="resultEyebrow">Mano 1</div>
+    <h2 class="result-title" id="resultTitle">Resultado</h2>
+    <p class="result-sub" id="resultSub"></p>
+    <div class="result-score-label" id="resultScoreLabel">Puntos de la mano</div>
+    <div class="result-score" id="resultScore"></div>
+    <div class="result-stones" id="resultStones"></div>
+    <div class="result-actions" id="resultActions"></div>
+    <div class="auto-next" id="autoNext"><div class="auto-bar"></div><span id="autoNextText">Siguiente mano en 5 s</span></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayRules" aria-hidden="true">
+  <div class="modal rules-modal" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" tabindex="-1">
+    <button class="modal-close" id="rulesCloseTop" type="button" aria-label="Cerrar las reglas">×</button>
+    <div class="result-eyebrow">Reglas de la mesa</div>
+    <h2 id="rulesTitle">Guiñote aragonés</h2>
+    <p class="rules-lead">Cuatro jugadores, dos parejas y 40 cartas. Tú juegas al sur con Nuria al norte; Bruno y Carla son la pareja rival. Se juega en sentido horario y gana la pareja que antes reúne <strong>5 piedras</strong> (manos ganadas).</p>
+
+    <div class="rules-grid">
+      <div class="rule-block">
+        <h3>La baraja</h3>
+        <p>Baraja española de 40 cartas: oros, copas, espadas y bastos. Diez cartas por palo: As, 2, 3, 4, 5, 6, 7, Sota, Caballo y Rey. No hay ochos ni nueves.</p>
+        <table class="value-table">
+          <thead><tr><th>Carta</th><th>Puntos</th><th>Fuerza</th></tr></thead>
+          <tbody>
+            <tr><td>As</td><td>11</td><td>1.ª</td></tr>
+            <tr><td>Tres</td><td>10</td><td>2.ª</td></tr>
+            <tr><td>Rey</td><td>4</td><td>3.ª</td></tr>
+            <tr><td>Caballo</td><td>3</td><td>4.ª</td></tr>
+            <tr><td>Sota</td><td>2</td><td>5.ª</td></tr>
+            <tr><td>7, 6, 5, 4, 2</td><td>0</td><td>6.ª a 10.ª</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="rule-block">
+        <h3>Reparto y triunfo</h3>
+        <p>Se reparten 6 cartas a cada jugador. La siguiente carta se gira y marca el palo de triunfo; queda boca arriba bajo el mazo y será la última carta en robarse. El resto forma el mazo de robo.</p>
+        <p>Sale el jugador situado a la derecha del repartidor. El ganador de cada baza roba primero y sale en la baza siguiente.</p>
+      </div>
+
+      <div class="rule-block">
+        <h3>Fase libre (quedan cartas)</h3>
+        <p>Durante las cuatro primeras bazas, cada jugador puede jugar <strong>la carta que quiera</strong>, sin obligación de asistir, montar ni fallar. Es la fase de descarte: se sueltan blancas y se guardan triunfos y guiñotes.</p>
+        <p>Gana la baza la carta más alta del palo de salida, salvo que haya triunfo, en cuyo caso gana el triunfo más alto.</p>
+      </div>
+
+      <div class="rule-block">
+        <h3>Arrastre (mazo agotado)</h3>
+        <p>Al agotarse el mazo cambian las obligaciones:</p>
+        <ul>
+          <li><strong>Asistir:</strong> si tienes el palo de salida, debes jugarlo.</li>
+          <li><strong>Montar:</strong> si vas a asistir y puedes superar la carta que gana, debes hacerlo.</li>
+          <li><strong>Fallar:</strong> si no tienes el palo, debes jugar triunfo si con él superas la baza.</li>
+          <li><strong>Pisar:</strong> si ya hay un triunfo en la mesa, tu triunfo debe superarlo para poder jugarlo.</li>
+          <li>Si tu pareja va ganando, solo estás obligado a asistir; no hace falta montar ni fallar.</li>
+          <li>Si no puedes asistir ni superar con triunfo, juegas la carta que quieras.</li>
+        </ul>
+      </div>
+
+      <div class="rule-block">
+        <h3>Puntuación</h3>
+        <p>Las cartas ganadas suman su valor. La última baza añade <strong>10 puntos</strong> (las «diez de últimas»). En total hay 130 puntos por mano: 120 de cartas + 10 de últimas.</p>
+        <p>Gana la mano la pareja con más puntos. Si hay empate a 65, se la lleva quien ganó la última baza.</p>
+      </div>
+
+      <div class="rule-block">
+        <h3>Partida y variantes de esta mesa</h3>
+        <p>La partida se juega a <strong>5 piedras</strong>: cada mano ganada suma una piedra. El repartidor rota en cada mano.</p>
+        <p>Esta mesa no usa cantes de 20/40 ni el cambio del siete de triunfo, para que el tanteo sea exactamente el indicado: 120 puntos de cartas + 10 de últimas. La jerarquía y los valores son los de estas reglas (Caballo por encima de Sota).</p>
+      </div>
+    </div>
+
+    <div class="rules-foot">
+      <b>Controles:</b> haz clic en una carta legal para jugarla. Las cartas atenuadas no se pueden jugar en ese momento; pasa el cursor por encima para ver el motivo. Puedes desactivar las animaciones desde la barra superior.
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" id="rulesClose" type="button">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/cards.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+# Guiñote · Mesa aragonesa
+
+Juego completo de **guiñote** para un jugador humano contra tres inteligencias artificiales.
+Está hecho con **HTML5, CSS3 y JavaScript vanilla**, sin frameworks, sin dependencias externas
+y sin necesidad de compilar ni de levantar un servidor.
+
+## Cómo jugar
+
+Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edge o Safari).
+
+- Haz clic en una carta legal de tu mano para jugarla.
+- Las cartas atenuadas no son legales en ese momento; al pulsarlas se explica el motivo.
+- La IA juega sola, con una pequeña pausa entre cartas.
+- Al terminar una mano, el resultado aparece durante 5 segundos y después se reparte la siguiente.
+- La partida se gana al reunir **5 piedras** (manos ganadas).
+
+## Controles
+
+| Botón | Acción |
+|---|---|
+| **Nueva partida** | Empieza una partida nueva. Pide confirmación si hay una en curso. |
+| **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. |
+| **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. |
+| **Animaciones** | Activa o desactiva las animaciones (el punto verde/rojo indica el estado). |
+| **Reglas** | Abre el reglamento de la mesa y las variantes elegidas. |
+
+## Reglas implementadas
+
+Se sigue el guiñote aragonés de dos fases:
+
+- **Baraja:** 40 cartas (oros, copas, espadas y bastos), 6 por jugador y 16 en el mazo,
+  incluida la carta de triunfo descubierta, que se roba la última.
+- **Valores y fuerza:** As (11), Tres (10), Rey (4), Caballo (3), Sota (2); después 7, 6, 5, 4, 2.
+  Fuerza: As, Tres, Rey, Caballo, Sota, 7, 6, 5, 4, 2.
+- **Fase libre:** mientras quedan cartas en el mazo se puede jugar cualquier carta.
+- **Arrastre:** cuando el mazo se agota, es obligatorio asistir al palo de salida y montar si se
+  puede superar la baza. Si no se tiene el palo, hay que fallar con triunfo cuando se puede
+  superar; si ya hay un triunfo en la mesa, hay que pisarlo (superarlo). Si la pareja va ganando,
+  solo se está obligado a asistir; no hay que montar ni fallar.
+- **Bazas:** gana la carta más alta del palo de salida, salvo que haya triunfo, en cuyo caso gana
+  el triunfo más alto. El ganador roba primero y sale en la baza siguiente.
+- **Puntuación:** puntos de las cartas ganadas + 10 de la última baza. Cada mano suma 130 puntos.
+  Gana la mano quien más puntos tiene; un empate a 65 se decide por la última baza.
+- **Tanteo:** cada mano ganada vale una piedra; la partida termina a 5 piedras.
+- **Reparto:** el repartidor rota cada mano y sale el jugador situado a su derecha.
+
+### Variantes documentadas
+
+Para que el tanteo sea exactamente el pedido (120 + 10), esta mesa **no usa cantes de 20/40**
+ni el cambio del siete de triunfo. La jerarquía y los valores son los indicados en el enunciado
+(**Caballo 3 / Sota 2**); en algunos reglamentos competitivos aragoneses esas dos figuras
+intercambian su orden. La variante queda explicada también dentro del juego, en **Reglas**.
+
+## Inteligencia artificial
+
+Los tres jugadores automáticos usan únicamente información pública:
+
+- sus propias cartas;
+- la carta de triunfo descubierta y quién la robó;
+- todas las cartas jugadas;
+- el número de cartas de cada mano y del mazo;
+- los palos de los que un rival ha demostrado estar vacío durante el arrastre.
+
+Nunca leen las manos ocultas de los demás. La IA puntúa cada jugada legal según el valor de la
+baza, el riesgo de que la superen, el coste del triunfo, la conveniencia de cargar puntos a la
+pareja, la conservación de ases y treses, la memoria de cartas vistas y la fase de la mano.
+
+## Estructura
+
+```
+index.html            Estructura, símbolos SVG y carga de módulos
+css/styles.css        Mesa, naipes, paneles, animaciones y diseño adaptable
+js/cards.js           Baraja, cartas y jugadores
+js/scoring.js         Valores, puntos de baza y resolución de la mano
+js/rules.js           Legalidad: fase libre, asistir, montar y fallar
+js/ai.js              Decisión de los tres jugadores automáticos
+js/game.js            Estado de la partida, reparto, robos y tanteo
+js/renderer.js        Dibujo de naipes y actualización de la interfaz
+js/ui.js              Eventos, turnos, pausas, modales y flujo de partida
+tests/validation.js   Comprobaciones automáticas del motor
+```
+
+Se usan scripts clásicos (no módulos ES) para que `index.html` funcione también abierto
+directamente desde el sistema de archivos, sin servidor.
+
+## Validación
+
+Con Node.js instalado, desde la carpeta del proyecto:
+
+```bash
+node tests/validation.js
+```
+
+El script comprueba, entre otras cosas:
+
+- que la baraja tiene 40 cartas únicas y suma 120 puntos;
+- que el reparto deja 6 cartas por jugador y 16 en el mazo;
+- que todas las bazas y manos usan las 40 cartas;
+- que cada mano suma exactamente 130 puntos;
+- que la IA solo elige cartas legales;
+- que la partida termina y se puede empezar otra;
+- casos concretos de asistir, montar, fallar y de pareja que va ganando.
+
+Las comprobaciones visuales se hicieron en Chrome con ventanas de escritorio, tableta y móvil.

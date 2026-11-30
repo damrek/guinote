@@ -1,0 +1,375 @@
+/* ==========================================================================
+   ai.js · Inteligencia artificial de los tres jugadores automáticos
+   ==========================================================================
+   La IA SOLO utiliza información pública o propia:
+     · sus cartas,
+     · la carta de triunfo descubierta y quién la robó,
+     · todas las cartas jugadas,
+     · el tamaño de las manos y del mazo,
+     · los palos de los que un jugador ha demostrado estar vacío
+       (solo se deduce en la fase de arrastre, donde es obligatorio asistir).
+   Nunca lee las manos de los demás jugadores ni el contenido oculto del mazo.
+   ========================================================================== */
+(function (G) {
+  "use strict";
+
+  const Rules = G.Rules;
+
+  /**
+   * Probabilidad de que una mano de `handSize` cartas, extraída de `N` cartas
+   * no vistas, contenga al menos una de las `bad` cartas que nos interesan.
+   * Distribución hipergeométrica.
+   */
+  function atLeastOne(N, bad, handSize) {
+    if (bad <= 0 || handSize <= 0 || N <= 0) return 0;
+    if (bad >= N) return 1;
+    let none = 1;
+    for (let i = 0; i < handSize; i++) {
+      const numerator = N - bad - i;
+      const denominator = N - i;
+      if (numerator <= 0) return 1;
+      none *= numerator / denominator;
+    }
+    return Math.max(0, Math.min(1, 1 - none));
+  }
+
+  class AI {
+    constructor(game) {
+      this.game = game;
+      this.rng = game.rng || Math.random;
+    }
+
+    /** Elige una carta legal. Es el único punto de entrada. */
+    choose(player) {
+      const legal = Rules.legalCards(this.game, player);
+      if (legal.length === 0) {
+        throw new Error("La IA no tiene jugadas legales: estado inconsistente.");
+      }
+      if (legal.length === 1) return legal[0];
+
+      const ctx = this.makeContext(player);
+      let best = legal[0];
+      let bestScore = -Infinity;
+
+      for (const card of legal) {
+        // Ruido mínimo: evita jugadas idénticas y hace la mesa menos robótica.
+        const score = this.evaluate(card, ctx) + this.rng() * 0.11;
+        if (score > bestScore) {
+          bestScore = score;
+          best = card;
+        }
+      }
+      return best;
+    }
+
+    /* ---------------------------------------------------------------------
+       Contexto de la decisión
+       --------------------------------------------------------------------- */
+    makeContext(player) {
+      const g = this.game;
+      const trick = g.trick;
+      const ledSuit = trick.length ? trick[0].card.suit : null;
+      const best = trick.length ? Rules.bestPlay(trick, g.trumpSuit) : null;
+      const bestPlayer = best ? g.players[best.playerId] : null;
+      const partner = g.players[player.partnerId];
+      const playedIds = new Set(trick.map((play) => play.playerId));
+      const opponents = g.players.filter((p) => p.team !== player.team);
+
+      return {
+        g,
+        player,
+        partner,
+        trick,
+        ledSuit,
+        best,
+        bestPlayer,
+        partnerWinning: !!(best && best.playerId === partner.id),
+        opponentWinning: !!(best && bestPlayer && bestPlayer.team !== player.team),
+        playedIds,
+        opponents,
+        opponentsBehind: opponents.filter((p) => !playedIds.has(p.id) && p.hand.length > 0),
+        unseen: this.unseenCards(player),
+        trickPoints: trick.reduce((sum, play) => sum + play.card.value, 0),
+        stockRemaining: g.stockRemaining,
+        arrastre: g.arrastre,
+        isLastTrick: g.tricksPlayed === 9,
+        lastToPlay: trick.length === 3,
+        position: trick.length,
+        myStones: g.stones[player.team],
+        oppStones: g.stones[1 - player.team],
+        myPoints: g.handPoints[player.team],
+        oppPoints: g.handPoints[1 - player.team]
+      };
+    }
+
+    /** Baraja menos las cartas propias, las jugadas y el triunfo aún en el mazo. */
+    unseenCards(player) {
+      const g = this.game;
+      const seen = new Set();
+      for (const card of player.hand) seen.add(card.id);
+      for (const card of g.played) seen.add(card.id);
+      if (!g.trumpCardDrawn && g.trumpCard) seen.add(g.trumpCard.id);
+      return G.FULL_DECK.filter((card) => !seen.has(card.id));
+    }
+
+    /* ---------------------------------------------------------------------
+       Riesgo: ¿puede algún rival que queda por jugar superar esta carta?
+       --------------------------------------------------------------------- */
+    threatAgainst(bestPlay, ctx, includeAll) {
+      if (!bestPlay) return 0;
+      const g = ctx.g;
+      const bestCard = bestPlay.card;
+      const led = ctx.ledSuit || bestCard.suit;
+      const trump = g.trumpSuit;
+      const unseenTotal = ctx.unseen.length;
+      if (unseenTotal <= 0) return 0;
+
+      let none = 1;
+
+      for (const opp of ctx.opponents) {
+        if (!includeAll && ctx.playedIds.has(opp.id)) continue;
+        if (opp.hand.length <= 0) continue;
+
+        // La carta de triunfo descubierta es información pública: si la robó
+        // este rival, sabemos exactamente que la tiene.
+        if (
+          g.trumpCardDrawnBy === opp.id &&
+          g.trumpCard &&
+          Rules.beats(g.trumpCard, bestCard, led, trump)
+        ) {
+          return 1;
+        }
+
+        const available = this.countBeatersFor(opp, bestCard, led, trump, ctx);
+        const probability = atLeastOne(unseenTotal, available, opp.hand.length);
+        none *= 1 - probability;
+      }
+
+      return 1 - none;
+    }
+
+    /**
+     * Número de cartas no vistas que este rival podría tener y que superarían
+     * la carta que va ganando, respetando la obligación de asistir en arrastre.
+     */
+    countBeatersFor(opp, bestCard, ledSuit, trumpSuit, ctx) {
+      const unseen = ctx.unseen;
+
+      // En fase libre todo el mundo puede jugar cualquier carta.
+      if (!ctx.arrastre) {
+        return unseen.filter(
+          (card) =>
+            !opp.voids.has(card.suit) &&
+            Rules.beats(card, bestCard, ledSuit, trumpSuit)
+        ).length;
+      }
+
+      const bestIsTrump = bestCard.suit === trumpSuit;
+
+      if (bestIsTrump) {
+        if (ledSuit === trumpSuit) {
+          if (opp.voids.has(trumpSuit)) return 0;
+          return unseen.filter(
+            (card) => card.suit === trumpSuit && card.power > bestCard.power
+          ).length;
+        }
+        // Triunfo sobre un palo de salida que no es triunfo: solo puede
+        // superarlo quien no tenga el palo de salida (y esté vacío de verdad).
+        if (!opp.voids.has(ledSuit)) return 0;
+        return unseen.filter(
+          (card) => card.suit === trumpSuit && card.power > bestCard.power
+        ).length;
+      }
+
+      if (opp.voids.has(ledSuit)) {
+        return unseen.filter(
+          (card) =>
+            card.suit === trumpSuit &&
+            Rules.beats(card, bestCard, ledSuit, trumpSuit)
+        ).length;
+      }
+
+      return unseen.filter(
+        (card) => card.suit === ledSuit && card.power > bestCard.power
+      ).length;
+    }
+
+    isSuitBoss(card, ctx) {
+      if (ctx.player.hand.some((c) => c.suit === card.suit && c.power > card.power)) {
+        return false;
+      }
+      return !ctx.unseen.some((c) => c.suit === card.suit && c.power > card.power);
+    }
+
+    /* ---------------------------------------------------------------------
+       Evaluación de la salida
+       --------------------------------------------------------------------- */
+    evaluateLead(card, ctx) {
+      const g = ctx.g;
+      const p = ctx.player;
+      const trump = g.trumpSuit;
+      const isTrump = card.suit === trump;
+      const threat = this.threatAgainst(
+        { playerId: p.id, card },
+        ctx,
+        true
+      );
+      const safety = 1 - threat;
+      const boss = this.isSuitBoss(card, ctx);
+      const suitCount = p.hand.filter((c) => c.suit === card.suit).length;
+      const trumpsInHand = p.hand.filter((c) => c.suit === trump).length;
+
+      let score = 0;
+
+      if (!ctx.arrastre) {
+        /* FASE LIBRE: soltar blancas, acortar palos, guardar triunfos. */
+        if (isTrump) {
+          score -= 1.05;
+          if (trumpsInHand >= 4 && card.power <= 3) score += 0.25;
+        } else {
+          score += (9 - card.power) * 0.11;                  // bajas primero
+          score += (5 - Math.min(5, suitCount)) * 0.16;      // palos cortos
+          score += card.value === 0 ? 0.22 : -0.06 * card.value;
+          if (boss && card.power >= 8) score += 0.45;        // As/Tres del palo
+        }
+        score += safety * 0.45;
+        if (ctx.isLastTrick) score += safety * 3.6 + card.value * 0.08;
+      } else {
+        /* ARRASTRE: cobrar ganadores y arrastrar triunfos. */
+        score += safety * 2.7;
+        score += boss ? 0.85 : -0.15;
+        if (card.value > 0) score += card.value * 0.055 * safety;
+
+        if (isTrump) {
+          if (trumpsInHand >= 3) score += 0.75;
+          else if (trumpsInHand === 1) score -= 0.35;
+          if (card.power >= 8) score += 0.25;
+        }
+
+        // No salir de un palo del que un rival ya ha demostrado estar vacío.
+        for (const opp of ctx.opponents) {
+          if (opp.voids.has(card.suit) && opp.hand.length > 0) {
+            score -= 0.95;
+          }
+        }
+
+        if (ctx.isLastTrick) score += safety * 3.4 + card.value * 0.08;
+      }
+
+      // No regalar un guiñote si la salida tiene pocas probabilidades.
+      if (card.value >= 10 && safety < 0.3 && !ctx.isLastTrick) {
+        score -= 0.85;
+      }
+
+      // Si va por delante en el tanteo, cuida algo más las cartas de puntos.
+      if (ctx.myStones > ctx.oppStones && card.value >= 10) score -= 0.15;
+
+      return score;
+    }
+
+    /* ---------------------------------------------------------------------
+       Evaluación de una carta cuando ya hay baza
+       --------------------------------------------------------------------- */
+    evaluateFollow(card, ctx) {
+      const g = ctx.g;
+      const p = ctx.player;
+      const after = ctx.trick.concat([{ playerId: p.id, card }]);
+      const afterBest = Rules.bestPlay(after, g.trumpSuit);
+      const afterBestPlayer = g.players[afterBest.playerId];
+      const weWin = afterBestPlayer.team === p.team;
+      const iWin = afterBest.playerId === p.id;
+      const total = ctx.trickPoints + card.value + (ctx.isLastTrick ? 10 : 0);
+      const threat = ctx.lastToPlay ? 0 : this.threatAgainst(afterBest, ctx);
+      const secure = 1 - threat;
+
+      let score = 0;
+
+      if (weWin) {
+        score += (iWin ? 2.5 : 1.6) * (0.35 + 0.65 * secure);
+        score += total * 0.095 * secure + total * 0.035 * (1 - secure);
+        if (ctx.opponentWinning) score += 0.95 * secure;
+        if (ctx.isLastTrick) score += 2.4 * secure;
+      } else {
+        score -= total * 0.07;
+        if (card.value > 0) score -= 0.32 + 0.055 * card.value;
+        score += 0.2;
+        if (!ctx.arrastre) {
+          const n = p.hand.filter((c) => c.suit === card.suit).length;
+          score += (5 - Math.min(5, n)) * 0.05;
+        }
+      }
+
+      /* Cargar al compañero: si va ganando, soltar puntos es bueno. */
+      if (ctx.partnerWinning && weWin) {
+        const load = card.value * (ctx.lastToPlay ? 0.24 : 0.12);
+        score += load * (ctx.lastToPlay ? 1 : 0.55 + 0.7 * secure);
+        if (card.power < ctx.best.card.power) score += 0.14;
+      }
+
+      /* Pisar al compañero no aporta la baza a la pareja y gasta fuerza. */
+      if (ctx.partnerWinning && iWin) {
+        score -= 1.25 + card.power * 0.075;
+        if (ctx.isLastTrick) score += 0.55;
+      }
+
+      /* Coste de gastar un triunfo. */
+      if (card.suit === g.trumpSuit) {
+        const trumps = p.hand.filter((c) => c.suit === g.trumpSuit).length;
+        let cost = 0.52 + 0.09 * card.power;
+        if (!ctx.arrastre) cost *= 1.15;
+        if (trumps >= 4) cost *= 0.7;
+        if (!weWin) cost *= 1.55;
+        if (weWin && total < 9 && !ctx.isLastTrick) cost += 0.75;
+        if (ctx.isLastTrick) cost *= 0.45;
+        score -= cost;
+      }
+
+      /* Gastar un guiñote sin ganar es especialmente malo. */
+      if (card.value >= 10) {
+        if (!weWin) score -= 0.85;
+        else score -= 0.12;
+      }
+
+      if (!weWin) score += (9 - card.power) * 0.055;
+
+      /* No regalar puntos si se pierde y se es el último en jugar. */
+      if (!weWin && ctx.lastToPlay) score -= card.value * 0.055;
+
+      /* La última baza vale 10 puntos extra. */
+      if (ctx.isLastTrick) {
+        if (iWin) score += 3.2;
+        else if (weWin) score += 1.3;
+        else score -= 1.1;
+      }
+
+      /*
+       * La última baza de la fase libre: ganarla obliga a robar primero y
+       * deja el triunfo descubierto para el último que roba. Suele interesar
+       * no matar salvo que la baza tenga muchos puntos.
+       */
+      if (g.stockRemaining === 4 && weWin && !ctx.isLastTrick) {
+        score -= 1.15;
+      }
+
+      /* Si soy el último y mi pareja gana, cargar el máximo de puntos. */
+      if (ctx.lastToPlay && ctx.partnerWinning) {
+        score += card.value * 0.16;
+      }
+
+      /* En arrastre, si vamos por detrás, arriesgar un poco más. */
+      if (ctx.arrastre && ctx.myPoints - ctx.oppPoints < -15 && weWin) {
+        score += 0.25;
+      }
+
+      return score;
+    }
+
+    evaluate(card, ctx) {
+      return ctx.trick.length === 0
+        ? this.evaluateLead(card, ctx)
+        : this.evaluateFollow(card, ctx);
+    }
+  }
+
+  G.AI = AI;
+})(window.Guinote = window.Guinote || {});
