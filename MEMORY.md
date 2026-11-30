@@ -30,7 +30,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `nextHand()` is a no-op when `matchOver`. `dealNewHand()` abandons a hand and
   subtracts its `handPoints` from `totalPoints` so it cannot contaminate the score.
 - Card IDs are `suit-rank` (`oros-1`, `oros-10`); `Deck.cardById` rebuilds a card
-  through `RANK_BY_VALUE`. `FULL_DECK` is the immutable reference deck.
+  through `RANK_BY_NUMBER`. `FULL_DECK` is the immutable reference deck;
+  `Deck.shuffle` returns a shuffled copy.
 
 ## AI behavior
 

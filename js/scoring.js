@@ -4,6 +4,9 @@
 (function (G) {
   "use strict";
 
+  /* Las «diez de últimas»: se suman al ganador de la décima baza. */
+  const LAST_TRICK_BONUS = 10;
+
   class Scoring {
     static cardPoints(cards) {
       return cards.reduce((sum, card) => sum + card.value, 0);
@@ -18,9 +21,10 @@
      * @param {Array<{cards:Card[], winnerTeam:number, last:boolean}>} tricks
      */
     static handPoints(tricks) {
-      let points = [0, 0];
+      const points = [0, 0];
       for (const trick of tricks) {
-        points[trick.winnerTeam] += Scoring.cardPoints(trick.cards) + (trick.last ? 10 : 0);
+        const bonus = trick.last ? LAST_TRICK_BONUS : 0;
+        points[trick.winnerTeam] += Scoring.cardPoints(trick.cards) + bonus;
       }
       return points;
     }
@@ -42,4 +46,5 @@
   }
 
   G.Scoring = Scoring;
+  G.Scoring.LAST_TRICK_BONUS = LAST_TRICK_BONUS;
 })(window.Guinote = window.Guinote || {});

@@ -22,6 +22,14 @@
     "muy-grande": "Muy grandes"
   };
 
+  const TIMING = {
+    overlayPoll: 180,
+    aiDelayMin: 680,
+    aiDelaySpread: 430,
+    trickPause: 1150,
+    countdownSeconds: 5
+  };
+
   function prefersReducedMotion() {
     try {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,18 +38,22 @@
     }
   }
 
-  function readSavedOptions() {
-    const options = {
+  function defaultOptions() {
+    return {
       fontSize: "normal",
       cardSize: "normal",
       animations: !prefersReducedMotion()
     };
+  }
+
+  function readSavedOptions() {
+    const options = defaultOptions();
     try {
       const raw = window.localStorage.getItem(OPTIONS_KEY);
       if (!raw) return options;
       const saved = JSON.parse(raw) || {};
-      if (FONT_SIZES.indexOf(saved.fontSize) !== -1) options.fontSize = saved.fontSize;
-      if (CARD_SIZES.indexOf(saved.cardSize) !== -1) options.cardSize = saved.cardSize;
+      if (FONT_SIZES.includes(saved.fontSize)) options.fontSize = saved.fontSize;
+      if (CARD_SIZES.includes(saved.cardSize)) options.cardSize = saved.cardSize;
       if (typeof saved.animations === "boolean") options.animations = saved.animations;
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
@@ -58,10 +70,9 @@
       this.runToken = 0;
       this.busy = false;
       this.countdownTimer = null;
-      this.countdownValue = 5;
+      this.countdownValue = TIMING.countdownSeconds;
       this.resultShown = false;
       this.options = readSavedOptions();
-      this.animations = this.options.animations;
 
       this.applyOptions();
       this.bindControls();
@@ -98,17 +109,13 @@
       document.getElementById("optionsReset").addEventListener("click", () => this.resetOptions());
       document.getElementById("btnClearLog").addEventListener("click", () => {
         this.game.log = [];
-        this.renderer.logSig = "";
+        this.renderer.invalidateLog();
         this.renderer.renderLog(this.game);
       });
     }
 
     startMatch() {
-      this.stopCountdown();
-      this.runToken += 1;
-      this.busy = false;
-      this.resultShown = false;
-      this.renderer.hideResult();
+      this.beginRound();
       this.renderer.reset();
       this.game.newMatch();
       this.renderer.render(this.game);
@@ -120,10 +127,7 @@
       this.stopCountdown();
       if (this.game.matchOver) return;
       if (this.game.phase !== "handEnd") return;
-      this.runToken += 1;
-      this.busy = false;
-      this.resultShown = false;
-      this.renderer.hideResult();
+      this.beginRound();
       if (!this.game.nextHand()) {
         this.syncButtons();
         return;
@@ -134,15 +138,20 @@
     }
 
     abandonAndDeal() {
+      this.beginRound();
+      this.game.dealNewHand();
+      this.renderer.render(this.game);
+      this.syncButtons();
+      this.advance();
+    }
+
+    /** Cancela el bucle en curso y deja la interfaz lista para otra mano. */
+    beginRound() {
       this.stopCountdown();
       this.runToken += 1;
       this.busy = false;
       this.resultShown = false;
       this.renderer.hideResult();
-      this.game.dealNewHand();
-      this.renderer.render(this.game);
-      this.syncButtons();
-      this.advance();
     }
 
     requestNewMatch() {
@@ -205,7 +214,6 @@
       const root = document.documentElement;
       root.dataset.fontSize = this.options.fontSize;
       root.dataset.cardSize = this.options.cardSize;
-      this.animations = this.options.animations;
       this.renderer.setAnimations(this.options.animations);
       this.syncOptions();
     }
@@ -219,14 +227,14 @@
     }
 
     setFontSize(value) {
-      if (FONT_SIZES.indexOf(value) === -1 || value === this.options.fontSize) return;
+      if (!FONT_SIZES.includes(value) || value === this.options.fontSize) return;
       this.options.fontSize = value;
       this.applyOptions();
       this.saveOptions();
     }
 
     setCardSize(value) {
-      if (CARD_SIZES.indexOf(value) === -1 || value === this.options.cardSize) return;
+      if (!CARD_SIZES.includes(value) || value === this.options.cardSize) return;
       this.options.cardSize = value;
       this.applyOptions();
       this.saveOptions();
@@ -239,11 +247,7 @@
     }
 
     resetOptions() {
-      this.options = {
-        fontSize: "normal",
-        cardSize: "normal",
-        animations: !prefersReducedMotion()
-      };
+      this.options = defaultOptions();
       this.applyOptions();
       this.saveOptions();
     }
@@ -326,7 +330,7 @@
       try {
         while (token === this.runToken) {
           if (this.renderer.overlayOpen()) {
-            await this.sleep(180);
+            await this.sleep(TIMING.overlayPoll);
             continue;
           }
 
@@ -341,7 +345,7 @@
               return;
             }
 
-            await this.sleep(680 + Math.random() * 430);
+            await this.sleep(TIMING.aiDelayMin + Math.random() * TIMING.aiDelaySpread);
             if (token !== this.runToken) return;
             if (this.renderer.overlayOpen()) continue;
             if (game.phase !== "playing" || game.players[game.turn].isHuman) continue;
@@ -363,7 +367,7 @@
 
           if (game.phase === "trickEnd") {
             this.renderer.render(game);
-            await this.sleep(1150);
+            await this.sleep(TIMING.trickPause);
             if (token !== this.runToken) return;
             if (this.renderer.overlayOpen()) continue;
             if (game.phase !== "trickEnd") continue;
@@ -422,9 +426,9 @@
 
     startCountdown() {
       this.stopCountdown();
-      this.countdownValue = 5;
+      this.countdownValue = TIMING.countdownSeconds;
       const text = this.renderer.el.autoNextText;
-      if (text) text.textContent = "Siguiente mano en 5 s";
+      if (text) text.textContent = "Siguiente mano en " + this.countdownValue + " s";
 
       this.countdownTimer = setInterval(() => {
         this.countdownValue -= 1;

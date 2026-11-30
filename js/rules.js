@@ -15,6 +15,10 @@
 (function (G) {
   "use strict";
 
+  function legalResult(cards, mode, must) {
+    return { cards, mode, must };
+  }
+
   class Rules {
     /**
      * ¿La carta `a` supera a la carta `b` en la baza?
@@ -67,38 +71,39 @@
      */
     static legalInfo(game, player) {
       const hand = player.hand;
-      const all = { cards: hand.slice(), mode: "free", must: null };
+      const trick = game.trick || [];
 
-      if (!game.trick || game.trick.length === 0) {
-        return all;
+      if (trick.length === 0) {
+        return legalResult(hand.slice(), "free", null);
       }
 
       // Fase libre: no hay obligación alguna.
       if (!game.arrastre) {
-        all.must = "Fase libre: puedes jugar cualquier carta.";
-        return all;
+        return legalResult(
+          hand.slice(),
+          "free",
+          "Fase libre: puedes jugar cualquier carta."
+        );
       }
 
-      const ledSuit = game.trick[0].card.suit;
-      const best = Rules.bestPlay(game.trick, game.trumpSuit);
+      const ledSuit = trick[0].card.suit;
+      const best = Rules.bestPlay(trick, game.trumpSuit);
       const partnerWinning = best && best.playerId === player.partnerId;
       const suitCards = hand.filter((card) => card.suit === ledSuit);
-      const trumps = hand.filter((card) => card.suit === game.trumpSuit);
 
       /* La pareja va ganando: solo se exige asistir si se tiene el palo. */
       if (partnerWinning) {
-        if (suitCards.length > 0) {
-          return {
-            cards: suitCards,
-            mode: "assist-partner",
-            must: "Asiste al palo de salida; tu pareja va ganando."
-          };
-        }
-        return {
-          cards: hand.slice(),
-          mode: "free-partner",
-          must: "Tu pareja va ganando: puedes descartar cualquier carta."
-        };
+        return suitCards.length > 0
+          ? legalResult(
+            suitCards,
+            "assist-partner",
+            "Asiste al palo de salida; tu pareja va ganando."
+          )
+          : legalResult(
+            hand.slice(),
+            "free-partner",
+            "Tu pareja va ganando: puedes descartar cualquier carta."
+          );
       }
 
       /* La baza va ganando la pareja rival. */
@@ -107,39 +112,30 @@
           Rules.beats(card, best.card, ledSuit, game.trumpSuit)
         );
 
-        if (beating.length > 0) {
-          return {
-            cards: beating,
-            mode: "montar",
-            must: "Debes montar: supera la carta que va ganando."
-          };
-        }
-
-        return {
-          cards: suitCards,
-          mode: "assist",
-          must: "Debes asistir al palo de salida."
-        };
+        return beating.length > 0
+          ? legalResult(beating, "montar", "Debes montar: supera la carta que va ganando.")
+          : legalResult(suitCards, "assist", "Debes asistir al palo de salida.");
       }
 
       /* No hay palo de salida: obligación de fallar si se puede superar. */
+      const trumps = hand.filter((card) => card.suit === game.trumpSuit);
       const beatingTrumps = trumps.filter((card) =>
         Rules.beats(card, best.card, ledSuit, game.trumpSuit)
       );
 
       if (beatingTrumps.length > 0) {
-        return {
-          cards: beatingTrumps,
-          mode: "fallar",
-          must: "Debes fallar con un triunfo que supere la baza."
-        };
+        return legalResult(
+          beatingTrumps,
+          "fallar",
+          "Debes fallar con un triunfo que supere la baza."
+        );
       }
 
-      return {
-        cards: hand.slice(),
-        mode: "free-void",
-        must: "No puedes superar la baza: descarta cualquier carta."
-      };
+      return legalResult(
+        hand.slice(),
+        "free-void",
+        "No puedes superar la baza: descarta cualquier carta."
+      );
     }
 
     static legalCards(game, player) {
@@ -151,8 +147,9 @@
     }
 
     static legalReason(game, player, card) {
-      if (Rules.isLegal(game, player, card)) return null;
-      return Rules.legalInfo(game, player).must;
+      const info = Rules.legalInfo(game, player);
+      const isLegal = info.cards.some((c) => c.id === card.id);
+      return isLegal ? null : info.must;
     }
   }
 

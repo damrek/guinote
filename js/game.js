@@ -7,17 +7,25 @@
   const Rules = G.Rules;
   const Scoring = G.Scoring;
 
+  const HAND_SIZE = 6;
+  const TRICKS_PER_HAND = 10;
+  const LOG_LIMIT = 320;
+  const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
+
+  const PLAYER_SEATS = [
+    { id: 0, name: "Tú",     seat: "bottom", team: 0, isHuman: true,  initial: "T" },
+    { id: 1, name: "Bruno",  seat: "left",   team: 1, isHuman: false, initial: "B" },
+    { id: 2, name: "Nuria",  seat: "top",    team: 0, isHuman: false, initial: "N" },
+    { id: 3, name: "Carla",  seat: "right",  team: 1, isHuman: false, initial: "C" }
+  ];
+  const PLAYER_COUNT = PLAYER_SEATS.length;
+
   class Game {
     constructor(options = {}) {
       this.rng = options.rng || Math.random;
       this.matchTarget = options.matchTarget || 5;
 
-      this.players = [
-        new G.Player({ id: 0, name: "Tú",     seat: "bottom", team: 0, isHuman: true,  initial: "T" }),
-        new G.Player({ id: 1, name: "Bruno",  seat: "left",   team: 1, isHuman: false, initial: "B" }),
-        new G.Player({ id: 2, name: "Nuria",  seat: "top",    team: 0, isHuman: false, initial: "N" }),
-        new G.Player({ id: 3, name: "Carla",  seat: "right",  team: 1, isHuman: false, initial: "C" })
-      ];
+      this.players = PLAYER_SEATS.map((config) => new G.Player(config));
 
       this.ai = new G.AI(this);
       this.dealer = 3;
@@ -67,8 +75,16 @@
       return this.handNumber > 0 && this.stockRemaining === 0;
     }
 
-    get isHumanTurn() {
-      return this.phase === "playing" && this.players[this.turn].isHuman;
+    get isLastTrick() {
+      return this.tricksPlayed === TRICKS_PER_HAND - 1;
+    }
+
+    get currentTrickNumber() {
+      return Math.min(this.tricksPlayed + 1, TRICKS_PER_HAND);
+    }
+
+    get totalTricks() {
+      return TRICKS_PER_HAND;
     }
 
     playerById(id) {
@@ -97,7 +113,7 @@
 
     nextHand() {
       if (this.matchOver) return false;
-      this.dealer = (this.dealer + 1) % 4;
+      this.dealer = (this.dealer + 1) % PLAYER_COUNT;
       this.startHand();
       return true;
     }
@@ -108,45 +124,22 @@
       this.totalPoints[0] -= this.handPoints[0];
       this.totalPoints[1] -= this.handPoints[1];
       this.addLog("Mano abandonada: se reparte de nuevo.", "sys");
-      this.dealer = (this.dealer + 1) % 4;
+      this.dealer = (this.dealer + 1) % PLAYER_COUNT;
       this.startHand();
       return this;
     }
 
     startHand() {
       this.handNumber += 1;
-      this.phase = "playing";
-      this.stock = [];
-      this.trick = [];
-      this.trickWinner = null;
-      this.tricksPlayed = 0;
-      this.handPoints = [0, 0];
-      this.history = [];
-      this.played = [];
-      this.lastPlay = null;
-      this.lastTrickWinner = null;
-      this.lastTrickTeam = null;
-      this.trumpCard = null;
-      this.trumpSuit = null;
-      this.trumpCardDrawn = false;
-      this.trumpCardDrawnBy = null;
-      this.arrastreAnnounced = false;
-
-      for (const player of this.players) {
-        player.hand = [];
-        player.won = [];
-        player.tricksWon = 0;
-        player.pointsWon = 0;
-        player.voids = new Set();
-      }
+      this.resetHandState();
 
       const deck = G.Deck.shuffle(G.Deck.create(), this.rng);
-      const first = (this.dealer + 1) % 4;
+      const first = (this.dealer + 1) % PLAYER_COUNT;
 
       // Reparto de una en una, empezando por el jugador a la derecha del repartidor.
-      for (let round = 0; round < 6; round++) {
-        for (let i = 0; i < 4; i++) {
-          this.players[(first + i) % 4].hand.push(deck.pop());
+      for (let round = 0; round < HAND_SIZE; round++) {
+        for (let i = 0; i < PLAYER_COUNT; i++) {
+          this.players[(first + i) % PLAYER_COUNT].hand.push(deck.pop());
         }
       }
 
@@ -170,6 +163,33 @@
       return { first, trumpSuit: this.trumpSuit };
     }
 
+    /** Deja la partida y los jugadores limpios para empezar una mano. */
+    resetHandState() {
+      this.phase = "playing";
+      this.stock = [];
+      this.trick = [];
+      this.trickWinner = null;
+      this.tricksPlayed = 0;
+      this.handPoints = [0, 0];
+      this.history = [];
+      this.played = [];
+      this.lastPlay = null;
+      this.lastTrickWinner = null;
+      this.lastTrickTeam = null;
+      this.trumpCard = null;
+      this.trumpSuit = null;
+      this.trumpCardDrawn = false;
+      this.trumpCardDrawnBy = null;
+      this.arrastreAnnounced = false;
+
+      for (const player of this.players) {
+        player.hand = [];
+        player.tricksWon = 0;
+        player.pointsWon = 0;
+        player.voids = new Set();
+      }
+    }
+
     /* ------------------------------ jugadas -------------------------------- */
 
     /**
@@ -184,7 +204,10 @@
         return { ok: false, error: "No es el turno de ese jugador." };
       }
 
-      const player = this.players[playerId];
+      const player = this.playerById(playerId);
+      if (!player) {
+        return { ok: false, error: "Jugador desconocido." };
+      }
       const index = player.hand.findIndex((card) => card.id === cardId);
       if (index < 0) {
         return { ok: false, error: "Esa carta no está en la mano." };
@@ -214,13 +237,13 @@
         player.team === 0 ? "us" : "them"
       );
 
-      if (this.trick.length === 4) {
+      if (this.trick.length === PLAYER_COUNT) {
         this.trickWinner = Rules.trickWinner(this.trick, this.trumpSuit);
         this.phase = "trickEnd";
         return { ok: true, complete: true };
       }
 
-      this.turn = (playerId + 1) % 4;
+      this.turn = (playerId + 1) % PLAYER_COUNT;
       return { ok: true, complete: false };
     }
 
@@ -231,12 +254,42 @@
     completeTrick() {
       if (this.phase !== "trickEnd" || !this.trickWinner) return null;
 
-      const winner = this.trickWinner;
-      const winningPlayer = this.players[winner.playerId];
-      const team = winningPlayer.team;
-      const last = this.tricksPlayed === 9;
+      const win = this.trickWinner;
+      const winningPlayer = this.players[win.playerId];
+      const last = this.isLastTrick;
       const cardPoints = Scoring.trickPoints(this.trick);
-      const points = cardPoints + (last ? 10 : 0);
+      const points = cardPoints + (last ? LAST_TRICK_BONUS : 0);
+
+      const entry = this.recordTrick(winningPlayer, { cardPoints, points, last });
+      this.drawAfterTrick(winningPlayer, entry);
+
+      this.trick = [];
+      this.trickWinner = null;
+      this.announceArrastre();
+
+      const handOver = this.players.every((player) => player.hand.length === 0);
+      const result = {
+        winner: { playerId: winningPlayer.id, player: winningPlayer },
+        points,
+        entry,
+        handOver,
+        arrastre: this.arrastre,
+        stockRemaining: this.stockRemaining
+      };
+
+      if (handOver) {
+        result.summary = this.finishHand();
+        return result;
+      }
+
+      this.phase = "playing";
+      this.turn = winningPlayer.id;
+      return result;
+    }
+
+    /** Suma los puntos de la baza al ganador y deja constancia en el historial. */
+    recordTrick(winningPlayer, { cardPoints, points, last }) {
+      const team = winningPlayer.team;
 
       this.handPoints[team] += points;
       this.totalPoints[team] += points;
@@ -265,68 +318,43 @@
         team === 0 ? "us" : "them"
       );
 
-      /* Robo: empieza el ganador y sigue el sentido horario. */
-      if (this.stockRemaining > 0) {
-        for (let i = 0; i < 4; i++) {
-          const playerId = (winningPlayer.id + i) % 4;
-          const player = this.players[playerId];
-          let card = null;
+      return entry;
+    }
 
-          if (this.stock.length > 0) {
-            card = this.stock.pop();
-          } else if (!this.trumpCardDrawn) {
-            card = this.trumpCard;
-            this.trumpCardDrawn = true;
-            this.trumpCardDrawnBy = playerId;
-            this.addLog(
-              "<b>" + player.name + "</b> roba la carta de triunfo: " +
-              card.fullName + ".",
-              "sys"
-            );
-          }
+    /** Robo: empieza el ganador y sigue el sentido horario. */
+    drawAfterTrick(winningPlayer, entry) {
+      if (this.stockRemaining <= 0) return;
 
-          if (!card) break;
+      for (let i = 0; i < PLAYER_COUNT; i++) {
+        const playerId = (winningPlayer.id + i) % PLAYER_COUNT;
+        const player = this.players[playerId];
+        let card = null;
 
-          player.hand.push(card);
-          this.sortHand(player);
-          entry.draws.push({ playerId, card, public: card === this.trumpCard });
+        if (this.stock.length > 0) {
+          card = this.stock.pop();
+        } else if (!this.trumpCardDrawn) {
+          card = this.trumpCard;
+          this.trumpCardDrawn = true;
+          this.trumpCardDrawnBy = playerId;
+          this.addLog(
+            "<b>" + player.name + "</b> roba la carta de triunfo: " +
+            card.fullName + ".",
+            "sys"
+          );
         }
+
+        if (!card) break;
+
+        player.hand.push(card);
+        this.sortHand(player);
+        entry.draws.push({ playerId, card, public: card === this.trumpCard });
       }
+    }
 
-      this.trick = [];
-      this.trickWinner = null;
-
-      if (this.stockRemaining === 0 && !this.arrastreAnnounced) {
-        this.arrastreAnnounced = true;
-        this.addLog("El mazo está agotado: comienza el arrastre.", "sys");
-      }
-
-      const handOver = this.players.every((player) => player.hand.length === 0);
-
-      if (handOver) {
-        const summary = this.finishHand();
-        return {
-          winner: { playerId: winningPlayer.id, player: winningPlayer },
-          points,
-          entry,
-          handOver: true,
-          summary,
-          arrastre: this.arrastre,
-          stockRemaining: this.stockRemaining
-        };
-      }
-
-      this.phase = "playing";
-      this.turn = winningPlayer.id;
-
-      return {
-        winner: { playerId: winningPlayer.id, player: winningPlayer },
-        points,
-        entry,
-        handOver: false,
-        arrastre: this.arrastre,
-        stockRemaining: this.stockRemaining
-      };
+    announceArrastre() {
+      if (this.stockRemaining > 0 || this.arrastreAnnounced) return;
+      this.arrastreAnnounced = true;
+      this.addLog("El mazo está agotado: comienza el arrastre.", "sys");
     }
 
     finishHand() {
@@ -391,12 +419,12 @@
       this.log.push({
         id: ++this.logSeq,
         hand: this.handNumber,
-        trick: Math.min(this.tricksPlayed + 1, 10),
+        trick: this.currentTrickNumber,
         text,
         tone
       });
-      if (this.log.length > 320) {
-        this.log.splice(0, this.log.length - 320);
+      if (this.log.length > LOG_LIMIT) {
+        this.log.splice(0, this.log.length - LOG_LIMIT);
       }
     }
 

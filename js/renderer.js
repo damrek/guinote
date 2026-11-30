@@ -7,6 +7,16 @@
   const SUITS = G.SUITS;
   const TEAM_NAMES = G.TEAM_NAMES;
 
+  const SEAT_INDEX = { bottom: 0, left: 1, top: 2, right: 3 };
+  const TIMING = {
+    modalFocus: 40,
+    resultFocus: 50,
+    playedFlash: 480,
+    cardShake: 340,
+    toast: 1800,
+    trickToast: 1700
+  };
+
   /* ------------------------------------------------------------------------
      Dibujo de naipes
      ------------------------------------------------------------------------ */
@@ -85,6 +95,7 @@
         humanBar: byId("humanBar"),
         humanHand: byId("humanHand"),
         humanHint: null,
+        humanCountNum: null,
         stockArea: byId("stockArea"),
         statusBanner: byId("statusBanner"),
         statusMain: byId("statusMain"),
@@ -184,6 +195,7 @@
         "</span>" +
         '<div class="turn-badge">Turno</div>';
       this.el.humanHint = byId("humanHint");
+      this.el.humanCountNum = byId("humanCountNum");
 
       /* Marcador de piedras */
       this.el.stonesUs.innerHTML = stonesHTML(0);
@@ -203,6 +215,13 @@
         "</div>" +
         '<div class="tanteo-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
         '<span class="target">A ' + game.matchTarget + " piedras</span></div>";
+
+      this.el.tanteoStonesUs = byId("tanteoStonesUs");
+      this.el.tanteoStonesThem = byId("tanteoStonesThem");
+      this.el.tanteoPtsUs = byId("tanteoPtsUs");
+      this.el.tanteoPtsThem = byId("tanteoPtsThem");
+      this.el.totalUs = byId("totalUs");
+      this.el.totalThem = byId("totalThem");
 
       /* Etiqueta central de la baza */
       this.el.trickArea.innerHTML = '<div class="trick-center" id="trickCenter">Baza</div>';
@@ -273,69 +292,83 @@
 
     renderSeats(game) {
       for (const player of game.players) {
+        const active = this.isActive(player);
         const pod = player.isHuman
           ? this.el.humanBar
           : byId("pod-" + player.id);
         if (!pod) continue;
 
-        const active = this.isActive(player);
         pod.classList.toggle("active", active);
         pod.dataset.team = String(player.team);
-
-        const count = pod.querySelector(".cc-num");
-        if (count) count.textContent = String(player.hand.length);
-
-        if (!player.isHuman) {
-          this.updateFan(player);
-          const status = byId("status-" + player.id);
-          if (status) {
-            status.classList.remove("thinking");
-            let text = "En espera";
-            if (active) {
-              text = "Pensando";
-              status.classList.add("thinking");
-            } else if (
-              game.phase === "trickEnd" &&
-              game.trickWinner &&
-              game.trickWinner.playerId === player.id
-            ) {
-              text = "Gana la baza";
-            } else if (game.phase === "handEnd" || game.phase === "matchEnd") {
-              text = "Mano cerrada";
-            } else if (
-              game.phase === "playing" &&
-              game.lastPlay &&
-              game.lastPlay.playerId === player.id
-            ) {
-              text = "Ha jugado";
-            }
-            status.textContent = text;
-          }
-        }
+        this.updateSeatCount(player, pod);
 
         if (player.isHuman) {
-          const count = byId("humanCountNum");
-          if (count) count.textContent = String(player.hand.length);
-        }
-
-        if (player.isHuman && this.el.humanHint) {
-          const hint = this.el.humanHint;
-          if (active) {
-            const info = G.Rules.legalInfo(game, player);
-            hint.innerHTML = info.must ? "<strong>" + info.must + "</strong>" : "Elige una carta.";
-          } else if (game.phase === "trickEnd" && game.trickWinner) {
-            const winner = game.players[game.trickWinner.playerId];
-            hint.innerHTML = "Baza para <strong>" +
-              (winner.team === 0 ? "nosotros" : "los rivales") + "</strong>.";
-          } else if (game.phase === "handEnd" || game.phase === "matchEnd") {
-            hint.textContent = game.lastHand
-              ? (game.lastHand.winnerTeam === 0 ? "Mano ganada." : "Mano perdida.")
-              : "Mano cerrada.";
-          } else {
-            hint.textContent = "Esperando tu turno…";
-          }
+          this.renderHumanHint(player, game, active);
+        } else {
+          this.renderOpponentStatus(player, game, active);
         }
       }
+    }
+
+    updateSeatCount(player, pod) {
+      if (player.isHuman) {
+        if (this.el.humanCountNum) this.el.humanCountNum.textContent = String(player.hand.length);
+        return;
+      }
+      const count = pod.querySelector(".cc-num");
+      if (count) count.textContent = String(player.hand.length);
+    }
+
+    renderOpponentStatus(player, game, active) {
+      this.updateFan(player);
+      const status = byId("status-" + player.id);
+      if (!status) return;
+      status.classList.toggle("thinking", active);
+      status.textContent = this.opponentStatusText(player, game, active);
+    }
+
+    opponentStatusText(player, game, active) {
+      if (active) return "Pensando";
+      if (
+        game.phase === "trickEnd" &&
+        game.trickWinner &&
+        game.trickWinner.playerId === player.id
+      ) {
+        return "Gana la baza";
+      }
+      if (game.phase === "handEnd" || game.phase === "matchEnd") return "Mano cerrada";
+      if (
+        game.phase === "playing" &&
+        game.lastPlay &&
+        game.lastPlay.playerId === player.id
+      ) {
+        return "Ha jugado";
+      }
+      return "En espera";
+    }
+
+    renderHumanHint(player, game, active) {
+      if (this.el.humanHint) {
+        this.el.humanHint.innerHTML = this.humanHintHTML(player, game, active);
+      }
+    }
+
+    humanHintHTML(player, game, active) {
+      if (active) {
+        const info = G.Rules.legalInfo(game, player);
+        return info.must ? "<strong>" + info.must + "</strong>" : "Elige una carta.";
+      }
+      if (game.phase === "trickEnd" && game.trickWinner) {
+        const winner = game.players[game.trickWinner.playerId];
+        return "Baza para <strong>" +
+          (winner.team === 0 ? "nosotros" : "los rivales") + "</strong>.";
+      }
+      if (game.phase === "handEnd" || game.phase === "matchEnd") {
+        return game.lastHand
+          ? (game.lastHand.winnerTeam === 0 ? "Mano ganada." : "Mano perdida.")
+          : "Mano cerrada.";
+      }
+      return "Esperando tu turno…";
     }
 
     updateFan(player) {
@@ -430,7 +463,7 @@
           } else if (game.phase === "handEnd" || game.phase === "matchEnd") {
             this.trickCenter.innerHTML = "Mano cerrada";
           } else {
-            this.trickCenter.innerHTML = "Baza <b>" + (game.tricksPlayed + 1) + "</b>";
+            this.trickCenter.innerHTML = "Baza <b>" + game.currentTrickNumber + "</b>";
           }
         }
         return;
@@ -446,13 +479,11 @@
         }
 
         const player = game.players[play.playerId];
-        const seat = player.seat;
-        const seatIndex = { bottom: 0, left: 1, top: 2, right: 3 }[seat];
-        const direction = seat;
+        const direction = player.seat;
 
         const slot = document.createElement("div");
         slot.className = "trick-slot";
-        slot.dataset.seat = String(seatIndex);
+        slot.dataset.seat = String(SEAT_INDEX[direction]);
         slot.dataset.playerId = String(play.playerId);
         slot.dataset.cardId = play.card.id;
 
@@ -479,7 +510,7 @@
 
       if (this.trickCenter) {
         const points = trick.reduce((sum, play) => sum + play.card.value, 0);
-        this.trickCenter.innerHTML = "Baza <b>" + (game.tricksPlayed + 1) + "</b> · " +
+        this.trickCenter.innerHTML = "Baza <b>" + game.currentTrickNumber + "</b> · " +
           points + " pts";
       }
     }
@@ -537,20 +568,12 @@
       this.el.stonesUs.innerHTML = stonesHTML(game.stones[0]);
       this.el.stonesThem.innerHTML = stonesHTML(game.stones[1]);
 
-      const tUs = byId("tanteoStonesUs");
-      const tThem = byId("tanteoStonesThem");
-      if (tUs) tUs.innerHTML = stonesHTML(game.stones[0]);
-      if (tThem) tThem.innerHTML = stonesHTML(game.stones[1]);
-
-      const pUs = byId("tanteoPtsUs");
-      const pThem = byId("tanteoPtsThem");
-      if (pUs) pUs.textContent = String(game.handPoints[0]);
-      if (pThem) pThem.textContent = String(game.handPoints[1]);
-
-      const totalUs = byId("totalUs");
-      const totalThem = byId("totalThem");
-      if (totalUs) totalUs.textContent = String(game.totalPoints[0]);
-      if (totalThem) totalThem.textContent = String(game.totalPoints[1]);
+      this.el.tanteoStonesUs.innerHTML = stonesHTML(game.stones[0]);
+      this.el.tanteoStonesThem.innerHTML = stonesHTML(game.stones[1]);
+      this.el.tanteoPtsUs.textContent = String(game.handPoints[0]);
+      this.el.tanteoPtsThem.textContent = String(game.handPoints[1]);
+      this.el.totalUs.textContent = String(game.totalPoints[0]);
+      this.el.totalThem.textContent = String(game.totalPoints[1]);
     }
 
     renderStatus(game) {
@@ -565,7 +588,8 @@
         const player = game.players[game.turn];
         if (player.isHuman) {
           main = "Tu turno";
-          sub = "Mano " + game.handNumber + " · Baza " + (game.tricksPlayed + 1) + " de 10";
+          sub = "Mano " + game.handNumber + " · Baza " + game.currentTrickNumber +
+            " de " + game.totalTricks;
           tone = "warn";
         } else {
           main = "Turno de " + player.name;
@@ -573,7 +597,8 @@
         }
       } else if (game.phase === "trickEnd" && game.trickWinner) {
         const winner = game.players[game.trickWinner.playerId];
-        const points = G.Scoring.trickPoints(game.trick) + (game.tricksPlayed === 9 ? 10 : 0);
+        const points = G.Scoring.trickPoints(game.trick) +
+          (game.isLastTrick ? G.Scoring.LAST_TRICK_BONUS : 0);
         main = "Baza para " + (winner.team === 0 ? "nosotros" : "los rivales");
         sub = "+" + points + " puntos · " + winner.name;
         tone = winner.team === 0 ? "us" : "them";
@@ -652,11 +677,11 @@
       const leader = game.players[leaderId] ? game.players[leaderId].name : "—";
       this.el.tableMeta.innerHTML =
         "Mano <b>" + game.handNumber + "</b>" +
-        " · Baza <b>" + Math.min(game.tricksPlayed + 1, 10) + " / 10</b>" +
+        " · Baza <b>" + game.currentTrickNumber + " / " + game.totalTricks + "</b>" +
         " · Reparte <b>" + dealer + "</b>" +
         (game.phase === "playing" ? " · Sale <b>" + leader + "</b>" : "");
       this.el.handNoChip.textContent = "Mano " + game.handNumber;
-      this.el.trickCountChip.textContent = game.tricksPlayed + " / 10";
+      this.el.trickCountChip.textContent = game.tricksPlayed + " / " + game.totalTricks;
     }
 
     renderHistory(game) {
@@ -719,14 +744,14 @@
       this.el.toast.classList.add("show");
       this.toastTimer = setTimeout(() => {
         this.el.toast.classList.remove("show");
-      }, duration || 1800);
+      }, duration || TIMING.toast);
     }
 
     toastTrick(info) {
       const winner = info.winner.player;
       const team = winner.team;
       const label = team === 0 ? "¡Baza para nosotros!" : "Baza para los rivales";
-      this.showToast(label, "+" + info.points + " puntos", team === 0 ? "us" : "them", 1700);
+      this.showToast(label, "+" + info.points + " puntos", team === 0 ? "us" : "them", TIMING.trickToast);
     }
 
     flashSeat(playerId) {
@@ -735,7 +760,7 @@
       pod.classList.remove("played");
       void pod.offsetWidth;
       pod.classList.add("played");
-      setTimeout(() => pod.classList.remove("played"), 480);
+      setTimeout(() => pod.classList.remove("played"), TIMING.playedFlash);
     }
 
     shakeCard(cardId) {
@@ -744,7 +769,7 @@
       button.classList.remove("hint-wrong");
       void button.offsetWidth;
       button.classList.add("hint-wrong");
-      setTimeout(() => button.classList.remove("hint-wrong"), 340);
+      setTimeout(() => button.classList.remove("hint-wrong"), TIMING.cardShake);
     }
 
     setAnimations(on) {
@@ -756,12 +781,17 @@
       this.handSig = "";
       this.prevHandIds = new Set();
       this.historySig = "";
-      this.logSig = "";
+      this.invalidateLog();
       this.stockSig = "";
       this.trumpPanelSig = "";
       this.clearTrickEls();
       this.el.humanHand.innerHTML = "";
       this.hideToast();
+    }
+
+    /** Fuerza a repintar el registro en la próxima llamada a renderLog. */
+    invalidateLog() {
+      this.logSig = "";
     }
 
     hideToast() {
@@ -772,56 +802,52 @@
     /* ---------------------------------------------------------------------
        Modales
        --------------------------------------------------------------------- */
-    openConfirm(options) {
+    openOverlay(overlay, focusTarget) {
       this.lastFocus = document.activeElement;
+      overlay.classList.add("open");
+      overlay.setAttribute("aria-hidden", "false");
+      if (focusTarget) {
+        setTimeout(() => focusTarget.focus({ preventScroll: true }), TIMING.modalFocus);
+      }
+    }
+
+    closeOverlay(overlay) {
+      overlay.classList.remove("open");
+      overlay.setAttribute("aria-hidden", "true");
+      if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+    }
+
+    openConfirm(options) {
       this.confirmCallback = options.onOk || null;
       this.el.confirmTitle.textContent = options.title || "¿Continuar?";
       this.el.confirmText.textContent = options.text || "";
       this.el.confirmOk.textContent = options.okLabel || "Continuar";
       this.el.confirmOk.className = "btn " + (options.danger ? "danger" : "primary");
-      this.el.overlayConfirm.classList.add("open");
-      this.el.overlayConfirm.setAttribute("aria-hidden", "false");
-      setTimeout(() => this.el.confirmOk.focus(), 40);
+      this.openOverlay(this.el.overlayConfirm, this.el.confirmOk);
     }
 
     closeConfirm() {
-      this.el.overlayConfirm.classList.remove("open");
-      this.el.overlayConfirm.setAttribute("aria-hidden", "true");
+      this.closeOverlay(this.el.overlayConfirm);
       this.confirmCallback = null;
-      if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
     }
 
     openRules() {
-      this.lastFocus = document.activeElement;
       const modal = byId("rulesModal");
       if (modal) modal.scrollTop = 0;
-      this.el.overlayRules.classList.add("open");
-      this.el.overlayRules.setAttribute("aria-hidden", "false");
-      setTimeout(() => {
-        if (modal) modal.focus({ preventScroll: true });
-      }, 40);
+      this.openOverlay(this.el.overlayRules, modal);
     }
 
     closeRules() {
-      this.el.overlayRules.classList.remove("open");
-      this.el.overlayRules.setAttribute("aria-hidden", "true");
-      if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+      this.closeOverlay(this.el.overlayRules);
     }
 
     openOptions() {
-      this.lastFocus = document.activeElement;
       if (this.el.optionsModal) this.el.optionsModal.scrollTop = 0;
-      this.el.overlayOptions.classList.add("open");
-      this.el.overlayOptions.setAttribute("aria-hidden", "false");
-      setTimeout(() => {
-        if (this.el.optionsModal) this.el.optionsModal.focus({ preventScroll: true });
-      }, 40);
+      this.openOverlay(this.el.overlayOptions, this.el.optionsModal);
     }
 
     closeOptions() {
-      this.el.overlayOptions.classList.remove("open");
-      this.el.overlayOptions.setAttribute("aria-hidden", "true");
-      if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+      this.closeOverlay(this.el.overlayOptions);
     }
 
     showResult(summary, isMatch, handlers) {
@@ -889,7 +915,7 @@
       setTimeout(() => {
         const first = this.el.resultActions.querySelector("button");
         if (first) first.focus();
-      }, 50);
+      }, TIMING.resultFocus);
     }
 
     hideResult() {
@@ -918,10 +944,12 @@
     }
 
     overlayOpen() {
-      return this.el.overlayConfirm.classList.contains("open") ||
-        this.el.overlayRules.classList.contains("open") ||
-        this.el.overlayOptions.classList.contains("open") ||
-        this.el.overlayResult.classList.contains("open");
+      return [
+        this.el.overlayConfirm,
+        this.el.overlayRules,
+        this.el.overlayOptions,
+        this.el.overlayResult
+      ].some((overlay) => overlay.classList.contains("open"));
     }
   }
 

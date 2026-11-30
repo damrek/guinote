@@ -1,6 +1,6 @@
 /* ==========================================================================
    GUIÑOTE · Hoja de estilos
-   Todo el juego (HTML + CSS + JS) vive en este único archivo.
+   Mesa, naipes, paneles, animaciones y diseño adaptable.
    Paleta: fieltro verde, madera, oro viejo y naipes de marfil.
    ========================================================================== */
 
@@ -1134,13 +1134,13 @@ button,input{outline:none}
   font-size:calc(9px * var(--text-scale));letter-spacing:.24em;text-transform:uppercase;
   color:var(--gold);margin-bottom:6px;
 }
-.result-title{
-  margin:0 0 5px !important;
-  font-size:calc(clamp(28px,4.2vw,40px) * var(--text-scale)) !important;
-  color:#fff1c9 !important;
+.modal .result-title{
+  margin:0 0 5px;
+  font-size:calc(clamp(28px,4.2vw,40px) * var(--text-scale));
+  color:#fff1c9;
   text-shadow:0 2px 0 #3d2607,0 12px 30px rgba(0,0,0,.5);
 }
-.result-sub{font-size:calc(11.5px * var(--text-scale));color:var(--muted);letter-spacing:.03em;margin-bottom:16px !important}
+.modal .result-sub{font-size:calc(11.5px * var(--text-scale));color:var(--muted);letter-spacing:.03em;margin-bottom:16px}
 .result-score-label{
   font-size:calc(8px * var(--text-scale));
   letter-spacing:.2em;
@@ -1225,7 +1225,7 @@ button,input{outline:none}
 .modal-close:hover{background:rgba(232,197,106,.14);border-color:rgba(232,197,106,.6);color:#ffe9b1}
 .modal-close:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .rules-modal h2{margin-bottom:4px}
-.rules-lead{font-size:calc(12px * var(--text-scale));color:var(--muted);margin-bottom:18px !important}
+.modal .rules-lead{font-size:calc(12px * var(--text-scale));color:var(--muted);margin-bottom:18px}
 .rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin-bottom:18px}
 .rule-block{
   padding:12px 13px;
@@ -1256,7 +1256,7 @@ button,input{outline:none}
 /* Accesibilidad y opciones de la mesa */
 .options-modal{width:min(560px,100%)}
 .options-modal:focus{outline:none}
-.options-lead{font-size:calc(12px * var(--text-scale));line-height:1.55;color:var(--muted);margin-bottom:16px !important}
+.modal .options-lead{font-size:calc(12px * var(--text-scale));line-height:1.55;color:var(--muted);margin-bottom:16px}
 .option-group{
   margin-top:12px;
   padding:12px 14px 13px;

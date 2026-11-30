@@ -46,6 +46,19 @@ assert(deck.length === 40, "la baraja debe tener 40 cartas");
 assert(new Set(deck.map((c) => c.id)).size === 40, "las 40 cartas deben ser únicas");
 assert(Scoring.totalCardPoints() === 120, "las cartas deben sumar 120 puntos");
 
+const rebuilt = Deck.cardById("oros-10");
+assert(rebuilt && rebuilt.rank === 10 && rebuilt.fullName === "Sota de oros",
+  "cardById reconstruye una carta a partir de su id");
+assert(Deck.cardById("oros-8") === null, "cardById rechaza un rango inexistente");
+
+const unsorted = Deck.create();
+const unsortedIds = unsorted.map((c) => c.id).join(",");
+const shuffled = Deck.shuffle(unsorted, mulberry32(5));
+assert(unsorted.map((c) => c.id).join(",") === unsortedIds,
+  "shuffle no modifica la baraja original");
+assert(shuffled.length === 40 && shuffled.map((c) => c.id).join(",") !== unsortedIds,
+  "shuffle devuelve una baraja mezclada");
+
 const values = {};
 const powers = {};
 for (const c of deck) {

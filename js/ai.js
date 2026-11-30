@@ -14,6 +14,13 @@
   "use strict";
 
   const Rules = G.Rules;
+  const LAST_TRICK_BONUS = G.Scoring.LAST_TRICK_BONUS;
+
+  /* Ruido mínimo en la puntuación: evita jugadas idénticas y hace la mesa menos robótica. */
+  const DECISION_NOISE = 0.11;
+
+  /* Con 4 cartas en el mazo se reparte la última baza de la fase libre. */
+  const LAST_FREE_PHASE_DRAW = 4;
 
   /**
    * Probabilidad de que una mano de `handSize` cartas, extraída de `N` cartas
@@ -52,8 +59,7 @@
       let bestScore = -Infinity;
 
       for (const card of legal) {
-        // Ruido mínimo: evita jugadas idénticas y hace la mesa menos robótica.
-        const score = this.evaluate(card, ctx) + this.rng() * 0.11;
+        const score = this.evaluate(card, ctx) + this.rng() * DECISION_NOISE;
         if (score > bestScore) {
           bestScore = score;
           best = card;
@@ -92,7 +98,7 @@
         trickPoints: trick.reduce((sum, play) => sum + play.card.value, 0),
         stockRemaining: g.stockRemaining,
         arrastre: g.arrastre,
-        isLastTrick: g.tricksPlayed === 9,
+        isLastTrick: g.isLastTrick,
         lastToPlay: trick.length === 3,
         position: trick.length,
         myStones: g.stones[player.team],
@@ -278,7 +284,7 @@
       const afterBestPlayer = g.players[afterBest.playerId];
       const weWin = afterBestPlayer.team === p.team;
       const iWin = afterBest.playerId === p.id;
-      const total = ctx.trickPoints + card.value + (ctx.isLastTrick ? 10 : 0);
+      const total = ctx.trickPoints + card.value + (ctx.isLastTrick ? LAST_TRICK_BONUS : 0);
       const threat = ctx.lastToPlay ? 0 : this.threatAgainst(afterBest, ctx);
       const secure = 1 - threat;
 
@@ -347,7 +353,7 @@
        * deja el triunfo descubierto para el último que roba. Suele interesar
        * no matar salvo que la baza tenga muchos puntos.
        */
-      if (g.stockRemaining === 4 && weWin && !ctx.isLastTrick) {
+      if (g.stockRemaining === LAST_FREE_PHASE_DRAW && weWin && !ctx.isLastTrick) {
         score -= 1.15;
       }
 
