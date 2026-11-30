@@ -1,0 +1,70 @@
+# MEMORY.md
+
+Durable, verified project memory for AI agents. Record lasting decisions and
+recurring fixes here, not task state. Update it when the code contradicts it.
+
+## Product decisions
+
+- One human (id 0, bottom) plus three AI players, in 2v2 teams: 0 = human + Nuria,
+  1 = Bruno + Carla. A match is first to 5 stones; each hand win is one stone.
+- The rules variant is chosen so a hand is exactly 120 card points + 10 for the
+  last trick: As 11, Tres 10, Rey 4, Caballo 3, Sota 2; strength
+  As > Tres > Rey > Caballo > Sota > 7 > 6 > 5 > 4 > 2.
+- No cantes and no seven-of-trumps exchange. A 65–65 tie is decided by the team
+  that won the last trick. `README.md` and the in-game Reglas panel are canonical.
+
+## Engine internals
+
+- `newMatch()` starts the dealer at id 3 so the human leads the first hand; the
+  dealer rotates each hand and the player to their right (`dealer + 1`) leads.
+- A deal gives 6 cards per player plus 15 hidden stock cards and 1 visible trump.
+  The visible trump is drawn last; `stockRemaining` counts it until drawn.
+  `startHand()` resets all per-hand state and every player's hand.
+- `accountedCards()` = hands + hidden stock + undrawn visible trump + `played`.
+  It must equal 40 throughout a hand; the validation suite enforces this.
+- The fourth card sets `trickEnd` and computes `trickWinner`. `completeTrick()`
+  scores, draws starting with the winner, clears the trick, makes the winner the
+  next leader, then restores `playing` or finishes the hand.
+- The last trick is detected as `tricksPlayed === 9` and adds the 10 bonus points.
+  A hand ends only after drawing, when every player's hand is empty.
+- `nextHand()` is a no-op when `matchOver`. `dealNewHand()` abandons a hand and
+  subtracts its `handPoints` from `totalPoints` so it cannot contaminate the score.
+- Card IDs are `suit-rank` (`oros-1`, `oros-10`); `Deck.cardById` rebuilds a card
+  through `RANK_BY_VALUE`. `FULL_DECK` is the immutable reference deck.
+
+## AI behavior
+
+- `AI.choose(player)` is the only entry point and only returns cards from
+  `Rules.legalCards`.
+- Its context is public-information only: own hand, `played`, visible trump,
+  hand/stock sizes, and `player.voids`. Voids are recorded only during arrastre,
+  when a player discards off-suit.
+- `unseenCards()` = `FULL_DECK` minus own hand, all played cards, and the undrawn
+  visible trump. Never replace it with a peek at opponents' hands or hidden stock.
+
+## UI and validation
+
+- `renderer.js` caches DOM nodes by the IDs in `index.html` in `renderer.el`;
+  new UI nodes need both markup and a cache entry. It builds HTML with string
+  templates and delegates `data-card-id` / `data-action` clicks.
+- `ui.js` boots on `DOMContentLoaded` and owns human turns, AI delays, modals,
+  the 5-second auto-next countdown, and the animation toggle. `Guinote.app` is
+  the live instance.
+- CSS is driven by `:root` custom properties, with responsive breakpoints around
+  1340, 1220, 1040, 860, 700, and 380 px. Animations honor the UI toggle and
+  `prefers-reduced-motion`.
+- `node tests/validation.js` runs 80 seeded matches and prints the assertion,
+  match, hand, and trick counts. Focused checks should reuse its `vm` harness
+  and `mulberry32`; there is no test runner or single-test flag.
+
+## Known traps
+
+- Adding an engine file means registering it in both `index.html` and
+  `tests/validation.js`, in dependency order.
+- Any deal/draw/discard change must keep `accountedCards() === 40`; the suite
+  catches drift but only if the invariant stays in the new code path.
+- Do not add ES modules or imports: they break direct `file://` play.
+- Do not add cantes or the seven-of-trumps exchange; they change the 130-point
+  hand contract.
+- Engine modules must not touch `document`/`window` beyond the `Guinote`
+  namespace, or the Node `vm` tests fail.
