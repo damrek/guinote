@@ -77,6 +77,7 @@
     constructor(game) {
       this.game = game;
       this.animations = true;
+      this.animTime = 1;
       this.onCardClick = null;
       this.trickEls = new Map();
       this.handSig = "";
@@ -760,7 +761,7 @@
       pod.classList.remove("played");
       void pod.offsetWidth;
       pod.classList.add("played");
-      setTimeout(() => pod.classList.remove("played"), TIMING.playedFlash);
+      setTimeout(() => pod.classList.remove("played"), Math.round(TIMING.playedFlash * this.animTime));
     }
 
     shakeCard(cardId) {
@@ -769,11 +770,12 @@
       button.classList.remove("hint-wrong");
       void button.offsetWidth;
       button.classList.add("hint-wrong");
-      setTimeout(() => button.classList.remove("hint-wrong"), TIMING.cardShake);
+      setTimeout(() => button.classList.remove("hint-wrong"), Math.round(TIMING.cardShake * this.animTime));
     }
 
-    setAnimations(on) {
+    setAnimations(on, animTime) {
       this.animations = !!on;
+      this.animTime = animTime || 1;
       document.body.classList.toggle("no-anim", !on);
     }
 

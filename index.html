@@ -270,7 +270,7 @@
     <button class="modal-close" id="optionsCloseTop" type="button" aria-label="Cerrar las opciones">×</button>
     <div class="result-eyebrow">Accesibilidad</div>
     <h2 id="optionsTitle">Opciones de la mesa</h2>
-    <p class="options-lead" id="optionsLead">Ajusta el tamaño del texto y de los naipes para leer la mesa con comodidad. Los cambios se aplican al momento y quedan guardados en este navegador.</p>
+    <p class="options-lead" id="optionsLead">Ajusta el tamaño del texto y de los naipes para leer la mesa con comodidad, y el ritmo de las animaciones. Los cambios se aplican al momento y quedan guardados en este navegador.</p>
 
     <section class="option-group" aria-labelledby="fontSizeTitle">
       <div class="option-head">
@@ -309,6 +309,20 @@
       <button class="btn icon-toggle" id="btnOptionsAnimations" type="button" aria-pressed="true">
         <span class="mini-dot" aria-hidden="true"></span><span id="animationsLabel">Activadas</span>
       </button>
+    </section>
+
+    <section class="option-group" id="animationSpeedGroup" aria-labelledby="animationSpeedTitle">
+      <div class="option-head">
+        <h3 id="animationSpeedTitle">Velocidad de las animaciones</h3>
+        <span class="option-value" id="animationSpeedValue">Normal</span>
+      </div>
+      <div class="option-segmented" id="animationSpeedOptions" role="group" aria-label="Velocidad de las animaciones">
+        <button class="option-chip" type="button" data-speed="lenta" aria-pressed="false">Lenta</button>
+        <button class="option-chip" type="button" data-speed="normal" aria-pressed="true">Normal</button>
+        <button class="option-chip" type="button" data-speed="rapida" aria-pressed="false">Rápida</button>
+        <button class="option-chip" type="button" data-speed="muy-rapida" aria-pressed="false">Muy rápida</button>
+      </div>
+      <p class="option-hint" id="animationSpeedHint" hidden>Activa las animaciones para ajustar la velocidad.</p>
     </section>
 
     <div class="options-actions">

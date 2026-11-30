@@ -55,15 +55,21 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   rules modal and README. `.card` uses `aspect-ratio:208 / 319`; hand height
   calcs use `--card-w * 1.534`, so update both if the deck art changes.
 - `ui.js` boots on `DOMContentLoaded` and owns human turns, AI delays, modals,
-  the 5-second auto-next countdown, and the animation toggle. `Guinote.app` is
+  the 5-second auto-next countdown, and the animation toggle and speed. `Guinote.app` is
   the live instance.
 - Accessibility options live in the gear dialog (`overlayOptions` in
   `index.html`, opened via `renderer.openOptions`). `ui.js` persists
-  `{ fontSize, cardSize, animations }` in `localStorage` under
-  `guinote.options`, applying `data-font-size` / `data-card-size` on `<html>`.
-  CSS sizes text with `calc(... * var(--text-scale))` and scales cards through
+  `{ fontSize, cardSize, animations, animationSpeed }` in `localStorage` under
+  `guinote.options`, applying `data-font-size` / `data-card-size` / `data-anim-speed`
+  on `<html>`. CSS sizes text with `calc(... * var(--text-scale))` and scales cards through
   `--card-scale` multiplying `--card-w` / `--trick-w`; card-face art fonts stay
   fixed. Keep the dialog in `renderer.overlayOpen()` so turns pause while open.
+- Animation speed has four levels (`lenta`, `normal`, `rapida`, `muy-rapida`).
+  CSS durations multiply by `--anim-time` (`1.4`, `1`, `0.7`, `0.45`); `ui.js`
+  uses the same factors for AI/trick pauses with floors of 300/480 ms, and
+  `renderer.setAnimations(on, animTime)` scales the played-pod and wrong-card
+  timeouts. The speed chips disable while animations are off, and the 5-second
+  countdown (`autoShrink`) is deliberately not scaled.
 - CSS is driven by `:root` custom properties, with responsive breakpoints around
   1340, 1220, 1040, 860, 700, and 380 px. Animations honor the UI toggle and
   `prefers-reduced-motion`.

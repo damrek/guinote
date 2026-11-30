@@ -21,12 +21,27 @@
     grande: "Grandes",
     "muy-grande": "Muy grandes"
   };
+  const ANIMATION_SPEEDS = ["lenta", "normal", "rapida", "muy-rapida"];
+  const ANIMATION_TIME = {
+    lenta: 1.4,
+    normal: 1,
+    rapida: 0.7,
+    "muy-rapida": 0.45
+  };
+  const ANIMATION_LABELS = {
+    lenta: "Lenta",
+    normal: "Normal",
+    rapida: "Rápida",
+    "muy-rapida": "Muy rápida"
+  };
 
   const TIMING = {
     overlayPoll: 180,
     aiDelayMin: 680,
     aiDelaySpread: 430,
+    aiDelayFloor: 300,
     trickPause: 1150,
+    trickPauseFloor: 480,
     countdownSeconds: 5
   };
 
@@ -42,7 +57,8 @@
     return {
       fontSize: "normal",
       cardSize: "normal",
-      animations: !prefersReducedMotion()
+      animations: !prefersReducedMotion(),
+      animationSpeed: "normal"
     };
   }
 
@@ -55,6 +71,9 @@
       if (FONT_SIZES.includes(saved.fontSize)) options.fontSize = saved.fontSize;
       if (CARD_SIZES.includes(saved.cardSize)) options.cardSize = saved.cardSize;
       if (typeof saved.animations === "boolean") options.animations = saved.animations;
+      if (ANIMATION_SPEEDS.includes(saved.animationSpeed)) {
+        options.animationSpeed = saved.animationSpeed;
+      }
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
     }
@@ -102,6 +121,10 @@
       document.getElementById("cardSizeOptions").addEventListener("click", (event) => {
         const button = event.target.closest("[data-size]");
         if (button) this.setCardSize(button.dataset.size);
+      });
+      document.getElementById("animationSpeedOptions").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-speed]");
+        if (button && !button.disabled) this.setAnimationSpeed(button.dataset.speed);
       });
       document.getElementById("btnOptionsAnimations").addEventListener("click", () => {
         this.setAnimations(!this.options.animations);
@@ -214,8 +237,13 @@
       const root = document.documentElement;
       root.dataset.fontSize = this.options.fontSize;
       root.dataset.cardSize = this.options.cardSize;
-      this.renderer.setAnimations(this.options.animations);
+      root.dataset.animSpeed = this.options.animationSpeed;
+      this.renderer.setAnimations(this.options.animations, this.animationTime());
       this.syncOptions();
+    }
+
+    animationTime() {
+      return ANIMATION_TIME[this.options.animationSpeed] || 1;
     }
 
     saveOptions() {
@@ -242,6 +270,14 @@
 
     setAnimations(value) {
       this.options.animations = !!value;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    setAnimationSpeed(value) {
+      if (!ANIMATION_SPEEDS.includes(value) || value === this.options.animationSpeed) return;
+      if (!this.options.animations) return;
+      this.options.animationSpeed = value;
       this.applyOptions();
       this.saveOptions();
     }
@@ -273,6 +309,15 @@
       }
       const label = document.getElementById("animationsLabel");
       if (label) label.textContent = this.options.animations ? "Activadas" : "Desactivadas";
+
+      document.querySelectorAll("#animationSpeedOptions .option-chip").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.speed === this.options.animationSpeed));
+        chip.disabled = !this.options.animations;
+      });
+      const speedValue = document.getElementById("animationSpeedValue");
+      if (speedValue) speedValue.textContent = ANIMATION_LABELS[this.options.animationSpeed];
+      const speedHint = document.getElementById("animationSpeedHint");
+      if (speedHint) speedHint.hidden = this.options.animations;
     }
 
     syncButtons() {
@@ -345,7 +390,11 @@
               return;
             }
 
-            await this.sleep(TIMING.aiDelayMin + Math.random() * TIMING.aiDelaySpread);
+            const pace = this.animationTime();
+            await this.sleep(Math.max(
+              TIMING.aiDelayFloor,
+              (TIMING.aiDelayMin + Math.random() * TIMING.aiDelaySpread) * pace
+            ));
             if (token !== this.runToken) return;
             if (this.renderer.overlayOpen()) continue;
             if (game.phase !== "playing" || game.players[game.turn].isHuman) continue;
@@ -367,7 +416,7 @@
 
           if (game.phase === "trickEnd") {
             this.renderer.render(game);
-            await this.sleep(TIMING.trickPause);
+            await this.sleep(Math.max(TIMING.trickPauseFloor, TIMING.trickPause * this.animationTime()));
             if (token !== this.runToken) return;
             if (this.renderer.overlayOpen()) continue;
             if (game.phase !== "trickEnd") continue;

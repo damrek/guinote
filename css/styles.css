@@ -39,7 +39,8 @@
   --card-w:calc(clamp(64px,6.4vw,90px) * var(--card-scale));
   --card-radius:7px;
   --trick-w:calc(clamp(56px,5.7vw,74px) * var(--card-scale));
-  --anim-speed:1;
+  /* Multiplicador de duración de las animaciones; lo ajustan las opciones. */
+  --anim-time:1;
   /* Accesibilidad: las opciones de la mesa ajustan estos multiplicadores. */
   --text-scale:1;
   --card-scale:1;
@@ -51,6 +52,10 @@ html[data-font-size="grande"]{--text-scale:1.18}
 html[data-font-size="muy-grande"]{--text-scale:1.38}
 html[data-card-size="grande"]{--card-scale:1.12}
 html[data-card-size="muy-grande"]{--card-scale:1.25}
+html[data-anim-speed="lenta"]{--anim-time:1.4}
+html[data-anim-speed="normal"]{--anim-time:1}
+html[data-anim-speed="rapida"]{--anim-time:.7}
+html[data-anim-speed="muy-rapida"]{--anim-time:.45}
 
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -179,7 +184,7 @@ button,input{outline:none}
   border:1px solid currentColor;
   opacity:.45;
   background:transparent;
-  transition:background .25s,opacity .25s,box-shadow .25s;
+  transition:background calc(.25s * var(--anim-time)),opacity calc(.25s * var(--anim-time)),box-shadow calc(.25s * var(--anim-time));
 }
 .stone.on{
   opacity:1;
@@ -226,7 +231,7 @@ button,input{outline:none}
   letter-spacing:.09em;
   text-transform:uppercase;
   cursor:pointer;
-  transition:transform .16s,background .16s,border-color .16s,color .16s,box-shadow .16s;
+  transition:transform calc(.16s * var(--anim-time)),background calc(.16s * var(--anim-time)),border-color calc(.16s * var(--anim-time)),color calc(.16s * var(--anim-time)),box-shadow calc(.16s * var(--anim-time));
   white-space:nowrap;
   user-select:none;
 }
@@ -401,7 +406,7 @@ button,input{outline:none}
   background:linear-gradient(180deg,rgba(8,38,26,.76),rgba(4,22,15,.9));
   box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.055);
   backdrop-filter:blur(6px);
-  transition:border-color .25s,box-shadow .25s,transform .2s,opacity .25s;
+  transition:border-color calc(.25s * var(--anim-time)),box-shadow calc(.25s * var(--anim-time)),transform calc(.2s * var(--anim-time)),opacity calc(.25s * var(--anim-time));
 }
 .pod::before{
   content:"";
@@ -476,7 +481,7 @@ button,input{outline:none}
 .pod-status.thinking::after{
   content:"…";
   display:inline-block;
-  animation:dots 1.2s steps(4,end) infinite;
+  animation:dots calc(1.2s * var(--anim-time)) steps(4,end) infinite;
   width:1em;text-align:left;
 }
 @keyframes dots{0%{opacity:.15}50%{opacity:1}100%{opacity:.15}}
@@ -496,18 +501,18 @@ button,input{outline:none}
   box-shadow:0 3px 9px rgba(0,0,0,.4);
   opacity:0;
   transform:translateY(3px) scale(.9);
-  transition:opacity .2s,transform .2s;
+  transition:opacity calc(.2s * var(--anim-time)),transform calc(.2s * var(--anim-time));
   pointer-events:none;
 }
 .pod.active{
   border-color:rgba(232,197,106,.85);
   box-shadow:0 0 0 2px rgba(232,197,106,.18),0 0 26px rgba(232,197,106,.28),0 12px 26px rgba(0,0,0,.4);
-  animation:turnPulse 1.9s ease-in-out infinite;
+  animation:turnPulse calc(1.9s * var(--anim-time)) ease-in-out infinite;
 }
 .pod.active .turn-badge{opacity:1;transform:translateY(0) scale(1)}
 .pod.active .avatar{box-shadow:0 0 0 2px rgba(0,0,0,.28),0 0 18px rgba(232,197,106,.45),inset 0 2px 3px rgba(255,255,255,.4)}
 @keyframes turnPulse{0%,100%{box-shadow:0 0 0 2px rgba(232,197,106,.14),0 0 22px rgba(232,197,106,.2),0 12px 26px rgba(0,0,0,.4)}50%{box-shadow:0 0 0 3px rgba(232,197,106,.22),0 0 34px rgba(232,197,106,.38),0 12px 26px rgba(0,0,0,.4)}}
-.pod.played{animation:podPop .45s ease}
+.pod.played{animation:podPop calc(.45s * var(--anim-time)) ease}
 @keyframes podPop{0%{transform:scale(1)}35%{transform:scale(1.045)}100%{transform:scale(1)}}
 
 .pod.side{
@@ -575,7 +580,7 @@ button,input{outline:none}
   width:7px;height:7px;flex:0 0 auto;border-radius:50%;
   background:var(--gold);
   box-shadow:0 0 10px var(--gold);
-  animation:softPulse 1.4s infinite;
+  animation:softPulse calc(1.4s * var(--anim-time)) infinite;
 }
 @keyframes softPulse{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 .status-banner .status-main{font-weight:600;color:#fff6e0}
@@ -627,10 +632,10 @@ button,input{outline:none}
   width:100%;
   box-shadow:0 10px 22px -6px rgba(0,0,0,.75);
 }
-.trick-slot .card.enter-bottom{animation:trickFromBottom .4s cubic-bezier(.2,.85,.25,1) both}
-.trick-slot .card.enter-left{animation:trickFromLeft .4s cubic-bezier(.2,.85,.25,1) both}
-.trick-slot .card.enter-top{animation:trickFromTop .4s cubic-bezier(.2,.85,.25,1) both}
-.trick-slot .card.enter-right{animation:trickFromRight .4s cubic-bezier(.2,.85,.25,1) both}
+.trick-slot .card.enter-bottom{animation:trickFromBottom calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
+.trick-slot .card.enter-left{animation:trickFromLeft calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
+.trick-slot .card.enter-top{animation:trickFromTop calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
+.trick-slot .card.enter-right{animation:trickFromRight calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
 @keyframes trickFromBottom{from{opacity:0;transform:translateY(92px) scale(.68) rotate(7deg)}to{opacity:1;transform:none}}
 @keyframes trickFromLeft{from{opacity:0;transform:translateX(-92px) scale(.68) rotate(-8deg)}to{opacity:1;transform:none}}
 @keyframes trickFromTop{from{opacity:0;transform:translateY(-92px) scale(.68) rotate(4deg)}to{opacity:1;transform:none}}
@@ -639,10 +644,10 @@ button,input{outline:none}
 .trick-slot.winner .card{
   box-shadow:0 0 0 2px var(--gold),0 0 26px rgba(232,197,106,.5),0 12px 26px -6px rgba(0,0,0,.8);
   transform:translateY(-4px) scale(1.045);
-  transition:transform .25s,box-shadow .25s;
+  transition:transform calc(.25s * var(--anim-time)),box-shadow calc(.25s * var(--anim-time));
 }
-.trick-slot.loser .card{filter:brightness(.68) saturate(.8);transition:filter .25s}
-.trick-slot .card{transition:transform .25s,box-shadow .25s}
+.trick-slot.loser .card{filter:brightness(.68) saturate(.8);transition:filter calc(.25s * var(--anim-time))}
+.trick-slot .card{transition:transform calc(.25s * var(--anim-time)),box-shadow calc(.25s * var(--anim-time))}
 
 .stock-area{
   position:absolute;
@@ -732,7 +737,7 @@ button,input{outline:none}
   text-align:center;
   pointer-events:none;
   opacity:0;
-  transition:opacity .2s,transform .25s;
+  transition:opacity calc(.2s * var(--anim-time)),transform calc(.25s * var(--anim-time));
   white-space:nowrap;
 }
 .table-toast.show{opacity:1;transform:translate(-50%,-8px) scale(1)}
@@ -754,14 +759,14 @@ button,input{outline:none}
   background:linear-gradient(180deg,rgba(7,38,26,.82),rgba(3,21,14,.9));
   box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05);
   backdrop-filter:blur(6px);
-  transition:border-color .25s,box-shadow .25s;
+  transition:border-color calc(.25s * var(--anim-time)),box-shadow calc(.25s * var(--anim-time));
 }
 .human-bar.active{
   border-color:rgba(232,197,106,.8);
   box-shadow:0 0 0 2px rgba(232,197,106,.15),0 0 28px rgba(232,197,106,.25),0 10px 24px rgba(0,0,0,.35);
 }
 .human-bar.active .turn-badge{opacity:1;transform:translateY(0) scale(1)}
-.human-bar.played{animation:podPop .45s ease}
+.human-bar.played{animation:podPop calc(.45s * var(--anim-time)) ease}
 .human-bar .avatar{width:36px;height:36px;font-size:calc(17px * var(--text-scale))}
 .human-name{display:flex;align-items:baseline;gap:6px;font-size:calc(12px * var(--text-scale));font-weight:650;color:#fff7e4}
 .human-name small{font-size:calc(8px * var(--text-scale));letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
@@ -801,10 +806,10 @@ button,input{outline:none}
   cursor:default;
   border-radius:var(--card-radius);
   transform:translateY(var(--lift));
-  transition:transform .18s cubic-bezier(.2,.8,.2,1),filter .18s,box-shadow .18s;
+  transition:transform calc(.18s * var(--anim-time)) cubic-bezier(.2,.8,.2,1),filter calc(.18s * var(--anim-time)),box-shadow calc(.18s * var(--anim-time));
   -webkit-tap-highlight-color:transparent;
 }
-.hand .card.enter{animation:handDeal .42s cubic-bezier(.2,.85,.25,1) both;animation-delay:calc(var(--i,0) * 40ms)}
+.hand .card.enter{animation:handDeal calc(.42s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both;animation-delay:calc(var(--i,0) * 40ms * var(--anim-time))}
 @keyframes handDeal{from{transform:translateY(28px) rotate(-2deg) scale(.86)}to{transform:translateY(0) rotate(0) scale(1)}}
 .hand .card.playable{cursor:pointer}
 .hand .card.playable:hover{--lift:-13px;filter:brightness(1.045)}
@@ -814,7 +819,7 @@ button,input{outline:none}
 .hand .card.illegal{filter:grayscale(.75) brightness(.58);cursor:not-allowed}
 .hand .card.illegal:hover{--lift:0}
 .hand .card.inactive{cursor:default}
-.hand .card.hint-wrong{animation:wrongShake .3s}
+.hand .card.hint-wrong{animation:wrongShake calc(.3s * var(--anim-time))}
 @keyframes wrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .hand .card .card{width:100%}
 
@@ -1089,7 +1094,7 @@ button,input{outline:none}
     linear-gradient(180deg,#0e3a27 0%,#082a1c 55%,#061e14 100%);
   box-shadow:0 40px 90px -20px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(0,0,0,.3);
   transform:translateY(12px) scale(.98);
-  transition:transform .25s cubic-bezier(.2,.8,.2,1);
+  transition:transform calc(.25s * var(--anim-time)) cubic-bezier(.2,.8,.2,1);
   scrollbar-width:thin;
   scrollbar-color:rgba(232,197,106,.3) transparent;
 }
@@ -1220,7 +1225,7 @@ button,input{outline:none}
   font-size:calc(20px * var(--text-scale));
   line-height:1;
   cursor:pointer;
-  transition:background .16s,border-color .16s,color .16s;
+  transition:background calc(.16s * var(--anim-time)),border-color calc(.16s * var(--anim-time)),color calc(.16s * var(--anim-time));
 }
 .modal-close:hover{background:rgba(232,197,106,.14);border-color:rgba(232,197,106,.6);color:#ffe9b1}
 .modal-close:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -1294,7 +1299,7 @@ button,input{outline:none}
   letter-spacing:.04em;
   white-space:nowrap;
   cursor:pointer;
-  transition:background .16s,border-color .16s,color .16s,transform .16s;
+  transition:background calc(.16s * var(--anim-time)),border-color calc(.16s * var(--anim-time)),color calc(.16s * var(--anim-time)),transform calc(.16s * var(--anim-time));
 }
 .option-chip:hover{background:rgba(232,197,106,.12);border-color:rgba(232,197,106,.5);transform:translateY(-1px)}
 .option-chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -1306,6 +1311,8 @@ button,input{outline:none}
   box-shadow:0 2px 0 #6f4d12,inset 0 1px 0 rgba(255,255,255,.5);
 }
 .option-chip[aria-pressed="true"]:hover{transform:none}
+.option-chip:disabled{opacity:.45;cursor:not-allowed}
+.option-chip:disabled:hover{background:rgba(255,255,255,.035);border-color:rgba(232,197,106,.24);transform:none}
 .font-preview{
   display:flex;
   align-items:center;
@@ -1335,6 +1342,13 @@ button,input{outline:none}
   line-height:1.45;
   color:var(--muted);
 }
+.option-hint{
+  margin:8px 0 0;
+  font-size:calc(10.5px * var(--text-scale));
+  line-height:1.45;
+  color:var(--muted);
+}
+.option-hint[hidden]{display:none}
 .options-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap}
 @media (max-width:420px){
   .option-value{display:none}
@@ -1349,7 +1363,7 @@ button,input{outline:none}
   opacity:0;
   background:var(--gold);
   border-radius:1px;
-  animation:confettiFall var(--dur,3s) linear var(--delay,0s) infinite;
+  animation:confettiFall calc(var(--dur,3s) * var(--anim-time)) linear calc(var(--delay,0s) * var(--anim-time)) infinite;
 }
 @keyframes confettiFall{
   0%{opacity:0;transform:translateY(-10px) rotate(0)}
