@@ -56,6 +56,13 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `ui.js` boots on `DOMContentLoaded` and owns human turns, AI delays, modals,
   the 5-second auto-next countdown, and the animation toggle. `Guinote.app` is
   the live instance.
+- Accessibility options live in the gear dialog (`overlayOptions` in
+  `index.html`, opened via `renderer.openOptions`). `ui.js` persists
+  `{ fontSize, cardSize, animations }` in `localStorage` under
+  `guinote.options`, applying `data-font-size` / `data-card-size` on `<html>`.
+  CSS sizes text with `calc(... * var(--text-scale))` and scales cards through
+  `--card-scale` multiplying `--card-w` / `--trick-w`; card-face art fonts stay
+  fixed. Keep the dialog in `renderer.overlayOpen()` so turns pause while open.
 - CSS is driven by `:root` custom properties, with responsive breakpoints around
   1340, 1220, 1040, 860, 700, and 380 px. Animations honor the UI toggle and
   `prefers-reduced-motion`.

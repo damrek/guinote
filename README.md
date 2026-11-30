@@ -21,8 +21,16 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 | **Nueva partida** | Empieza una partida nueva. Pide confirmación si hay una en curso. |
 | **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. |
 | **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. |
-| **Animaciones** | Activa o desactiva las animaciones (el punto verde/rojo indica el estado). |
 | **Reglas** | Abre el reglamento de la mesa y las variantes elegidas. |
+| **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes y animaciones. |
+
+## Accesibilidad
+
+El botón de opciones de la barra superior abre un diálogo con cuatro tamaños de texto
+(pequeña, normal, grande y muy grande), tres tamaños de naipe y el interruptor de animaciones.
+Los ajustes se aplican al momento y se guardan en el navegador (`localStorage`); si el
+almacenamiento no está disponible, duran lo que la pestaña. El tamaño de texto escala la
+tipografía y los controles sin cambiar la mesa; el de naipes se controla aparte.
 
 ## Reglas implementadas
 

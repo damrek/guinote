@@ -123,7 +123,11 @@
         confetti: byId("confetti"),
         overlayRules: byId("overlayRules"),
         rulesClose: byId("rulesClose"),
-        rulesCloseTop: byId("rulesCloseTop")
+        rulesCloseTop: byId("rulesCloseTop"),
+        overlayOptions: byId("overlayOptions"),
+        optionsModal: byId("optionsModal"),
+        optionsClose: byId("optionsClose"),
+        optionsCloseTop: byId("optionsCloseTop")
       };
 
       this.buildBase();
@@ -222,6 +226,12 @@
         if (event.target === this.el.overlayRules) this.closeRules();
       });
 
+      this.el.optionsClose.addEventListener("click", () => this.closeOptions());
+      this.el.optionsCloseTop.addEventListener("click", () => this.closeOptions());
+      this.el.overlayOptions.addEventListener("click", (event) => {
+        if (event.target === this.el.overlayOptions) this.closeOptions();
+      });
+
       this.el.resultActions.addEventListener("click", (event) => {
         const button = event.target.closest("[data-action]");
         if (!button) return;
@@ -235,6 +245,8 @@
           this.closeConfirm();
         } else if (this.el.overlayRules.classList.contains("open")) {
           this.closeRules();
+        } else if (this.el.overlayOptions.classList.contains("open")) {
+          this.closeOptions();
         }
       });
     }
@@ -796,6 +808,22 @@
       if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
     }
 
+    openOptions() {
+      this.lastFocus = document.activeElement;
+      if (this.el.optionsModal) this.el.optionsModal.scrollTop = 0;
+      this.el.overlayOptions.classList.add("open");
+      this.el.overlayOptions.setAttribute("aria-hidden", "false");
+      setTimeout(() => {
+        if (this.el.optionsModal) this.el.optionsModal.focus({ preventScroll: true });
+      }, 40);
+    }
+
+    closeOptions() {
+      this.el.overlayOptions.classList.remove("open");
+      this.el.overlayOptions.setAttribute("aria-hidden", "true");
+      if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+    }
+
     showResult(summary, isMatch, handlers) {
       this.resultHandlers = handlers || {};
       this.resultIsMatch = !!isMatch;
@@ -892,6 +920,7 @@
     overlayOpen() {
       return this.el.overlayConfirm.classList.contains("open") ||
         this.el.overlayRules.classList.contains("open") ||
+        this.el.overlayOptions.classList.contains("open") ||
         this.el.overlayResult.classList.contains("open");
     }
   }

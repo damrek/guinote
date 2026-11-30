@@ -47,6 +47,10 @@
       <rect x="1.3" y="1.3" width="13.4" height="17.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/>
       <path d="M5 5h6M5 8h6M5 11h4" stroke="currentColor" stroke-width="1" opacity=".55" stroke-linecap="round"/>
     </symbol>
+    <symbol id="ico-gear" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12 2.6l1.35 2.4 2.7-.35.92 2.57 2.45 1.2-.73 2.62 1.66 2.15-1.66 2.15.73 2.62-2.45 1.2-.92 2.57-2.7-.35L12 21.4l-1.35-2.42-2.7.35-.92-2.57-2.45-1.2.73-2.62L3.65 10.8l1.66-2.15-.73-2.62 2.45-1.2.92-2.57 2.7.35z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -78,10 +82,10 @@
     <button class="btn primary" id="btnNewMatch" type="button">Nueva partida</button>
     <button class="btn" id="btnNewHand" type="button">Nueva mano</button>
     <button class="btn ghost" id="btnReset" type="button">Reiniciar</button>
-    <button class="btn icon-toggle" id="btnAnimations" type="button" aria-pressed="true" title="Activar o desactivar animaciones">
-      <span class="mini-dot" aria-hidden="true"></span><span>Animaciones</span>
-    </button>
     <button class="btn ghost" id="btnRules" type="button">Reglas</button>
+    <button class="btn ghost icon-only" id="btnOptions" type="button" aria-haspopup="dialog" aria-label="Opciones de accesibilidad" title="Opciones de accesibilidad">
+      <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-gear"></use></svg>
+    </button>
   </div>
 </header>
 
@@ -252,11 +256,64 @@
     </div>
 
     <div class="rules-foot">
-      <b>Controles:</b> haz clic en una carta legal para jugarla. Las cartas atenuadas no se pueden jugar en ese momento; pasa el cursor por encima para ver el motivo. Puedes desactivar las animaciones desde la barra superior.
+      <b>Controles:</b> haz clic en una carta legal para jugarla. Las cartas atenuadas no se pueden jugar en ese momento; pasa el cursor por encima para ver el motivo. Puedes ajustar el tamaño del texto, el de los naipes y las animaciones desde el botón de opciones de la barra superior.
       <span class="rules-credit">Naipes: <a href="https://commons.wikimedia.org/wiki/File:Baraja_espa%C3%B1ola_completa.png" target="_blank" rel="noopener">Baraja española completa</a> de Basquetteur (Wikimedia Commons), CC BY-SA 3.0.</span>
     </div>
     <div class="modal-actions">
       <button class="btn primary" id="rulesClose" type="button">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayOptions" aria-hidden="true">
+  <div class="modal options-modal" id="optionsModal" role="dialog" aria-modal="true" aria-labelledby="optionsTitle" tabindex="-1">
+    <button class="modal-close" id="optionsCloseTop" type="button" aria-label="Cerrar las opciones">×</button>
+    <div class="result-eyebrow">Accesibilidad</div>
+    <h2 id="optionsTitle">Opciones de la mesa</h2>
+    <p class="options-lead" id="optionsLead">Ajusta el tamaño del texto y de los naipes para leer la mesa con comodidad. Los cambios se aplican al momento y quedan guardados en este navegador.</p>
+
+    <section class="option-group" aria-labelledby="fontSizeTitle">
+      <div class="option-head">
+        <h3 id="fontSizeTitle">Tamaño del texto</h3>
+        <span class="option-value" id="fontSizeValue">Normal</span>
+      </div>
+      <div class="option-segmented" id="fontSizeOptions" role="group" aria-label="Tamaño del texto">
+        <button class="option-chip" type="button" data-size="pequena" aria-pressed="false">Pequeña</button>
+        <button class="option-chip" type="button" data-size="normal" aria-pressed="true">Normal</button>
+        <button class="option-chip" type="button" data-size="grande" aria-pressed="false">Grande</button>
+        <button class="option-chip" type="button" data-size="muy-grande" aria-pressed="false">Muy grande</button>
+      </div>
+      <div class="font-preview" aria-hidden="true">
+        <span class="preview-a">Aa</span>
+        <span class="preview-copy" id="fontPreviewText">Así se verán las jugadas, los avisos y las reglas.</span>
+      </div>
+    </section>
+
+    <section class="option-group" aria-labelledby="cardSizeTitle">
+      <div class="option-head">
+        <h3 id="cardSizeTitle">Tamaño de los naipes</h3>
+        <span class="option-value" id="cardSizeValue">Normal</span>
+      </div>
+      <div class="option-segmented" id="cardSizeOptions" role="group" aria-label="Tamaño de los naipes">
+        <button class="option-chip" type="button" data-size="normal" aria-pressed="true">Normal</button>
+        <button class="option-chip" type="button" data-size="grande" aria-pressed="false">Grandes</button>
+        <button class="option-chip" type="button" data-size="muy-grande" aria-pressed="false">Muy grandes</button>
+      </div>
+    </section>
+
+    <section class="option-group option-switch-row" aria-labelledby="animationsTitle">
+      <div class="option-switch-copy">
+        <h3 id="animationsTitle">Animaciones</h3>
+        <p>Repartos, bazas y transiciones. Desactívalas si prefieres una mesa quieta.</p>
+      </div>
+      <button class="btn icon-toggle" id="btnOptionsAnimations" type="button" aria-pressed="true">
+        <span class="mini-dot" aria-hidden="true"></span><span id="animationsLabel">Activadas</span>
+      </button>
+    </section>
+
+    <div class="options-actions">
+      <button class="btn ghost" id="optionsReset" type="button">Valores por defecto</button>
+      <button class="btn primary" id="optionsClose" type="button">Listo</button>
     </div>
   </div>
 </div>

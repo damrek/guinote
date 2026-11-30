@@ -4,6 +4,51 @@
 (function (G) {
   "use strict";
 
+  /* ---------------------------------------------------------------------
+     Opciones de accesibilidad (tamaño de texto, naipes y animaciones)
+     --------------------------------------------------------------------- */
+  const OPTIONS_KEY = "guinote.options";
+  const FONT_SIZES = ["pequena", "normal", "grande", "muy-grande"];
+  const CARD_SIZES = ["normal", "grande", "muy-grande"];
+  const FONT_LABELS = {
+    pequena: "Pequeña",
+    normal: "Normal",
+    grande: "Grande",
+    "muy-grande": "Muy grande"
+  };
+  const CARD_LABELS = {
+    normal: "Normal",
+    grande: "Grandes",
+    "muy-grande": "Muy grandes"
+  };
+
+  function prefersReducedMotion() {
+    try {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function readSavedOptions() {
+    const options = {
+      fontSize: "normal",
+      cardSize: "normal",
+      animations: !prefersReducedMotion()
+    };
+    try {
+      const raw = window.localStorage.getItem(OPTIONS_KEY);
+      if (!raw) return options;
+      const saved = JSON.parse(raw) || {};
+      if (FONT_SIZES.indexOf(saved.fontSize) !== -1) options.fontSize = saved.fontSize;
+      if (CARD_SIZES.indexOf(saved.cardSize) !== -1) options.cardSize = saved.cardSize;
+      if (typeof saved.animations === "boolean") options.animations = saved.animations;
+    } catch (error) {
+      /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
+    }
+    return options;
+  }
+
   class UI {
     constructor() {
       this.game = new G.Game();
@@ -15,16 +60,10 @@
       this.countdownTimer = null;
       this.countdownValue = 5;
       this.resultShown = false;
-      this.animations = true;
+      this.options = readSavedOptions();
+      this.animations = this.options.animations;
 
-      try {
-        this.animations = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      } catch (error) {
-        this.animations = true;
-      }
-
-      this.renderer.setAnimations(this.animations);
-      this.updateAnimationsButton();
+      this.applyOptions();
       this.bindControls();
       this.syncButtons();
     }
@@ -40,8 +79,23 @@
       document.getElementById("btnNewMatch").addEventListener("click", () => this.requestNewMatch());
       document.getElementById("btnNewHand").addEventListener("click", () => this.requestNewHand());
       document.getElementById("btnReset").addEventListener("click", () => this.requestReset());
-      document.getElementById("btnAnimations").addEventListener("click", () => this.toggleAnimations());
       document.getElementById("btnRules").addEventListener("click", () => this.renderer.openRules());
+      document.getElementById("btnOptions").addEventListener("click", () => {
+        this.syncOptions();
+        this.renderer.openOptions();
+      });
+      document.getElementById("fontSizeOptions").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-size]");
+        if (button) this.setFontSize(button.dataset.size);
+      });
+      document.getElementById("cardSizeOptions").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-size]");
+        if (button) this.setCardSize(button.dataset.size);
+      });
+      document.getElementById("btnOptionsAnimations").addEventListener("click", () => {
+        this.setAnimations(!this.options.animations);
+      });
+      document.getElementById("optionsReset").addEventListener("click", () => this.resetOptions());
       document.getElementById("btnClearLog").addEventListener("click", () => {
         this.game.log = [];
         this.renderer.logSig = "";
@@ -144,18 +198,77 @@
       });
     }
 
-    toggleAnimations() {
-      this.animations = !this.animations;
-      this.renderer.setAnimations(this.animations);
-      this.updateAnimationsButton();
+    /* ---------------------------------------------------------------------
+       Opciones y accesibilidad
+       --------------------------------------------------------------------- */
+    applyOptions() {
+      const root = document.documentElement;
+      root.dataset.fontSize = this.options.fontSize;
+      root.dataset.cardSize = this.options.cardSize;
+      this.animations = this.options.animations;
+      this.renderer.setAnimations(this.options.animations);
+      this.syncOptions();
     }
 
-    updateAnimationsButton() {
-      const button = document.getElementById("btnAnimations");
-      if (!button) return;
-      button.classList.toggle("off", !this.animations);
-      button.setAttribute("aria-pressed", String(this.animations));
-      button.title = this.animations ? "Desactivar animaciones" : "Activar animaciones";
+    saveOptions() {
+      try {
+        window.localStorage.setItem(OPTIONS_KEY, JSON.stringify(this.options));
+      } catch (error) {
+        /* Sin almacenamiento: los ajustes duran lo que la pestaña. */
+      }
+    }
+
+    setFontSize(value) {
+      if (FONT_SIZES.indexOf(value) === -1 || value === this.options.fontSize) return;
+      this.options.fontSize = value;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    setCardSize(value) {
+      if (CARD_SIZES.indexOf(value) === -1 || value === this.options.cardSize) return;
+      this.options.cardSize = value;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    setAnimations(value) {
+      this.options.animations = !!value;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    resetOptions() {
+      this.options = {
+        fontSize: "normal",
+        cardSize: "normal",
+        animations: !prefersReducedMotion()
+      };
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    syncOptions() {
+      document.querySelectorAll("#fontSizeOptions .option-chip").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.size === this.options.fontSize));
+      });
+      document.querySelectorAll("#cardSizeOptions .option-chip").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.size === this.options.cardSize));
+      });
+
+      const fontValue = document.getElementById("fontSizeValue");
+      if (fontValue) fontValue.textContent = FONT_LABELS[this.options.fontSize];
+      const cardValue = document.getElementById("cardSizeValue");
+      if (cardValue) cardValue.textContent = CARD_LABELS[this.options.cardSize];
+
+      const button = document.getElementById("btnOptionsAnimations");
+      if (button) {
+        button.classList.toggle("off", !this.options.animations);
+        button.setAttribute("aria-pressed", String(this.options.animations));
+        button.title = this.options.animations ? "Desactivar animaciones" : "Activar animaciones";
+      }
+      const label = document.getElementById("animationsLabel");
+      if (label) label.textContent = this.options.animations ? "Activadas" : "Desactivadas";
     }
 
     syncButtons() {
