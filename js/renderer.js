@@ -11,107 +11,16 @@
      Dibujo de naipes
      ------------------------------------------------------------------------ */
 
-  const PIP_LAYOUTS = {
-    1: [[50, 71, 39]],
-    2: [[50, 45, 23], [50, 96, 23]],
-    3: [[50, 37, 21], [50, 71, 21], [50, 105, 21]],
-    4: [[34, 45, 21], [66, 45, 21], [34, 97, 21], [66, 97, 21]],
-    5: [[34, 41, 19], [66, 41, 19], [50, 71, 19], [34, 101, 19], [66, 101, 19]],
-    6: [[34, 37, 19], [66, 37, 19], [34, 71, 19], [66, 71, 19], [34, 105, 19], [66, 105, 19]],
-    7: [[34, 34, 18], [66, 34, 18], [34, 64, 18], [66, 64, 18], [50, 80, 18], [34, 106, 18], [66, 106, 18]]
-  };
-
   function suitIcon(suit, extraClass) {
     return '<svg class="' + (extraClass || "") + '" viewBox="0 0 24 24" aria-hidden="true">' +
       '<use href="#sym-' + suit + '"></use></svg>';
   }
 
-  function pipsSVG(card) {
-    const layout = PIP_LAYOUTS[card.rank] || [];
-    const pips = layout.map(([cx, cy, size]) => {
-      return '<use href="#sym-' + card.suit + '" x="' + (cx - size / 2) +
-        '" y="' + (cy - size / 2) + '" width="' + size + '" height="' + size + '"></use>';
-    }).join("");
-    return '<svg class="art-svg" viewBox="0 0 100 140" aria-hidden="true">' + pips + "</svg>";
-  }
-
-  function courtFrame() {
-    return '' +
-      '<rect x="12" y="9" width="76" height="122" rx="11" fill="none" stroke="currentColor" stroke-opacity=".22"/>' +
-      '<rect x="15" y="12" width="70" height="116" rx="9" fill="currentColor" opacity=".045"/>' +
-      '<path d="M20 118c7-3 14-3 21 0M59 118c7-3 14-3 21 0" fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width=".8"/>';
-  }
-
-  function courtSVG(card) {
-    const s = card.suit;
-    const useSuit = (x, y, size) =>
-      '<use href="#sym-' + s + '" x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '"></use>';
-
-    let figure = "";
-
-    if (card.rank === 12) {
-      /* REY: corona, barba y manto con el emblema del palo. */
-      figure = '' +
-        '<path d="M27 121c-2-24 4-42 14-51h18c10 9 16 27 14 51z" fill="currentColor" opacity=".84"/>' +
-        '<path d="M33 82c4 12 6 26 6 39H30c-1-14 0-28 3-39z" fill="currentColor" opacity=".34"/>' +
-        '<path d="M67 82c-4 12-6 26-6 39h9c1-14 0-28-3-39z" fill="currentColor" opacity=".34"/>' +
-        '<path d="M34 70c10 10 22 10 32 0l3 9c-13 11-25 11-38 0z" fill="#f7efdd" stroke="#cbb98e" stroke-width=".8"/>' +
-        '<circle cx="39" cy="75" r=".9" fill="#4b3b24"/><circle cx="45" cy="79" r=".9" fill="#4b3b24"/>' +
-        '<circle cx="55" cy="79" r=".9" fill="#4b3b24"/><circle cx="61" cy="75" r=".9" fill="#4b3b24"/>' +
-        '<path d="M43 62h14v14H43z" fill="#f0c9a0"/>' +
-        '<ellipse cx="50" cy="45" rx="13" ry="14" fill="#f0c9a0"/>' +
-        '<circle cx="36.5" cy="46" r="2.1" fill="#e2b68c"/><circle cx="63.5" cy="46" r="2.1" fill="#e2b68c"/>' +
-        '<path d="M38 48c0 12 5 19 12 21 7-2 12-9 12-21-4 10-8 13-12 13s-8-3-12-13z" fill="#efe8da"/>' +
-        '<path d="M44 55c4-2 8-2 12 0-2 2-4 2.5-6 2.5s-4-.5-6-2.5z" fill="#ded4bf"/>' +
-        '<circle cx="45.5" cy="45" r="1.25" fill="#2b1c12"/><circle cx="54.5" cy="45" r="1.25" fill="#2b1c12"/>' +
-        '<path d="M45 51c3 2.5 7 2.5 10 0" fill="none" stroke="#9c6048" stroke-width="1" stroke-linecap="round"/>' +
-        '<path d="M35 36V22l7 6 8-11 8 11 7-6v14z" fill="#e8c56a" stroke="#a8791f" stroke-width="1.1" stroke-linejoin="round"/>' +
-        '<rect x="35" y="34" width="30" height="4" rx="1" fill="#c99a36" stroke="#a8791f" stroke-width=".7"/>' +
-        '<circle cx="50" cy="25" r="1.8" fill="#b3262b"/><circle cx="42" cy="28" r="1.2" fill="#b3262b"/><circle cx="58" cy="28" r="1.2" fill="#b3262b"/>' +
-        useSuit(40, 92, 20);
-    } else if (card.rank === 11) {
-      /* CABALLO: cabeza de caballo con brida y crin. */
-      figure = '' +
-        '<path d="M43 122c0-17 2-30 10-40-8-1-16 2-21-1-5-3-4-9 2-12l22-9c1-11 6-19 14-21 7-2 12 3 11 10l-4 8c4 11 3 29-1 41-3 10-4 18-4 24z" fill="#8b5a2b"/>' +
-        '<path d="M55 60c-1-11 4-19 14-21-5 6-5 12-1 20-5-3-9-3-13 1z" fill="#5d3a1b"/>' +
-        '<path d="M68 41l4-12 6 13z" fill="#7a4c22"/>' +
-        '<path d="M32 81c-3 4-1 8 4 8 2 0 4-1 5-3-4-1-7-3-9-5z" fill="#a8713c"/>' +
-        '<circle cx="34.5" cy="83.5" r="1.1" fill="#3a2310"/>' +
-        '<circle cx="63" cy="57" r="1.6" fill="#2b1c12"/><circle cx="63.5" cy="56.5" r=".45" fill="#fff"/>' +
-        '<path d="M35 77c7 3 15 3 22 0" fill="none" stroke="#e8c56a" stroke-width="1.3"/>' +
-        '<path d="M57 76l9 15" stroke="#c99a36" stroke-width="1.1"/>' +
-        '<path d="M55 64c4 2 7 5 8 9" fill="none" stroke="#6e4520" stroke-width="1" opacity=".65"/>' +
-        useSuit(52, 98, 18);
-    } else {
-      /* SOTA: joven con gorro, airón y el emblema en la mano. */
-      figure = '' +
-        '<path d="M34 122c-1-24 3-41 12-49h8c9 8 13 25 12 49z" fill="currentColor" opacity=".84"/>' +
-        '<rect x="38" y="96" width="24" height="5" rx="1" fill="#3a2a1a" opacity=".72"/>' +
-        '<rect x="47" y="94.5" width="6" height="7" rx="1.5" fill="#e8c56a"/>' +
-        '<path d="M42 72l8 10 8-10" fill="#f7efdd" stroke="#cbb98e" stroke-width=".8"/>' +
-        '<path d="M45 61h10v13H45z" fill="#e8bd93"/>' +
-        '<ellipse cx="50" cy="46" rx="12" ry="13" fill="#f0c9a0"/>' +
-        '<path d="M37 45c-2-13 4-18 13-18s15 5 13 18c-3-9-7-11-13-11s-10 2-13 11z" fill="#6b3f1d"/>' +
-        '<path d="M34 36c10-12 22-12 32 0l-3 5c-8-7-18-7-26 0z" fill="#7a1f2b"/>' +
-        '<path d="M63 34c6-6 11-5 13-1-4 1-6 4-7 8z" fill="#e8c56a"/>' +
-        '<circle cx="45.5" cy="45" r="1.2" fill="#2b1c12"/><circle cx="54.5" cy="45" r="1.2" fill="#2b1c12"/>' +
-        '<path d="M46 51c2.5 2 5.5 2 8 0" fill="none" stroke="#9c6048" stroke-width="1" stroke-linecap="round"/>' +
-        '<path d="M40 83h20v15c0 8-10 14-10 14s-10-6-10-14z" fill="#f7efdd" stroke="#cbb98e" stroke-width=".8"/>' +
-        useSuit(44, 87, 12);
-    }
-
-    return '<svg class="art-svg" viewBox="0 0 100 140" aria-hidden="true">' +
-      courtFrame() + figure + "</svg>";
-  }
-
+  /* Baraja real: cada naipe es un recorte de assets/cards/<palo>-<rango>.png. */
   function cardFaceHTML(card) {
-    const art = card.isFigure ? courtSVG(card) : pipsSVG(card);
-    const fig = card.isFigure ? '<span class="fig-label">' + card.name + "</span>" : "";
     return '<div class="card-skin">' +
-      '<span class="corner tl"><b>' + card.label + '</b>' + suitIcon(card.suit) + "</span>" +
-      '<div class="card-art">' + art + "</div>" +
-      '<span class="corner br"><b>' + card.label + '</b>' + suitIcon(card.suit) + "</span>" +
-      fig +
+      '<img class="card-img" src="assets/cards/' + card.id + '.png" width="208" height="319"' +
+      ' alt="" draggable="false">' +
       "</div>";
   }
 
@@ -128,7 +37,10 @@
 
   function cardBackHTML(extraClass) {
     return '<div class="card card-back' + (extraClass ? " " + extraClass : "") +
-      '" aria-hidden="true"><span class="back-emblem">G</span></div>';
+      '" aria-hidden="true">' +
+      '<img class="card-img" src="assets/cards/back.png" width="208" height="319"' +
+      ' alt="" draggable="false">' +
+      "</div>";
   }
 
   function chipHTML(card) {
@@ -985,5 +897,5 @@
   }
 
   G.Renderer = Renderer;
-  G.CardArt = { cardFaceHTML, cardHTML, cardBackHTML, chipHTML, pipsSVG, courtSVG };
+  G.CardArt = { cardFaceHTML, cardHTML, cardBackHTML, chipHTML };
 })(window.Guinote = window.Guinote || {});

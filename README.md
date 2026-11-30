@@ -77,8 +77,16 @@ js/ai.js              Decisión de los tres jugadores automáticos
 js/game.js            Estado de la partida, reparto, robos y tanteo
 js/renderer.js        Dibujo de naipes y actualización de la interfaz
 js/ui.js              Eventos, turnos, pausas, modales y flujo de partida
+assets/cards/         Recortes PNG de los 40 naipes y el reverso
 tests/validation.js   Comprobaciones automáticas del motor
 ```
+
+## Créditos
+
+Los naipes son recortes de la [Baraja española completa](https://commons.wikimedia.org/wiki/File:Baraja_espa%C3%B1ola_completa.png)
+de **Basquetteur** (Wikimedia Commons), publicada bajo
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Las imágenes de
+`assets/cards/` son obra derivada y se distribuyen con la misma licencia.
 
 Se usan scripts clásicos (no módulos ES) para que `index.html` funcione también abierto
 directamente desde el sistema de archivos, sin servidor.
