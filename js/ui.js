@@ -147,7 +147,9 @@
       G.Names.apply(this.game, this.names);
       this.renderer = new G.Renderer(this.game);
       this.renderer.onCardClick = (cardId, button) => this.onCardClick(cardId, button);
-      this.renderer.onRename = (playerId, name) => this.renameSeat(playerId, name);
+      this.renderer.onRename = (playerId, name) => this.onRename(playerId, name);
+      this.mode = "local";
+      this.lobby = new G.Lobby(this);
 
       this.runToken = 0;
       this.busy = false;
@@ -167,6 +169,11 @@
        Arranque y botones
        --------------------------------------------------------------------- */
     boot() {
+      const code = new URLSearchParams(location.search).get("sala");
+      if (code) {
+        this.lobby.connect(code, true);
+        return;
+      }
       const saved = readSavedMatch();
       if (saved) {
         this.game = saved;
@@ -184,6 +191,7 @@
 
     /** Guarda la partida para poder recuperarla al recargar. */
     persist() {
+      if (this.mode !== "local") return;
       try {
         window.localStorage.setItem(MATCH_KEY, JSON.stringify(this.game.toState()));
       } catch (error) {
@@ -196,6 +204,7 @@
       document.getElementById("btnNewHand").addEventListener("click", () => this.requestNewHand());
       document.getElementById("btnReset").addEventListener("click", () => this.requestReset());
       document.getElementById("btnRules").addEventListener("click", () => this.renderer.openRules());
+      document.getElementById("btnOnline").addEventListener("click", () => this.lobby.show());
       document.getElementById("btnOptions").addEventListener("click", () => {
         this.syncOptions();
         this.renderer.openOptions();
@@ -316,6 +325,15 @@
     }
 
     startMatch() {
+      if (this.mode === "online") {
+        const room = this.lobby && this.lobby.room;
+        if (room && room.you === room.hostSeat) {
+          this.lobby.send({ t: "newMatch" });
+        } else {
+          this.notify("Nueva partida", "Solo el anfitrión puede empezar otra partida.", "warn", 2400);
+        }
+        return;
+      }
       this.beginRound();
       this.renderer.reset();
       this.game.newMatch({ seed: this.options.seed, variant: this.options.variant });
@@ -326,6 +344,11 @@
     }
 
     startNextHand() {
+      if (this.mode === "online") {
+        this.stopCountdown();
+        this.lobby.send({ t: "nextHand" });
+        return;
+      }
       this.stopCountdown();
       if (this.game.matchOver) return;
       if (this.game.phase !== "handEnd") return;
@@ -373,6 +396,16 @@
     }
 
     requestNewMatch() {
+      if (this.mode === "online") {
+        this.renderer.openConfirm({
+          title: "¿Empezar una partida nueva?",
+          text: "Pedirás al servidor una partida nueva para toda la mesa. Solo puede hacerlo el anfitrión.",
+          okLabel: "Sí, nueva partida",
+          danger: true,
+          onOk: () => this.startMatch()
+        });
+        return;
+      }
       if (this.game.handNumber > 0 && !this.game.matchOver) {
         this.renderer.openConfirm({
           title: "¿Empezar una partida nueva?",
@@ -389,6 +422,11 @@
     }
 
     requestNewHand() {
+      if (this.mode === "online") {
+        if (this.game.phase === "handEnd") this.startNextHand();
+        else this.notify("En online", "La mano se juega entera; pide la siguiente al terminarla.", "warn", 2600);
+        return;
+      }
       if (this.game.matchOver) {
         this.renderer.showToast("La partida ha terminado", "Empieza una partida nueva para seguir jugando.", "warn", 2200);
         return;
@@ -411,6 +449,10 @@
     }
 
     requestReplayHand() {
+      if (this.mode === "online") {
+        this.notify("En online", "Repetir la mano solo existe en la mesa local.", "warn", 2400);
+        return;
+      }
       if (this.game.matchOver) {
         this.renderer.showToast("La partida ha terminado",
           "Empieza una partida nueva para seguir jugando.", "warn", 2200);
@@ -435,6 +477,10 @@
     }
 
     requestReset() {
+      if (this.mode === "online") {
+        this.notify("En online", "El marcador lo lleva el servidor; usa «Nueva partida».", "warn", 2400);
+        return;
+      }
       if (this.game.handNumber === 0) {
         this.startMatch();
         return;
@@ -448,6 +494,74 @@
         onOk: () => this.startMatch()
       });
     }
+
+    /* ---------------------------------------------------------------------
+       Modo online
+       --------------------------------------------------------------------- */
+    defaultNick() {
+      const own = this.names && this.names["0"];
+      return own && own !== "Tú" ? own : "Jugador";
+    }
+
+    notify(title, text, tone, ms) {
+      this.renderer.showToast(title, text, tone || "us", ms || 2400);
+    }
+
+    lobbyStatus(text) {
+      const button = document.getElementById("btnOnline");
+      if (button) button.dataset.status = text || "";
+    }
+
+    onRename(playerId, name) {
+      if (this.mode !== "online") {
+        this.renameSeat(playerId, name);
+        return;
+      }
+      if (playerId !== 0 || !this.lobby) return;
+      this.lobby.send({ t: "nick", name });
+    }
+
+    /** El servidor manda la vista de mi asiento; aquí se reconstruye la partida. */
+    onOnlineState(view) {
+      const next = G.Game.fromView(view);
+      if (!next) return;
+      const first = this.mode !== "online";
+      this.mode = "online";
+      this.game = next;
+      if (first) {
+        this.stopCountdown();
+        this.resultShown = false;
+        this.renderer.hideResult();
+        this.renderer.reset();
+      }
+      this.renderer.render(this.game);
+      if (this.game.phase === "playing" && this.resultShown) {
+        this.resultShown = false;
+        this.stopCountdown();
+        this.renderer.hideResult();
+      }
+      if (this.game.phase === "handEnd" || this.game.phase === "matchEnd") {
+        if (!this.resultShown && this.game.lastHand) this.showHandResult(this.game.lastHand);
+      }
+      this.syncButtons();
+    }
+
+    leaveOnline() {
+      this.mode = "local";
+      this.stopCountdown();
+      this.resultShown = false;
+      this.renderer.hideResult();
+      this.game = new G.Game();
+      G.Names.apply(this.game, this.names);
+      this.renderer.reset();
+      this.renderer.render(this.game);
+      this.syncButtons();
+      this.lobbyStatus("");
+      if (location.search.indexOf("sala=") >= 0) {
+        history.replaceState(null, "", location.pathname);
+      }
+    }
+
 
     /* ---------------------------------------------------------------------
        Opciones y accesibilidad
@@ -693,6 +807,13 @@
     syncButtons() {
       const newHand = document.getElementById("btnNewHand");
       const reset = document.getElementById("btnReset");
+      if (this.mode === "online") {
+        if (newHand) newHand.disabled = this.game.phase !== "handEnd";
+        if (reset) reset.disabled = true;
+        const onlineReset = document.getElementById("btnReplayHand");
+        if (onlineReset) onlineReset.disabled = true;
+        return;
+      }
       if (newHand) {
         newHand.disabled = this.game.matchOver || this.game.phase === "idle";
       }
@@ -718,8 +839,23 @@
       if (this.game.turn !== 0) return;
 
       const player = this.game.players[0];
-      const card = player.hand.find((c) => c.id === cardId);
+      const card = player.hand.find((entry) => entry && entry.id === cardId);
       if (!card) return;
+
+      if (this.mode === "online") {
+        if (!G.Rules.isLegal(this.game, player, card)) {
+          const reason = G.Rules.legalReason(this.game, player, card);
+          this.renderer.shakeCard(cardId);
+          this.renderer.showToast("Jugada no permitida", reason || "", "warn", 2200);
+          this.sound.play("invalid");
+          return;
+        }
+        if (button) button.classList.add("selected");
+        this.renderer.flashSeat(0);
+        this.sound.play("card");
+        this.lobby.send({ t: "play", card: cardId });
+        return;
+      }
 
       if (!G.Rules.isLegal(this.game, player, card)) {
         const reason = G.Rules.legalReason(this.game, player, card);
@@ -753,6 +889,7 @@
        Bucle de la partida: IA, pausas y cierre de bazas
        --------------------------------------------------------------------- */
     async advance() {
+      if (this.mode !== "local") return;
       if (this.busy) return;
 
       const token = ++this.runToken;

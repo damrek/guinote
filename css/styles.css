@@ -1463,6 +1463,56 @@ button,input{outline:none}
 /* Accesibilidad y opciones de la mesa */
 .options-modal{width:min(560px,100%)}
 .options-modal:focus{outline:none}
+
+/* ---------------------------- sala de espera ---------------------------- */
+.lobby-modal{width:min(600px,100%)}
+.lobby-modal:focus{outline:none}
+.lobby-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.lobby-field>span{font-size:calc(10px * var(--text-scale));letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.lobby-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lobby-or{font-size:calc(10.5px * var(--text-scale));color:var(--muted);letter-spacing:.04em}
+.lobby-code-input{width:8ch;text-transform:uppercase;letter-spacing:.18em;text-align:center}
+.lobby-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+.lobby-code{
+  font-family:var(--font-mono,monospace);font-size:calc(15px * var(--text-scale));
+  letter-spacing:.3em;color:#ffe9b1;font-weight:700;
+  border:1px solid rgba(232,197,106,.45);border-radius:8px;padding:3px 10px 3px 13px;
+  background:rgba(0,0,0,.22);
+}
+.lobby-status{font-size:calc(10.5px * var(--text-scale));color:var(--muted);letter-spacing:.06em;flex:1}
+.lobby-seats{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px}
+.lobby-seat{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 10px;border-radius:10px;
+  border:1px solid rgba(255,255,255,.09);background:rgba(0,0,0,.18);
+}
+.lobby-seat.me{border-color:rgba(232,197,106,.55);background:rgba(232,197,106,.08)}
+.lobby-seat[data-team="1"] .lobby-where{color:#ffc2bc}
+.lobby-where{font-size:calc(9px * var(--text-scale));letter-spacing:.12em;text-transform:uppercase;color:#9fe8d2;min-width:16ch}
+.lobby-nick{font-size:calc(12.5px * var(--text-scale));font-weight:650;color:#fff8e7;flex:1;min-width:8ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lobby-tags{display:flex;gap:4px;flex-wrap:wrap}
+.lobby-tag{
+  font-size:calc(8px * var(--text-scale));letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid rgba(255,255,255,.16);border-radius:4px;padding:1px 4px;color:var(--muted);
+}
+.lobby-tag.you{color:#ffe9b1;border-color:rgba(232,197,106,.5)}
+.lobby-tag.host{color:#9fe8d2;border-color:rgba(111,222,192,.4)}
+.lobby-tag.ready{color:#b8f5b0;border-color:rgba(150,235,140,.45)}
+.lobby-tag.ai{color:#a9c7ff;border-color:rgba(150,180,255,.35)}
+.lobby-tag.off{color:#ffc2bc;border-color:rgba(255,156,150,.4)}
+.lobby-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.lobby-actions .btn[aria-pressed="true"]{border-color:rgba(150,235,140,.7);color:#d8ffd2}
+.lobby-chat{margin:14px 0 6px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px}
+.lobby-log{
+  max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:3px;
+  padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.22);
+  border:1px solid rgba(255,255,255,.07);
+}
+.lobby-line{margin:0;font-size:calc(11px * var(--text-scale));color:#e7dfc9;line-height:1.45}
+.lobby-line b{color:#ffe9b1;font-weight:650}
+.lobby-log-empty{margin:0;font-size:calc(11px * var(--text-scale));color:var(--muted);font-style:italic}
+.lobby-chatform{display:flex;gap:8px;margin-top:8px}
+.lobby-chatform .text-input{flex:1;min-width:0}
 .modal .options-lead{font-size:calc(12px * var(--text-scale));line-height:1.55;color:var(--muted);margin-bottom:16px}
 .option-group{
   margin-top:12px;

@@ -85,6 +85,7 @@
 
   <div class="top-actions">
     <button class="btn" id="btnNewMatch" type="button">Nueva partida</button>
+    <button class="btn ghost" id="btnOnline" type="button" aria-haspopup="dialog">Online</button>
     <button class="btn ghost" id="btnRules" type="button">Reglas</button>
     <button class="btn ghost icon-only" id="btnPanel" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Panel de la partida" title="Panel de la partida">
       <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-panel"></use></svg>
@@ -432,6 +433,53 @@
   </div>
 </div>
 
+<div class="overlay" id="overlayLobby" aria-hidden="true">
+  <div class="modal lobby-modal" id="lobbyModal" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle" tabindex="-1">
+    <button class="modal-close" id="lobbyCloseTop" type="button" aria-label="Cerrar la sala">×</button>
+    <div class="result-eyebrow">Jugar con amigos</div>
+    <h2 id="lobbyTitle">Sala de espera</h2>
+    <p class="options-lead">Comparte el enlace y jugad en la misma mesa. Los asientos libres los ocupa la IA; si alguien se cae, puede volver y recupera su mano.</p>
+
+    <div class="lobby-start" id="lobbyStart">
+      <label class="lobby-field">
+        <span>Tu nombre en la mesa</span>
+        <input class="text-input" id="lobbyNick" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Tu nombre">
+      </label>
+      <div class="lobby-row">
+        <button class="btn primary" id="lobbyCreate" type="button">Crear sala</button>
+        <span class="lobby-or">o entra con un código</span>
+        <input class="text-input lobby-code-input" id="lobbyCode" type="text" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABC12" aria-label="Código de sala">
+        <button class="btn ghost" id="lobbyJoin" type="button">Entrar</button>
+      </div>
+      <p class="option-hint" id="lobbyHint" hidden></p>
+    </div>
+
+    <div class="lobby-room" id="lobbyRoom" hidden>
+      <div class="lobby-head">
+        <span class="lobby-code" id="lobbyCodeLabel">—</span>
+        <span class="lobby-status" id="lobbyStatus">Sin sala</span>
+        <button class="tiny-link" id="lobbyCopy" type="button">Copiar enlace</button>
+      </div>
+      <ul class="lobby-seats" id="lobbySeats"></ul>
+      <div class="lobby-chat">
+        <div class="lobby-log" id="lobbyLog" role="log" aria-live="polite">
+          <p class="lobby-log-empty">Todavía no hay mensajes.</p>
+        </div>
+        <form class="lobby-chatform" id="lobbyForm">
+          <input class="text-input" id="lobbyText" type="text" maxlength="140" autocomplete="off" placeholder="Mensaje para la mesa" aria-label="Mensaje para la mesa">
+          <button class="btn" type="submit">Enviar</button>
+        </form>
+      </div>
+      <div class="lobby-actions">
+        <button class="btn primary" id="lobbyReady" type="button" aria-pressed="false">Estoy listo</button>
+        <button class="btn" id="lobbyStartBtn" type="button" hidden>Empezar la partida</button>
+        <button class="btn ghost" id="lobbyLeave" type="button">Salir</button>
+        <button class="btn ghost" id="lobbyClose" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="js/cards.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/rules.js"></script>
@@ -440,6 +488,8 @@
 <script src="js/coach.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/net.js"></script>
+<script src="js/lobby.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
