@@ -20,9 +20,10 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 |---|---|
 | **Nueva partida** | Empieza una partida nueva. Pide confirmación si hay una en curso. |
 | **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. |
+| **Repetir mano** | Vuelve a repartir las mismas cartas de la mano actual (misma semilla) sin tocar el tanteo. Está en el panel «La mesa». |
 | **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. |
 | **Reglas** | Abre el reglamento de la mesa y las variantes elegidas. |
-| **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes y animaciones (interruptor y velocidad). |
+| **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes, animaciones (interruptor y velocidad) y semilla de la partida. |
 
 ## Accesibilidad
 
@@ -33,6 +34,11 @@ y se guardan en el navegador (`localStorage`); si el almacenamiento no está dis
 lo que la pestaña. El tamaño de texto escala la tipografía y los controles sin cambiar la
 mesa; el de naipes se controla aparte. La velocidad acelera o frena las animaciones y el
 ritmo de la IA, pero no la cuenta atrás de la siguiente mano.
+
+El diálogo también permite fijar la **semilla de la partida**: con un número se repite el
+mismo reparto en cada mano (útil para depurar o para volver a jugar una mano difícil);
+vacía, la semilla se sortea en cada partida nueva. La semilla activa se muestra en el panel
+«La mesa».
 
 ## Reglas implementadas
 

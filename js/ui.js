@@ -58,7 +58,8 @@
       fontSize: "normal",
       cardSize: "normal",
       animations: !prefersReducedMotion(),
-      animationSpeed: "normal"
+      animationSpeed: "normal",
+      seed: null
     };
   }
 
@@ -73,6 +74,9 @@
       if (typeof saved.animations === "boolean") options.animations = saved.animations;
       if (ANIMATION_SPEEDS.includes(saved.animationSpeed)) {
         options.animationSpeed = saved.animationSpeed;
+      }
+      if (Number.isInteger(saved.seed) && saved.seed >= 0) {
+        options.seed = saved.seed;
       }
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
@@ -135,12 +139,17 @@
         this.renderer.invalidateLog();
         this.renderer.renderLog(this.game);
       });
+      document.getElementById("btnReplayHand").addEventListener("click", () => this.requestReplayHand());
+      document.getElementById("seedInput").addEventListener("change", (event) => {
+        this.setSeed(event.target.value);
+      });
+      document.getElementById("seedRandom").addEventListener("click", () => this.setSeed(""));
     }
 
     startMatch() {
       this.beginRound();
       this.renderer.reset();
-      this.game.newMatch();
+      this.game.newMatch({ seed: this.options.seed });
       this.renderer.render(this.game);
       this.syncButtons();
       this.advance();
@@ -163,6 +172,18 @@
     abandonAndDeal() {
       this.beginRound();
       this.game.dealNewHand();
+      this.renderer.render(this.game);
+      this.syncButtons();
+      this.advance();
+    }
+
+    /** Reparte otra vez la misma mano, sin tocar el tanteo. */
+    replayHand() {
+      this.beginRound();
+      if (!this.game.replayHand()) {
+        this.syncButtons();
+        return;
+      }
       this.renderer.render(this.game);
       this.syncButtons();
       this.advance();
@@ -212,6 +233,30 @@
         okLabel: "Sí, nueva mano",
         danger: true,
         onOk: () => this.abandonAndDeal()
+      });
+    }
+
+    requestReplayHand() {
+      if (this.game.matchOver) {
+        this.renderer.showToast("La partida ha terminado",
+          "Empieza una partida nueva para seguir jugando.", "warn", 2200);
+        return;
+      }
+      if (this.game.phase === "idle") {
+        this.startMatch();
+        return;
+      }
+      if (this.game.phase === "handEnd" || this.game.phase === "matchEnd") {
+        this.renderer.showToast("La mano ya está cerrada",
+          "Usa «Nueva mano» o «Nueva partida».", "warn", 2200);
+        return;
+      }
+      this.renderer.openConfirm({
+        title: "¿Repetir la mano?",
+        text: "Se repartirán las mismas cartas de la mano actual. El tanteo de la partida no cambia.",
+        okLabel: "Sí, repetir",
+        danger: true,
+        onOk: () => this.replayHand()
       });
     }
 
@@ -288,6 +333,19 @@
       this.saveOptions();
     }
 
+    /** La semilla acepta dígitos; vacía o sin números significa aleatoria. */
+    setSeed(value) {
+      const digits = String(value == null ? "" : value).replace(/\D/g, "").slice(0, 10);
+      const next = digits ? Number(digits) : null;
+      if (next === this.options.seed) {
+        this.syncOptions();
+        return;
+      }
+      this.options.seed = next;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
     syncOptions() {
       document.querySelectorAll("#fontSizeOptions .option-chip").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.size === this.options.fontSize));
@@ -318,6 +376,17 @@
       if (speedValue) speedValue.textContent = ANIMATION_LABELS[this.options.animationSpeed];
       const speedHint = document.getElementById("animationSpeedHint");
       if (speedHint) speedHint.hidden = this.options.animations;
+
+      const seedInput = document.getElementById("seedInput");
+      if (seedInput && document.activeElement !== seedInput) {
+        seedInput.value = this.options.seed == null ? "" : String(this.options.seed);
+      }
+      const seedOptionValue = document.getElementById("seedOptionValue");
+      if (seedOptionValue) {
+        seedOptionValue.textContent = this.options.seed == null
+          ? "Aleatoria"
+          : String(this.options.seed);
+      }
     }
 
     syncButtons() {
@@ -328,6 +397,13 @@
       }
       if (reset) {
         reset.disabled = this.game.handNumber === 0 && this.game.phase === "idle";
+      }
+      const replay = document.getElementById("btnReplayHand");
+      if (replay) {
+        replay.disabled = this.game.phase === "idle" ||
+          this.game.phase === "handEnd" ||
+          this.game.phase === "matchEnd" ||
+          this.game.matchOver;
       }
     }
 

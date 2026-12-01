@@ -12,6 +12,11 @@
   const LOG_LIMIT = 320;
   const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
 
+  /* Semilla aleatoria para una partida nueva. */
+  function randomSeed() {
+    return Math.floor(Math.random() * 0xFFFFFFFF) >>> 0;
+  }
+
   const PLAYER_SEATS = [
     { id: 0, name: "Tú",     seat: "bottom", team: 0, isHuman: true,  initial: "T" },
     { id: 1, name: "Bruno",  seat: "left",   team: 1, isHuman: false, initial: "B" },
@@ -23,6 +28,12 @@
   class Game {
     constructor(options = {}) {
       this.rng = options.rng || Math.random;
+      // Con un rng externo (tests) se reparte desde él; si no, mandan las semillas.
+      this.seedMode = options.rng ? "rng" : "seed";
+      this.seedFixed = options.seed != null;
+      this.seed = options.seed != null
+        ? options.seed >>> 0
+        : (this.seedMode === "seed" ? randomSeed() : null);
       this.matchTarget = options.matchTarget || 5;
 
       this.players = PLAYER_SEATS.map((config) => new G.Player(config));
@@ -91,9 +102,26 @@
       return this.players.find((p) => p.id === id) || null;
     }
 
+    /** Generador del reparto: la semilla y el número de mano lo determinan. */
+    dealRng(handNumber) {
+      if (this.seedMode === "rng" || this.seed == null) return this.rng;
+      return G.mulberry32(G.mixSeed(this.seed, handNumber));
+    }
+
     /* ------------------------------ partida -------------------------------- */
 
-    newMatch() {
+    /**
+     * Empieza una partida. `seed` numérica la fija; `seed: null` sortea una
+     * nueva; sin la clave se conserva la semilla fijada al construir.
+     */
+    newMatch(options = {}) {
+      if ("seed" in options) {
+        this.seed = options.seed == null ? randomSeed() : options.seed >>> 0;
+        this.seedFixed = options.seed != null;
+      } else if (this.seedMode === "seed" && !this.seedFixed) {
+        this.seed = randomSeed();
+      }
+
       this.handNumber = 0;
       this.dealer = 3;               // Así el jugador humano es mano en la primera mano.
       this.stones = [0, 0];
@@ -129,11 +157,26 @@
       return this;
     }
 
+    /** Vuelve a repartir la mano actual con la misma semilla, sin tocar el tanteo. */
+    replayHand() {
+      if (this.seed == null) return false;
+      if (this.phase !== "playing" && this.phase !== "trickEnd") return false;
+
+      this.totalPoints[0] -= this.handPoints[0];
+      this.totalPoints[1] -= this.handPoints[1];
+
+      const hand = this.handNumber;
+      this.handNumber = hand - 1;
+      this.addLog("Mano " + hand + " repetida con la misma semilla.", "sys");
+      this.startHand();
+      return true;
+    }
+
     startHand() {
       this.handNumber += 1;
       this.resetHandState();
 
-      const deck = G.Deck.shuffle(G.Deck.create(), this.rng);
+      const deck = G.Deck.shuffle(G.Deck.create(), this.dealRng(this.handNumber));
       const first = (this.dealer + 1) % PLAYER_COUNT;
 
       // Reparto de una en una, empezando por el jugador a la derecha del repartidor.

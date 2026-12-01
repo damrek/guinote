@@ -134,6 +134,10 @@
         </div>
       </div>
       <div class="table-meta" id="tableMeta"></div>
+      <div class="table-tools">
+        <span class="seed-label" title="Misma semilla y misma mano, mismo reparto">Semilla <b id="seedValue">—</b></span>
+        <button class="tiny-link" id="btnReplayHand" type="button">Repetir mano</button>
+      </div>
     </section>
 
     <section class="panel">
@@ -299,6 +303,18 @@
         <button class="option-chip" type="button" data-size="grande" aria-pressed="false">Grandes</button>
         <button class="option-chip" type="button" data-size="muy-grande" aria-pressed="false">Muy grandes</button>
       </div>
+    </section>
+
+    <section class="option-group" aria-labelledby="seedOptionTitle">
+      <div class="option-head">
+        <h3 id="seedOptionTitle">Semilla de la partida</h3>
+        <span class="option-value" id="seedOptionValue">Aleatoria</span>
+      </div>
+      <div class="seed-row">
+        <input class="text-input" id="seedInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Aleatoria" aria-label="Semilla de la partida">
+        <button class="btn ghost" id="seedRandom" type="button">Aleatoria</button>
+      </div>
+      <p class="option-hint">Fija un número para repetir siempre el mismo reparto de cada mano. Se aplica al empezar una partida nueva.</p>
     </section>
 
     <section class="option-group option-switch-row" aria-labelledby="animationsTitle">

@@ -32,6 +32,15 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - Card IDs are `suit-rank` (`oros-1`, `oros-10`); `Deck.cardById` rebuilds a card
   through `RANK_BY_NUMBER`. `FULL_DECK` is the immutable reference deck;
   `Deck.shuffle` returns a shuffled copy.
+- Seeds: the UI path (`new Game()` without options) always has a numeric `seed`;
+  each hand deals through `dealRng(handNumber)` = `mulberry32(mixSeed(seed,
+  handNumber))`, so the same seed and hand number reproduce the layout.
+  `new Game({ rng })` (tests) keeps dealing from that rng instead, and in that
+  mode `seed` stays `null`. `newMatch({ seed })` pins a seed, `{ seed: null }`
+  draws a new one, and omitting the key keeps the constructor seed.
+- `replayHand()` re-deals the current hand from the seed and reverts its
+  `handPoints` from `totalPoints`; it only works while `playing` or `trickEnd`
+  and when a seed exists.
 
 ## AI behavior
 
@@ -83,6 +92,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   `tests/validation.js`, in dependency order.
 - Any deal/draw/discard change must keep `accountedCards() === 40`; the suite
   catches drift but only if the invariant stays in the new code path.
+- Never deal from `this.rng` directly in `startHand()`: the deal must go through
+  `dealRng()` or seeded reproduction and «Repetir mano» break.
 - Do not add ES modules or imports: they break direct `file://` play.
 - Do not add cantes or the seven-of-trumps exchange; they change the 130-point
   hand contract.

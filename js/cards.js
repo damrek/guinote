@@ -67,6 +67,22 @@
     }
   }
 
+  /* Generador determinista (mulberry32): la misma semilla da la misma secuencia. */
+  function mulberry32(seed) {
+    let state = seed >>> 0;
+    return function () {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Mezcla una semilla con el número de mano: cada mano tiene su propio reparto. */
+  function mixSeed(seed, handNumber) {
+    return (seed ^ Math.imul(handNumber, 0x9E3779B1)) >>> 0;
+  }
+
   /* Baraja completa. Cada llamada crea instancias nuevas (40 cartas únicas). */
   class Deck {
     static create() {
@@ -126,6 +142,8 @@
   G.TEAM_TAGS = TEAM_TAGS;
   G.Card = Card;
   G.Deck = Deck;
+  G.mulberry32 = mulberry32;
+  G.mixSeed = mixSeed;
   G.FULL_DECK = FULL_DECK;
   G.Player = Player;
 })(window.Guinote = window.Guinote || {});

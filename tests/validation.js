@@ -292,6 +292,51 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
+   4c. Semilla y repetición de mano
+   -------------------------------------------------------------------------- */
+{
+  const layout = (g) =>
+    g.players.map((p) => p.hand.map((c) => c.id).join("+")).join("|") +
+    "#" + g.stock.map((c) => c.id).join("+") + "#" + g.trumpCard.id;
+
+  const a = new Game({ seed: 2024 });
+  a.newMatch();
+  const firstLayout = layout(a);
+
+  const b = new Game({ seed: 2024 });
+  b.newMatch();
+  assert(layout(b) === firstLayout, "la misma semilla reparte la misma mano");
+
+  const c = new Game({ seed: 2025 });
+  c.newMatch();
+  assert(layout(c) !== firstLayout, "otra semilla reparte otra mano");
+
+  assert(typeof a.seed === "number", "la partida expone su semilla");
+
+  while (a.phase !== "trickEnd") {
+    const player = a.currentPlayer;
+    a.playCard(player.id, a.ai.choose(player).id);
+  }
+  a.completeTrick();
+  assert(a.totalPoints[0] + a.totalPoints[1] > 0, "la baza jugada acumula puntos");
+
+  const dealer = a.dealer;
+  assert(a.replayHand() === true, "repetir mano se acepta a mitad de mano");
+  assert(layout(a) === firstLayout, "repetir mano reparte las mismas cartas");
+  assert(a.handNumber === 1, "repetir la mano 1 sigue siendo la mano 1");
+  assert(a.dealer === dealer, "repetir mano no cambia el repartidor");
+  assert(a.totalPoints[0] === 0 && a.totalPoints[1] === 0,
+    "repetir mano no contamina el acumulado");
+  assert(a.accountedCards() === 40, "repetir mano deja 40 cartas");
+  assert(a.players.every((p) => p.hand.length === 6), "repetir mano reparte 6 por jugador");
+
+  const d = new Game({ seed: 9 });
+  d.newMatch();
+  assert(d.replayHand() === true, "repetir mano también se acepta al salir de mano");
+  assert(d.handNumber === 1, "repetir al salir de mano conserva el número de mano");
+}
+
+/* --------------------------------------------------------------------------
    5. Partidas completas IA contra IA
    -------------------------------------------------------------------------- */
 let matches = 0;

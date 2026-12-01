@@ -277,6 +277,29 @@ button,input{outline:none}
   cursor:pointer;padding:2px 0;
 }
 .tiny-link:hover{color:var(--gold)}
+.tiny-link:disabled{opacity:.4;cursor:not-allowed}
+.table-tools{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:calc(8px * var(--text-scale));
+}
+.seed-label{
+  font-size:calc(10px * var(--text-scale));
+  letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);
+}
+.seed-label b{color:var(--gold);font-variant-numeric:tabular-nums;user-select:all;letter-spacing:0}
+.seed-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.text-input{
+  flex:1;min-width:0;
+  background:rgba(0,0,0,.28);
+  border:1px solid rgba(232,197,106,.24);
+  border-radius:calc(8px * var(--text-scale));
+  color:var(--text);
+  font-family:var(--font-ui);
+  font-size:calc(12px * var(--text-scale));
+  padding:calc(8px * var(--text-scale)) calc(11px * var(--text-scale));
+}
+.text-input::placeholder{color:var(--muted-2)}
+.text-input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 /* --------------------------------------------------------------------------
    Estructura general

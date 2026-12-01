@@ -118,6 +118,7 @@
         tanteo: byId("tanteo"),
         history: byId("history"),
         log: byId("log"),
+        seedValue: byId("seedValue"),
         overlayConfirm: byId("overlayConfirm"),
         confirmTitle: byId("confirmTitle"),
         confirmText: byId("confirmText"),
@@ -711,6 +712,9 @@
         (game.phase === "playing" ? " · Sale <b>" + leader + "</b>" : "");
       this.el.handNoChip.textContent = "Mano " + game.handNumber;
       this.el.trickCountChip.textContent = game.tricksPlayed + " / " + game.totalTricks;
+      if (this.el.seedValue) {
+        this.el.seedValue.textContent = game.seed == null ? "—" : String(game.seed);
+      }
     }
 
     renderHistory(game) {
