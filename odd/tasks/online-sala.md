@@ -44,12 +44,12 @@ Chrome real con dos pestañas.
 |---|---|---|---|---|
 | T1 | S1, S3 | Nombres editables de los asientos | inline | hecho `e00d7e8` |
 | T2 | S12 | `.gitignore` y limpieza de capturas | inline | hecho `1301c01` |
-| T3 | S4, S7 | `Game.fromView` + `hydrate` compartido con el guardado | inline | hecho |
-| T4 | S4, S6, S7, S9 | `server.js`: salas, tokens, autoridad, IA de relleno, vista filtrada | inline | hecho |
-| T5 | S4, S6, S7, S8 | `tests/server.js`: sala, filtrado, jugadas, reconexión, expulsión | inline | hecho |
-| T6 | S2, S5, S8, S10 | Lobby y transporte del cliente (`js/net.js`, `js/lobby.js`) | inline | hecho |
-| T7 | S4, S11 | `ui.js`: modo online sin romper el local | inline | hecho |
-| T8 | S10, S11 | Verificación: dos navegadores reales y `file://` intacto | inline | hecho |
+| T3 | S4, S7 | `Game.fromView` + `hydrate` compartido con el guardado | inline | hecho `80ebced` |
+| T4 | S4, S6, S7, S9 | `server.js`: salas, tokens, autoridad, IA de relleno, vista filtrada | inline | hecho `f506736` |
+| T5 | S4, S6, S7, S8 | `tests/server.js`: sala, filtrado, jugadas, reconexión, expulsión | inline | hecho `f506736` · 144 comprobaciones |
+| T6 | S2, S5, S8, S10 | Lobby y transporte del cliente (`js/net.js`, `js/lobby.js`) | inline | hecho `d383e79` |
+| T7 | S4, S11 | `ui.js`: modo online sin romper el local | inline | hecho `d383e79` |
+| T8 | S10, S11 | Verificación: dos navegadores reales y `file://` intacto | inline | hecho (L8) |
 
 ## Log
 
