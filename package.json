@@ -2,9 +2,14 @@
   "name": "guinote",
   "version": "1.0.0",
   "private": true,
-  "description": "Guiñote aragonés en JavaScript vanilla, sin dependencias ni compilación",
+  "description": "Guiñote aragonés en JavaScript vanilla: mesa local sin dependencias y mesa online autoritativa",
   "scripts": {
+    "start": "node server.js",
     "test": "node tests/validation.js",
+    "test:server": "node tests/server.js",
     "bench": "node tests/ai-levels.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
   }
 }

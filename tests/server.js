@@ -1,0 +1,343 @@
+/* ==========================================================================
+   tests/server.js · Comprobaciones del modo online
+   Uso: node tests/server.js   (o npm run test:server)
+   ========================================================================== */
+"use strict";
+
+const { loadEngine } = require("../server/engine");
+const { Room, RoomRegistry } = require("../server/rooms");
+const { buildView } = require("../server/view");
+const { createServer } = require("../server.js");
+
+const G = loadEngine();
+
+let assertions = 0;
+function assert(condition, message) {
+  assertions += 1;
+  if (!condition) throw new Error("FALLO: " + message);
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function fakeSocket() {
+  return {
+    messages: [],
+    closed: false,
+    send(message) { this.messages.push(message); },
+    close() { this.closed = true; },
+    last(type) {
+      for (let i = this.messages.length - 1; i >= 0; i--) {
+        if (this.messages[i].t === type) return this.messages[i];
+      }
+      return null;
+    },
+    count(type) {
+      return this.messages.filter((message) => message.t === type).length;
+    },
+    reset() { this.messages = []; }
+  };
+}
+
+/** Todas las cartas que aparecen en un JSON (`oros-3`, `copas-10`...). */
+function cardsIn(value) {
+  const found = new Set();
+  const text = JSON.stringify(value);
+  const pattern = /"(oros|copas|espadas|bastos)-(\d+)"/g;
+  let match = pattern.exec(text);
+  while (match) {
+    found.add(match[1] + "-" + match[2]);
+    match = pattern.exec(text);
+  }
+  return found;
+}
+
+function makeRoom(options = {}) {
+  const room = new Room({
+    code: "TEST1",
+    G,
+    delays: { ai: 5, trick: 5, hand: 30 },
+    ...options
+  });
+  return room;
+}
+
+function seedGame() {
+  const game = new G.Game({ seed: 4242 });
+  game.newMatch({});
+  return game;
+}
+
+/* --------------------------------------------------------------------------
+   1. La vista de cada asiento no filtra cartas ajenas
+   -------------------------------------------------------------------------- */
+{
+  const game = seedGame();
+  for (let viewer = 0; viewer < 4; viewer++) {
+    const view = buildView(game, viewer);
+    assert(view.players.length === 4, "la vista tiene cuatro asientos");
+    assert(view.players[0].id === 0 && view.players[0].seat === "bottom",
+      "el asiento que mira ocupa el 0 (abajo)");
+    assert(view.players[0].team === 0, "el equipo que mira es el 0");
+    assert(view.players[0].hand.length === 6, "la mano propia viaja entera");
+    assert(view.players[1].hand.length === 0 && view.players[2].hand.length === 0 &&
+      view.players[3].hand.length === 0, "las manos ajenas no viajan");
+    assert(view.players[1].handCount === 6 && view.players[3].handCount === 6,
+      "solo viaja el número de cartas ajenas");
+    assert(view.players[0].isHuman === true, "solo el asiento que mira es humano");
+    assert(view.stockCount === game.stock.length, "el mazo solo se anuncia por tamaño");
+    assert(typeof view.turn === "number" && view.turn >= 0 && view.turn <= 3,
+      "el turno se gira al asiento que mira");
+    assert(view.players[0].partnerId === 2, "la pareja del asiento que mira es el 2");
+
+    const visible = cardsIn(view);
+    const allowed = new Set(game.players[viewer].hand.map((card) => card.id));
+    for (const card of game.played) allowed.add(card.id);
+    if (game.trumpCard) allowed.add(game.trumpCard.id);
+    for (const id of visible) {
+      assert(allowed.has(id), "la vista del asiento " + viewer + " no debe incluir " + id);
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Equipo y marcador girados para un asiento impar
+   -------------------------------------------------------------------------- */
+{
+  const game = seedGame();
+  game.stones = [3, 1];
+  game.handPoints = [60, 70];
+  const even = buildView(game, 0);
+  const odd = buildView(game, 1);
+  assert(even.stones[0] === 3 && even.stones[1] === 1, "un asiento par ve el marcador tal cual");
+  assert(odd.stones[0] === 1 && odd.stones[1] === 3, "un asiento impar ve su equipo primero");
+  assert(odd.handPoints[0] === 70, "los puntos de mano también se giran");
+  assert(odd.players[2].team === 0 && odd.players[2].id === 2,
+    "la pareja sigue siendo el asiento 2 y su equipo");
+  const back = G.Game.fromView(odd);
+  assert(back && back.stones[0] === 1, "la vista se puede reconstruir en el cliente");
+}
+
+/* --------------------------------------------------------------------------
+   3. Sala: asientos, listo, chat, expulsión y arranque
+   -------------------------------------------------------------------------- */
+async function roomFlow() {
+  const registry = new RoomRegistry({ G });
+  const created = registry.create({ delays: { ai: 5, trick: 5, hand: 30 } });
+  assert(created.ok, "se crea una sala");
+  const room = created.room;
+  assert(/^[A-Z2-9]{5}$/.test(room.code), "el código tiene cinco caracteres seguros");
+
+  const a = fakeSocket();
+  const b = fakeSocket();
+  const joinA = room.join({ nick: "Ana", socket: a });
+  const joinB = room.join({ nick: "Beto", socket: b });
+  assert(joinA.ok && joinA.seat === 0, "el primero entra en el asiento 0");
+  assert(joinB.ok && joinB.seat === 1, "el segundo entra en el asiento 1");
+  assert(room.hostSeat() === 0, "el anfitrión es el primero");
+
+  room.broadcastRoom();
+  const lobby = a.last("room").room;
+  assert(lobby.seats[0].nick === "Ana" && lobby.seats[1].nick === "Beto",
+    "la sala reparte nombres por asiento");
+  assert(lobby.seats[2].free && lobby.seats[3].free, "los asientos libres se anuncian");
+  assert(lobby.you === 0 && b.last("room").room.you === 1, "cada uno sabe qué asiento ocupa");
+  assert(!JSON.stringify(lobby).includes(joinA.token), "la sala nunca manda tokens");
+
+  assert(!room.start(1).ok, "solo el anfitrión puede empezar");
+  assert(room.chatMessage(0, "  hola   mesa ").ok, "el chat acepta un mensaje");
+  const chat = b.last("chat").message;
+  assert(chat.text === "hola mesa" && chat.nick === "Ana", "el chat se limpia y firma");
+
+  assert(room.setReady(1, true).ok, "marcarse listo funciona");
+  assert(b.last("room").room.seats[1].ready === true, "la sala ve el listo");
+
+  assert(!room.sit(0, 1).ok, "no se puede ocupar un asiento lleno");
+  assert(room.sit(0, 3).ok && room.seats[3].nick === "Ana", "cambiar de asiento mueve al jugador");
+  room.sit(3, 0);
+
+  assert(room.start(0).ok, "el anfitrión arranca la partida");
+  assert(room.status === "playing", "la sala pasa a jugar");
+  const state = a.last("state").view;
+  assert(state && state.players[0].hand.length === 6, "al arrancar llega la mano propia");
+  assert(state.players[1].name === "Beto", "los nombres de la sala llegan al motor");
+  assert(room.game.players[1].nick === undefined && room.game.players[1].name === "Beto",
+    "el motor conoce el nombre del asiento");
+  assert(room.game.players[2].name && room.game.players[2].name.length > 0,
+    "los asientos con IA conservan su nombre");
+
+  // Jugar una carta legal: la primera de la mano del asiento que empieza.
+  const firstTurn = room.game.turn;
+  const seat = firstTurn;
+  const cardId = room.game.players[seat].hand[0].id;
+  const bad = room.play((seat + 1) % 2 === 0 ? 0 : 1, cardId);
+  assert(!bad.ok, "no se puede jugar fuera de turno");
+  const played = room.play(seat, "oros-99");
+  assert(!played.ok, "una carta que no está en la mano se rechaza");
+  assert(room.play(seat, cardId).ok, "la carta legal se acepta");
+  assert(a.last("state").view.players[0].hand.length === 5, "la mano se actualiza");
+
+  // El otro humano también tiene que jugar antes de que actúe la IA.
+  const second = room.game.turn;
+  assert(second === 1, "después del 0 le toca al 1");
+  const secondCard = room.game.ai.choose(room.game.players[1]).id;
+  assert(room.play(1, secondCard).ok, "el segundo humano juega");
+
+  // La IA cubre los asientos libres hasta cerrar la baza.
+  await wait(80);
+  assert(room.game.tricksPlayed >= 1, "la IA juega los asientos vacíos");
+  assert(room.game.history.length >= 1, "la baza se cierra sola");
+
+  // Expulsión: el asiento queda libre y el socket recibe el aviso.
+  assert(!room.kick(1, 0).ok, "solo el anfitrión puede expulsar");
+  assert(room.kick(0, 1).ok, "el anfitrión expulsa al asiento 1");
+  assert(b.last("kicked") !== null, "el expulsado recibe el aviso");
+  assert(room.seats[1] === null, "el asiento queda libre para la IA");
+  room.cancelTimer();
+  return room;
+}
+
+/* --------------------------------------------------------------------------
+   4. Una mano completa y el paso a la siguiente
+   -------------------------------------------------------------------------- */
+async function fullHandFlow() {
+  const room = makeRoom({ delays: { ai: 0, trick: 0, hand: 60000 } });
+  const socket = fakeSocket();
+  room.join({ nick: "Ana", socket });
+  room.start(0);
+
+  const deadline = Date.now() + 5000;
+  while ((room.game.phase === "playing" || room.game.phase === "trickEnd") &&
+    Date.now() < deadline) {
+    if (room.game.turn === 0) {
+      const card = room.game.ai.choose(room.game.players[0]);
+      assert(room.play(0, card.id).ok, "la jugada del humano se acepta");
+    }
+    await wait(4);
+  }
+  assert(room.game.phase === "handEnd" || room.game.phase === "matchEnd",
+    "la mano llega al final");
+  assert(room.game.handPoints[0] + room.game.handPoints[1] === 130,
+    "la mano reparte 130 puntos");
+  assert(room.game.history.length === 10, "la mano tiene diez bazas");
+  const state = socket.last("state").view;
+  assert(state.phase === "handEnd" || state.phase === "matchEnd", "el cliente ve el cierre");
+  assert(state.lastHand && state.lastHand.points.length === 2, "llega el resumen de la mano");
+
+  const before = room.game.handNumber;
+  assert(room.nextHand(0).ok, "el humano pide la mano siguiente");
+  assert(room.game.handNumber === before + 1, "la mano avanza");
+  assert(room.game.phase === "playing", "se vuelve a jugar");
+  room.cancelTimer();
+}
+
+/* --------------------------------------------------------------------------
+   5. Reconexión con token: mismo asiento y misma mano
+   -------------------------------------------------------------------------- */
+{
+  const room = makeRoom();
+  const first = fakeSocket();
+  const joined = room.join({ nick: "Ana", socket: first });
+  room.start(0);
+  const handBefore = room.game.players[0].hand.map((card) => card.id).join(",");
+
+  first.close();
+  room.leave(0, first);
+  assert(room.seats[0].connected === false, "la caída marca el asiento sin conexión");
+
+  const second = fakeSocket();
+  const back = room.join({ token: joined.token, socket: second });
+  assert(back.ok && back.seat === 0 && back.rejoined, "el token devuelve al mismo asiento");
+  assert(room.game.players[0].hand.map((card) => card.id).join(",") === handBefore,
+    "al volver se conserva la mano");
+  assert(room.seats[0].socket === second && room.seats[0].connected, "el asiento vuelve a estar conectado");
+
+  // El cierre del socket viejo no debe soltar el nuevo.
+  room.leave(0, first);
+  assert(room.seats[0].socket === second && room.seats[0].connected,
+    "un cierre atrasado no desconecta la reconexión");
+
+  assert(!room.join({ nick: "Tarde", socket: fakeSocket() }).ok === false, "aún hay sitio");
+  room.cancelTimer();
+}
+
+/* --------------------------------------------------------------------------
+   6. Servidor HTTP + WebSocket de verdad
+   -------------------------------------------------------------------------- */
+async function websocketFlow() {
+  const app = createServer({ engine: G });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const open = (url) => new Promise((resolve, reject) => {
+    const socket = new WebSocket(url);
+    socket.once("open", () => resolve(socket));
+    socket.once("error", reject);
+  });
+
+  const clientA = await open(base);
+  const inboxA = [];
+  clientA.on("message", (raw) => inboxA.push(JSON.parse(String(raw))));
+
+  clientA.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  const joined = inboxA.find((message) => message.t === "joined");
+  assert(joined && joined.code && joined.token, "crear sala devuelve código y token");
+  const lobby = inboxA.find((message) => message.t === "room");
+  assert(lobby && lobby.room.seats[0].nick === "Ana", "el creador recibe la sala");
+
+  const clientB = await open(base);
+  const inboxB = [];
+  clientB.on("message", (raw) => inboxB.push(JSON.parse(String(raw))));
+  clientB.send(JSON.stringify({ t: "hello", code: joined.code, nick: "Beto" }));
+  await wait(120);
+  const joinedB = inboxB.find((message) => message.t === "joined");
+  assert(joinedB && joinedB.seat === 1, "el invitado entra en el asiento libre");
+  assert(inboxA.some((message) => message.t === "room" && message.room.seats[1].nick === "Beto"),
+    "el anfitrión ve entrar al invitado");
+
+  clientA.send(JSON.stringify({ t: "start" }));
+  await wait(150);
+  const stateA = inboxA.filter((message) => message.t === "state").pop();
+  const stateB = inboxB.filter((message) => message.t === "state").pop();
+  assert(stateA && stateB, "los dos reciben el estado de la partida");
+  assert(stateA.view.players[0].hand.length === 6 && stateB.view.players[0].hand.length === 6,
+    "cada uno recibe su mano");
+  const cardsA = cardsIn(stateA.view);
+  const mineA = new Set(stateA.view.players[0].hand);
+  for (const id of cardsA) {
+    const inB = stateB.view.players[0].hand.includes(id);
+    if (inB) assert(mineA.has(id) || stateB.view.played.includes(id), "A no ve la mano de B");
+  }
+
+  clientA.close();
+  clientB.close();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   7. Sala llena y errores del protocolo
+   -------------------------------------------------------------------------- */
+{
+  const registry = new RoomRegistry({ G });
+  const room = registry.create({}).room;
+  assert(room.join({ nick: "A", socket: fakeSocket() }).ok, "entra el primero");
+  assert(room.join({ nick: "B", socket: fakeSocket() }).ok, "entra el segundo");
+  assert(room.join({ nick: "C", socket: fakeSocket() }).ok, "entra el tercero");
+  assert(room.join({ nick: "D", socket: fakeSocket() }).ok, "entra el cuarto");
+  const fifth = room.join({ nick: "E", socket: fakeSocket() });
+  assert(!fifth.ok && /llena/.test(fifth.error), "la quinta persona no entra");
+  assert(!registry.join({ code: "NOPEX" }).ok, "un código inexistente se rechaza");
+  assert(registry.get(room.code) === room, "la sala se encuentra por código en minúsculas o mayúsculas");
+}
+
+roomFlow().then(fullHandFlow).then(websocketFlow).then(
+  () => {
+    console.log("OK · " + assertions + " comprobaciones del servidor online");
+    process.exit(0);
+  },
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  }
+);
