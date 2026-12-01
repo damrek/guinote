@@ -257,11 +257,14 @@
         this.setDrawer(false);
       });
 
-      /* Las acciones de la partida cierran el panel: la mesa vuelve a la vista. */
-      ["btnNewHand", "btnReset", "btnReplayHand"].forEach((id) => {
-        const button = document.getElementById(id);
-        if (button) button.addEventListener("click", () => this.setDrawer(false));
-      });
+      /* Las acciones de la partida cierran el panel antes de abrir su diálogo:
+         así el foco que guarda el modal no queda dentro del cajón oculto. */
+      this.drawer.addEventListener("click", (event) => {
+        const action = event.target.closest(
+          "#btnNewHand, #btnReset, #btnReplayHand"
+        );
+        if (action) this.setDrawer(false);
+      }, true);
     }
 
     drawerOpen() {

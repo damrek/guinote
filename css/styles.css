@@ -1666,7 +1666,12 @@ button,input{outline:none}
   .human-hint{font-size:calc(9px * var(--text-scale));max-width:230px}
   .hand-head{flex-wrap:wrap;justify-content:center;gap:6px}
   .hand-tools{justify-content:center;width:100%}
-  .hand-chip{min-height:calc(34px * var(--text-scale));font-size:calc(9.5px * var(--text-scale))}
+  .hand-chip{min-height:calc(38px * var(--text-scale));font-size:calc(9.5px * var(--text-scale))}
+  .tiny-link{
+    display:inline-flex;align-items:center;
+    min-height:calc(38px * var(--text-scale));
+    padding:0 2px;
+  }
   .hand{min-height:calc(var(--card-w) * 1.534 + 12px);padding:4px 2px 6px;gap:0}
   .hand .card{margin-left:-8px}
   .hand .card:first-child{margin-left:0}
