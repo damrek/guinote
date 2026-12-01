@@ -1,0 +1,7 @@
+# Herramientas locales de desarrollo
+.openchamber/
+.atl/
+
+# Dependencias y restos de Node
+node_modules/
+npm-debug.log*
