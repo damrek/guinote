@@ -143,6 +143,7 @@
 
       this.applyOptions();
       this.bindControls();
+      this.bindDrawer();
       this.syncButtons();
     }
 
@@ -231,6 +232,66 @@
           this.cantar(Number(button.dataset.points));
         }
       });
+    }
+
+    /* ---------------------------------------------------------------------
+       Panel de la partida (cajón lateral)
+       --------------------------------------------------------------------- */
+    bindDrawer() {
+      this.drawer = document.getElementById("sidebar");
+      this.drawerScrim = document.getElementById("drawerScrim");
+      this.panelButton = document.getElementById("btnPanel");
+      this.panelClose = document.getElementById("panelClose");
+      if (!this.drawer || !this.panelButton) return;
+
+      this.panelButton.addEventListener("click", () => this.toggleDrawer());
+      if (this.panelClose) {
+        this.panelClose.addEventListener("click", () => this.setDrawer(false));
+      }
+      if (this.drawerScrim) {
+        this.drawerScrim.addEventListener("click", () => this.setDrawer(false));
+      }
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        if (!this.drawerOpen() || this.renderer.overlayOpen()) return;
+        this.setDrawer(false);
+      });
+
+      /* Las acciones de la partida cierran el panel: la mesa vuelve a la vista. */
+      ["btnNewHand", "btnReset", "btnReplayHand"].forEach((id) => {
+        const button = document.getElementById(id);
+        if (button) button.addEventListener("click", () => this.setDrawer(false));
+      });
+    }
+
+    drawerOpen() {
+      return !!this.drawer && this.drawer.classList.contains("open");
+    }
+
+    /**
+     * Abre o cierra el panel. Al cerrarlo devuelve el foco al botón que lo abrió
+     * y lo saca del árbol accesible y del tabulador.
+     */
+    setDrawer(open) {
+      if (!this.drawer) return;
+      const next = !!open;
+      const focusInside = this.drawer.contains(document.activeElement);
+      /* Sacar el foco antes de ocultar: si no, el navegador bloquea aria-hidden. */
+      if (!next && focusInside) {
+        this.panelButton.focus({ preventScroll: true });
+      }
+      this.drawer.classList.toggle("open", next);
+      this.drawer.setAttribute("aria-hidden", next ? "false" : "true");
+      this.panelButton.setAttribute("aria-expanded", next ? "true" : "false");
+      if (this.drawerScrim) this.drawerScrim.classList.toggle("open", next);
+
+      if (next && this.panelClose) {
+        this.panelClose.focus({ preventScroll: true });
+      }
+    }
+
+    toggleDrawer() {
+      this.setDrawer(!this.drawerOpen());
     }
 
     startMatch() {
@@ -727,6 +788,7 @@
 
     showHandResult(summary) {
       this.resultShown = true;
+      this.setDrawer(false);
 
       if (summary.matchOver) {
         this.sound.play(summary.winnerTeam === 0 ? "win" : "lose");

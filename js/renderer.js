@@ -67,6 +67,17 @@
     return html;
   }
 
+  /**
+   * Pinta las piedras y las anuncia: el color por sí solo no dice el marcador.
+   */
+  function setStones(el, count, total) {
+    if (!el) return;
+    const n = total || 5;
+    el.innerHTML = stonesHTML(count, n);
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", count + " de " + n + " piedras");
+  }
+
   /* ------------------------------------------------------------------------
      Renderer
      ------------------------------------------------------------------------ */
@@ -207,8 +218,8 @@
       this.el.humanCountNum = byId("humanCountNum");
 
       /* Marcador de piedras */
-      this.el.stonesUs.innerHTML = stonesHTML(0, game.matchTarget);
-      this.el.stonesThem.innerHTML = stonesHTML(0, game.matchTarget);
+      setStones(this.el.stonesUs, 0, game.matchTarget);
+      setStones(this.el.stonesThem, 0, game.matchTarget);
 
       /* Tanteo lateral */
       this.el.tanteo.innerHTML =
@@ -650,14 +661,14 @@
     renderScore(game) {
       this.el.ptsUs.textContent = String(game.handPoints[0]);
       this.el.ptsThem.textContent = String(game.handPoints[1]);
-      this.el.stonesUs.innerHTML = stonesHTML(game.stones[0], game.matchTarget);
-      this.el.stonesThem.innerHTML = stonesHTML(game.stones[1], game.matchTarget);
+      setStones(this.el.stonesUs, game.stones[0], game.matchTarget);
+      setStones(this.el.stonesThem, game.stones[1], game.matchTarget);
       if (this.el.stonesTarget) {
         this.el.stonesTarget.innerHTML = "Primero a <b>" + game.matchTarget + "</b> piedras";
       }
 
-      this.el.tanteoStonesUs.innerHTML = stonesHTML(game.stones[0], game.matchTarget);
-      this.el.tanteoStonesThem.innerHTML = stonesHTML(game.stones[1], game.matchTarget);
+      setStones(this.el.tanteoStonesUs, game.stones[0], game.matchTarget);
+      setStones(this.el.tanteoStonesThem, game.stones[1], game.matchTarget);
       this.el.tanteoPtsUs.textContent = String(game.handPoints[0]);
       this.el.tanteoPtsThem.textContent = String(game.handPoints[1]);
       this.el.totalUs.textContent = String(game.totalPoints[0]);

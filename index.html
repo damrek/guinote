@@ -47,6 +47,11 @@
       <rect x="1.3" y="1.3" width="13.4" height="17.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/>
       <path d="M5 5h6M5 8h6M5 11h4" stroke="currentColor" stroke-width="1" opacity=".55" stroke-linecap="round"/>
     </symbol>
+    <symbol id="ico-panel" viewBox="0 0 24 24">
+      <rect x="3.2" y="4.2" width="17.6" height="15.6" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M9.6 4.2v15.6" stroke="currentColor" stroke-width="1.4" opacity=".85"/>
+      <path d="M5.6 8h1.6M5.6 11.2h1.6M5.6 14.4h1.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>
+    </symbol>
     <symbol id="ico-gear" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
       <path d="M12 2.6l1.35 2.4 2.7-.35.92 2.57 2.45 1.2-.73 2.62 1.66 2.15-1.66 2.15.73 2.62-2.45 1.2-.92 2.57-2.7-.35L12 21.4l-1.35-2.42-2.7.35-.92-2.57-2.45-1.2.73-2.62L3.65 10.8l1.66-2.15-.73-2.62 2.45-1.2.92-2.57 2.7.35z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
@@ -67,22 +72,23 @@
   <div class="scoreboard" aria-label="Marcador de la partida" title="Puntos de la mano actual y piedras ganadas">
     <div class="score-row us">
       <span class="team-name">Nosotros</span>
-      <span class="stones" id="stonesUs" aria-hidden="true"></span>
+      <span class="stones" id="stonesUs" role="img" aria-label="Sin piedras"></span>
       <span class="score-pts"><b id="ptsUs">0</b><small>pts</small></span>
     </div>
     <div class="score-row them">
       <span class="team-name">Rivales</span>
-      <span class="stones" id="stonesThem" aria-hidden="true"></span>
+      <span class="stones" id="stonesThem" role="img" aria-label="Sin piedras"></span>
       <span class="score-pts"><b id="ptsThem">0</b><small>pts</small></span>
     </div>
     <div class="score-target" id="stonesTarget">Primero a <b>5</b> piedras</div>
   </div>
 
   <div class="top-actions">
-    <button class="btn primary" id="btnNewMatch" type="button">Nueva partida</button>
-    <button class="btn" id="btnNewHand" type="button">Nueva mano</button>
-    <button class="btn ghost" id="btnReset" type="button">Reiniciar</button>
+    <button class="btn" id="btnNewMatch" type="button">Nueva partida</button>
     <button class="btn ghost" id="btnRules" type="button">Reglas</button>
+    <button class="btn ghost icon-only" id="btnPanel" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Panel de la partida" title="Panel de la partida">
+      <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-panel"></use></svg>
+    </button>
     <button class="btn ghost icon-only" id="btnOptions" type="button" aria-haspopup="dialog" aria-label="Opciones de accesibilidad" title="Opciones de accesibilidad">
       <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-gear"></use></svg>
     </button>
@@ -95,6 +101,17 @@
     <div class="table-frame">
       <div class="felt" id="felt">
         <div class="felt-deco" aria-hidden="true"></div>
+
+        <section class="panel coach-panel" id="coachPanel" hidden aria-live="polite">
+          <header class="panel-head">
+            <h2>Entrenador</h2>
+            <span class="panel-chip">Modo aprendiz</span>
+          </header>
+          <div class="coach-body">
+            <p class="coach-headline" id="coachHeadline">Juega una carta y te cuento qué habría hecho yo.</p>
+            <p class="coach-reasons" id="coachReasons"></p>
+          </div>
+        </section>
 
         <div class="seat seat-top" id="seat-top"></div>
         <div class="seat seat-left" id="seat-left"></div>
@@ -111,8 +128,10 @@
         <div class="trick-area" id="trickArea" aria-label="Baza actual"></div>
 
         <div class="seat seat-bottom" id="seat-bottom">
-          <div class="human-bar" id="humanBar"></div>
-          <div class="hand-tools" id="handTools" hidden></div>
+          <div class="hand-head">
+            <div class="human-bar" id="humanBar"></div>
+            <div class="hand-tools" id="handTools" hidden></div>
+          </div>
           <div class="hand" id="humanHand" aria-label="Tus cartas" tabindex="-1"></div>
         </div>
 
@@ -120,67 +139,65 @@
       </div>
     </div>
   </section>
+</main>
 
-  <aside class="sidebar" aria-label="Información de la partida">
-    <section class="panel">
-      <header class="panel-head">
-        <h2>La mesa</h2>
-        <span class="panel-chip" id="phaseChip">En espera</span>
-      </header>
-      <div class="phase-box">
-        <div class="phase-trump" id="sidebarTrump"></div>
-        <div class="phase-copy">
-          <strong id="trumpName">Sin triunfo</strong>
-          <span id="phaseText">Pulsa «Nueva partida» para sentarte a la mesa.</span>
-        </div>
+<div class="drawer-scrim" id="drawerScrim" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="Información de la partida" aria-hidden="true">
+  <div class="drawer-head">
+    <div class="drawer-titles">
+      <p class="drawer-kicker">Guiñote</p>
+      <h2>La mesa</h2>
+    </div>
+    <span class="panel-chip" id="handNoChip">Mano 0</span>
+    <button class="drawer-close" id="panelClose" type="button" aria-label="Cerrar el panel">×</button>
+  </div>
+
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Partida</h2>
+      <span class="panel-chip" id="phaseChip">En espera</span>
+    </header>
+    <div class="phase-box">
+      <div class="phase-trump" id="sidebarTrump"></div>
+      <div class="phase-copy">
+        <strong id="trumpName">Sin triunfo</strong>
+        <span id="phaseText">Pulsa «Nueva partida» para sentarte a la mesa.</span>
       </div>
-      <div class="table-meta" id="tableMeta"></div>
-      <div class="table-tools">
-        <span class="seed-label" title="Misma semilla y misma mano, mismo reparto">Semilla <b id="seedValue">—</b></span>
-        <button class="tiny-link" id="btnReplayHand" type="button">Repetir mano</button>
-      </div>
-    </section>
+    </div>
+    <div class="table-meta" id="tableMeta"></div>
+    <div class="tanteo" id="tanteo"></div>
+    <div class="table-tools">
+      <span class="seed-label" title="Misma semilla y misma mano, mismo reparto">Semilla <b id="seedValue">—</b></span>
+      <button class="tiny-link" id="btnReplayHand" type="button">Repetir mano</button>
+    </div>
+    <div class="drawer-actions">
+      <button class="btn" id="btnNewHand" type="button">Nueva mano</button>
+      <button class="btn ghost" id="btnReset" type="button">Reiniciar</button>
+    </div>
+  </section>
 
-    <section class="panel coach-panel" id="coachPanel" hidden aria-live="polite">
-      <header class="panel-head">
-        <h2>Entrenador</h2>
-        <span class="panel-chip">Modo aprendiz</span>
-      </header>
-      <div class="coach-body">
-        <p class="coach-headline" id="coachHeadline">Juega una carta y te cuento qué habría hecho yo.</p>
-        <p class="coach-reasons" id="coachReasons"></p>
-      </div>
-    </section>
-
-    <section class="panel">
-      <header class="panel-head">
-        <h2>Tanteo</h2>
-        <span class="panel-chip" id="handNoChip">Mano 0</span>
-      </header>
-      <div class="tanteo" id="tanteo"></div>
-    </section>
-
-    <section class="panel">
-      <header class="panel-head">
-        <h2>Últimas bazas</h2>
-        <span class="panel-chip" id="trickCountChip">0 / 10</span>
-      </header>
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Bazas y registro</h2>
+      <span class="panel-chip" id="trickCountChip">0 / 10</span>
+    </header>
+    <div class="panel-block">
+      <div class="block-head"><span>Últimas bazas</span></div>
       <div class="history" id="history">
         <p class="history-empty">Aún no se ha jugado ninguna baza.</p>
       </div>
-    </section>
-
-    <section class="panel">
-      <header class="panel-head">
-        <h2>Registro</h2>
+    </div>
+    <div class="panel-block">
+      <div class="block-head">
+        <span>Registro</span>
         <button class="tiny-link" id="btnClearLog" type="button">Limpiar</button>
-      </header>
+      </div>
       <div class="log" id="log">
         <p class="log-empty">Sin jugadas todavía.</p>
       </div>
-    </section>
-  </aside>
-</main>
+    </div>
+  </section>
+</aside>
 
 <!-- ============================ MODALES ============================ -->
 <div class="overlay" id="overlayConfirm" aria-hidden="true">
