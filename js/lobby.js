@@ -271,6 +271,7 @@
           break;
         case "error":
           this.app.notify("La mesa dice", message.message || "Algo no ha ido bien.", "warn", 2600);
+          if (!this.room) this.show();
           break;
         case "kicked":
           this.app.notify("Fuera de la sala", "El anfitrión te ha expulsado.", "warn", 3000);
