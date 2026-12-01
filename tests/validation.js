@@ -427,38 +427,58 @@ function assertPublicInfoOnly(game, player) {
 
   /* Busca un reparto clásico en el que el jugador 0 tenga el 40 de triunfo. */
   let canteGame = null;
+  let canteSeed = 0;
   for (let seed = 1; seed <= 1200 && !canteGame; seed++) {
     const game = new Game({ seed, variant: "clasico" });
     game.newMatch({ seed });
     const trump = game.trumpSuit;
     const ids = game.players[0].hand.map((c) => c.id);
-    if (ids.includes(trump + "-1") && ids.includes(trump + "-3")) canteGame = game;
+    if (ids.includes(trump + "-1") && ids.includes(trump + "-3")) {
+      canteGame = game;
+      canteSeed = seed;
+    }
   }
   assert(canteGame, "se encuentra un reparto con As y Tres de triunfo");
 
   if (canteGame) {
     const trump = canteGame.trumpSuit;
-    canteGame.turn = 0;
-    canteGame.trick = [];
-    canteGame.phase = "playing";
+    const as = canteGame.players[0].hand.find((c) => c.id === trump + "-1");
     const before = canteGame.handPoints[0];
     const totalBefore = canteGame.totalPoints[0];
-    const as = canteGame.players[0].hand.find((c) => c.id === trump + "-1");
-    const tres = canteGame.players[0].hand.find((c) => c.id === trump + "-3");
 
-    canteGame.playCard(0, as.id);
+    assert(canteGame.availableCantes(0).includes(40), "el 40 se ofrece con la pareja entera");
+    assert(!canteGame.availableCantes(1).includes(40), "el cante es de quien tiene la pareja");
+
+    const sung = canteGame.singCante(0, 40);
+    assert(sung.ok, "el humano canta el 40 a mano");
     assert(canteGame.handPoints[0] === before + 40, "el cante de 40 suma 40 a la mano");
     assert(canteGame.totalPoints[0] === totalBefore + 40, "el cante de 40 suma al acumulado");
+    assert(!canteGame.singCante(0, 40).ok, "un cante solo puntúa una vez");
+    assert(!canteGame.availableCantes(0).includes(40), "el 40 cantado ya no se ofrece");
 
-    canteGame.trick = [];
     canteGame.turn = 0;
+    canteGame.trick = [];
     canteGame.phase = "playing";
-    const afterFirst = canteGame.handPoints[0];
-    canteGame.playCard(0, tres.id);
-    assert(canteGame.handPoints[0] === afterFirst, "un cante solo puntúa una vez");
+    const afterCante = canteGame.handPoints[0];
+    canteGame.playCard(0, as.id);
+    assert(canteGame.handPoints[0] === afterCante, "jugar la pareja no vuelve a cantar");
   }
 
-  /* El 20 con Rey y Caballo. */
+  /* Si el humano juega la pareja sin cantar, el cante se pierde. */
+  {
+    const lost = new Game({ seed: canteSeed, variant: "clasico" });
+    lost.newMatch({ seed: canteSeed });
+    const before = lost.handPoints[0];
+    assert(lost.availableCantes(0).includes(40), "el 40 sigue disponible antes de jugar");
+    lost.turn = 0;
+    lost.trick = [];
+    lost.phase = "playing";
+    lost.playCard(0, lost.trumpSuit + "-1");
+    assert(lost.handPoints[0] === before, "jugar sin cantar no suma el cante");
+    assert(!lost.availableCantes(0).includes(40), "sin la pareja el cante se pierde");
+  }
+
+  /* El 20 con Rey y Caballo, también a mano. */
   let veinte = null;
   for (let seed = 1; seed <= 1200 && !veinte; seed++) {
     const game = new Game({ seed, variant: "clasico" });
@@ -469,12 +489,51 @@ function assertPublicInfoOnly(game, player) {
   }
   assert(veinte, "se encuentra un reparto con Rey y Caballo de triunfo");
   if (veinte) {
-    const trump = veinte.trumpSuit;
-    veinte.turn = 0;
-    veinte.trick = [];
     const before = veinte.handPoints[0];
-    veinte.playCard(0, trump + "-12");
+    assert(veinte.availableCantes(0).includes(20), "el 20 se ofrece con la pareja entera");
+    veinte.singCante(0, 20);
     assert(veinte.handPoints[0] === before + 20, "el cante de 20 suma 20 a la mano");
+  }
+
+  /* Los jugadores automáticos siguen cantando solos al jugar la primera carta. */
+  let aiCante = null;
+  for (let seed = 1; seed <= 1200 && !aiCante; seed++) {
+    const game = new Game({ seed, variant: "clasico" });
+    game.newMatch({ seed });
+    const trump = game.trumpSuit;
+    const holder = game.players.find((p) => p.id !== 0 &&
+      p.hand.some((c) => c.id === trump + "-1") &&
+      p.hand.some((c) => c.id === trump + "-3"));
+    if (holder) aiCante = { game, holder };
+  }
+  assert(aiCante, "se encuentra la pareja de triunfo en una IA");
+  if (aiCante) {
+    const before = aiCante.game.handPoints[aiCante.holder.team];
+    aiCante.game.turn = aiCante.holder.id;
+    aiCante.game.trick = [];
+    aiCante.game.phase = "playing";
+    aiCante.game.playCard(aiCante.holder.id, aiCante.game.trumpSuit + "-1");
+    assert(aiCante.game.handPoints[aiCante.holder.team] === before + 40,
+      "la IA canta sola al jugar la pareja");
+  }
+
+  /* El cante cantado viaja en el guardado y no se repite al recargar. */
+  {
+    const fresh = new Game({ seed: canteSeed, variant: "clasico" });
+    fresh.newMatch({ seed: canteSeed });
+    fresh.singCante(0, 40);
+    const saved = Game.fromState(fresh.toState());
+    assert(saved, "la partida clásica se guarda");
+    assert(saved.cantePoints[0] === 40, "el cante suma en el guardado");
+    assert(!saved.singCante(0, 40).ok, "al recargar no se repite el cante");
+    assert(!saved.availableCantes(0).includes(40), "el 40 cantado sigue cantado al recargar");
+    assert(saved.accountedCards() === 40, "el guardado conserva las 40 cartas");
+
+    const legacy = fresh.toState();
+    delete legacy.sungCantes;
+    const old = Game.fromState(legacy);
+    assert(old && old.sungCantes[0].includes(40), "un guardado antiguo deduce el cante cantado");
+    assert(!old.singCante(0, 40).ok, "un guardado antiguo no permite doble cante");
   }
 
   /* La mesa de siempre no canta: mismo reparto, sin puntos extra. */
@@ -484,6 +543,8 @@ function assertPublicInfoOnly(game, player) {
     const trump = game.trumpSuit;
     const ids = game.players[0].hand.map((c) => c.id);
     if (!ids.includes(trump + "-1") || !ids.includes(trump + "-3")) continue;
+    assert(game.availableCantes(0).length === 0, "la mesa 130 no ofrece cantes");
+    assert(!game.singCante(0, 40).ok, "la mesa 130 no canta 40");
     game.turn = 0;
     game.trick = [];
     const before = game.handPoints[0];
@@ -514,6 +575,30 @@ function assertPublicInfoOnly(game, player) {
     exchanged = true;
   }
   assert(exchanged, "se encuentra una semilla con el siete de triunfo repartido");
+}
+
+/* --------------------------------------------------------------------------
+   4h. Orden de la mano: el triunfo a la izquierda o a la derecha
+   -------------------------------------------------------------------------- */
+{
+  const sample = [
+    card("copas", 1), card("oros", 3), card("bastos", 5),
+    card("oros", 12), card("espadas", 7), card("oros", 2)
+  ];
+
+  const left = sample.slice().sort(Game.compareCards("oros", "left"));
+  assert(left[0].id === "oros-3" && left[1].id === "oros-12" && left[2].id === "oros-2",
+    "con el triunfo a la izquierda manda la fuerza y después el número");
+  assert(left.slice(3).map((c) => c.suit).join(",") === "copas,espadas,bastos",
+    "los palos no triunfos siguen el orden visual de la baraja");
+
+  const right = sample.slice().sort(Game.compareCards("oros", "right"));
+  assert(right[3].id === "oros-3" && right[4].id === "oros-12" && right[5].id === "oros-2",
+    "con el triunfo a la derecha el grupo conserva su orden interno");
+  assert(right.slice(0, 3).map((c) => c.suit).join(",") === "copas,espadas,bastos",
+    "cambiar de lado no altera el orden de los otros palos");
+  assert(left.slice(0, 3).map((c) => c.id).join(",") === right.slice(3).map((c) => c.id).join(","),
+    "el grupo de triunfo es el mismo en los dos lados");
 }
 
 /* --------------------------------------------------------------------------

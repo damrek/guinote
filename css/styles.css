@@ -823,6 +823,43 @@ button,input{outline:none}
 .human-count svg{width:9px;height:11px;opacity:.75}
 .human-count b{color:#f3e5c4;font-weight:650}
 
+.hand-tools{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  align-items:center;
+  gap:6px;
+  width:100%;
+  padding:0 6px;
+  margin-bottom:2px;
+}
+.hand-tools[hidden]{display:none}
+.hand-chip{
+  -webkit-appearance:none;
+  appearance:none;
+  border:1px solid rgba(232,197,106,.32);
+  background:rgba(0,0,0,.28);
+  color:var(--muted);
+  border-radius:999px;
+  padding:4px 10px;
+  font-family:var(--font-ui);
+  font-size:calc(9px * var(--text-scale));
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:border-color calc(.15s * var(--anim-time)),color calc(.15s * var(--anim-time)),filter calc(.15s * var(--anim-time));
+}
+.hand-chip:hover{border-color:rgba(232,197,106,.6);color:#f3e5c4}
+.hand-chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hand-chip.cante{
+  border-color:rgba(232,197,106,.75);
+  color:#241a06;
+  background:linear-gradient(180deg,#f2d486,#d9b25a);
+  font-weight:650;
+}
+.hand-chip.cante:hover{filter:brightness(1.06)}
+
 .hand{
   display:flex;
   align-items:flex-end;

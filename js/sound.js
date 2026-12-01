@@ -70,6 +70,10 @@
         case "invalid":
           this.note(140, 0.16, "sawtooth", 0.045);
           break;
+        case "cante":
+          this.note(660, 0.1, "sine", 0.06);
+          this.note(990, 0.16, "sine", 0.05, 0.09);
+          break;
         case "trickUs":
           this.note(520, 0.09, "sine", 0.06);
           this.note(780, 0.12, "sine", 0.05, 0.08);

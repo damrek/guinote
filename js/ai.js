@@ -59,6 +59,7 @@
     copy.tricksPlayed = source.tricksPlayed;
     copy.handPoints = source.handPoints.slice();
     copy.cantePoints = (source.cantePoints || [0, 0]).slice();
+    copy.sungCantes = (source.sungCantes || [[], []]).map((list) => list.slice());
     copy.lastTrickWinner = source.lastTrickWinner;
     copy.lastTrickTeam = source.lastTrickTeam;
     copy.history = [];

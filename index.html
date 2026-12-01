@@ -112,6 +112,7 @@
 
         <div class="seat seat-bottom" id="seat-bottom">
           <div class="human-bar" id="humanBar"></div>
+          <div class="hand-tools" id="handTools" hidden></div>
           <div class="hand" id="humanHand" aria-label="Tus cartas" tabindex="-1"></div>
         </div>
 
@@ -267,7 +268,7 @@
         <h3>Partida y variantes de esta mesa</h3>
         <p>La partida se juega a <strong>5 piedras</strong>: cada mano ganada suma una piedra. El repartidor rota en cada mano.</p>
         <p>Esta mesa no usa cantes de 20/40 ni el cambio del siete de triunfo, para que el tanteo sea exactamente el indicado: 120 puntos de cartas + 10 de últimas. La jerarquía y los valores son los de estas reglas (Caballo por encima de Sota).</p>
-        <p>La <strong>variante clásica</strong> (Opciones) sí los añade: 40 con As y Tres de triunfo, 20 con Rey y Caballo, cantados al jugar una de las dos cartas, y el cambio automático del siete de triunfo por la carta descubierta. En esa variante la mano puede pasar de 130 puntos.</p>
+        <p>La <strong>variante clásica</strong> (Opciones) sí los añade: 40 con As y Tres de triunfo, 20 con Rey y Caballo. El cante lo declara el jugador con el botón <strong>«Cantar 40»</strong> o <strong>«Cantar 20»</strong> que aparece sobre su mano mientras conserva la pareja; si juega una de las dos cartas sin cantar, el cante se pierde. La IA los canta sola al jugar la primera carta. La variante añade también el cambio automático del siete de triunfo por la carta descubierta, y la mano puede pasar de 130 puntos.</p>
       </div>
     </div>
 
@@ -326,7 +327,7 @@
         <button class="option-chip" type="button" data-variant="mesa" aria-pressed="true">Mesa 130</button>
         <button class="option-chip" type="button" data-variant="clasico" aria-pressed="false">Clásica</button>
       </div>
-      <p class="option-hint">La variante clásica añade los cantes de 20/40 y el cambio del siete de triunfo. Se aplica al empezar una partida nueva.</p>
+      <p class="option-hint">La variante clásica añade los cantes de 20/40, que declaras tú desde la mano, y el cambio del siete de triunfo. Se aplica al empezar una partida nueva.</p>
     </section>
 
     <section class="option-group" aria-labelledby="aiLevelTitle">

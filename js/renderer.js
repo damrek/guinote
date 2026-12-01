@@ -81,6 +81,8 @@
       this.onCardClick = null;
       this.trickEls = new Map();
       this.handSig = "";
+      this.toolsSig = "";
+      this.handOrder = "left";
       this.prevHandIds = new Set();
       this.historySig = "";
       this.logSig = "";
@@ -95,6 +97,7 @@
       this.el = {
         humanBar: byId("humanBar"),
         humanHand: byId("humanHand"),
+        handTools: byId("handTools"),
         humanHint: null,
         humanCountNum: null,
         stockArea: byId("stockArea"),
@@ -286,6 +289,7 @@
       this.game = game || this.game;
       this.renderSeats(this.game);
       this.renderHand(this.game);
+      this.renderHandTools(this.game);
       this.renderTrick(this.game);
       this.renderStock(this.game);
       this.renderScore(this.game);
@@ -404,12 +408,14 @@
 
     renderHand(game) {
       const player = game.players[0];
-      const hand = player.hand;
+      const hand = player.hand
+        .slice()
+        .sort(G.Game.compareCards(game.trumpSuit, this.handOrder));
       const humanTurn = game.phase === "playing" && game.turn === 0;
 
       const sig = hand.map((card) => card.id).join("|") +
         ":" + game.turn + ":" + game.phase + ":" + (humanTurn ? "1" : "0") +
-        ":" + game.trumpSuit + ":" + game.stockRemaining;
+        ":" + game.trumpSuit + ":" + game.stockRemaining + ":" + this.handOrder;
 
       if (sig === this.handSig) return;
       this.handSig = sig;
@@ -464,6 +470,55 @@
       this.el.humanHand.innerHTML = html;
       this.prevHandIds = current;
       if (focusedCardId) this.restoreHandFocus(focusedCardId);
+    }
+
+    /**
+     * Chips sobre la mano: el lado de los triunfos y los cantes que el humano
+     * puede declarar en este momento. Delegan en ui.js por `data-action`.
+     */
+    renderHandTools(game) {
+      const player = game.players[0];
+      const available = game.availableCantes ? game.availableCantes(0) : [];
+      const showOrder = player.hand.length > 0;
+      const sig = [
+        this.handOrder,
+        showOrder ? "1" : "0",
+        game.handNumber,
+        available.join(",")
+      ].join(":");
+      if (sig === this.toolsSig) return;
+      this.toolsSig = sig;
+
+      const parts = [];
+      if (showOrder) {
+        const side = this.handOrder === "left" ? "izquierda" : "derecha";
+        const other = this.handOrder === "left" ? "derecha" : "izquierda";
+        parts.push(
+          '<button class="hand-chip" type="button" data-action="hand-order" ' +
+          'title="Poner los triunfos a la ' + other + '">Triunfo a la ' + side +
+          "</button>"
+        );
+      }
+      for (const points of available) {
+        const pair = points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo";
+        parts.push(
+          '<button class="hand-chip cante" type="button" data-action="cante" ' +
+          'data-points="' + points + '" title="Cantar ' + points + " con " + pair +
+          '">Cantar ' + points + "</button>"
+        );
+      }
+
+      this.el.handTools.hidden = parts.length === 0;
+      this.el.handTools.innerHTML = parts.join("");
+    }
+
+    /** Preferencia del humano: triunfos a la izquierda o a la derecha. */
+    setHandOrder(order) {
+      const next = order === "right" ? "right" : "left";
+      if (next === this.handOrder) return;
+      this.handOrder = next;
+      this.handSig = "";
+      this.toolsSig = "";
     }
 
     /** Devuelve el foco a la mano tras repintarla, sin saltos de scroll. */
@@ -816,6 +871,7 @@
 
     reset() {
       this.handSig = "";
+      this.toolsSig = "";
       this.prevHandIds = new Set();
       this.historySig = "";
       this.invalidateLog();

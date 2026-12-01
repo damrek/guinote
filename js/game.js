@@ -12,6 +12,12 @@
   const LOG_LIMIT = 320;
   const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
 
+  /* Cantes clásicos: 40 con As y Tres de triunfo, 20 con Rey y Caballo. */
+  const CANTES = [
+    { points: 40, ranks: [1, 3] },
+    { points: 20, ranks: [12, 11] }
+  ];
+
   /* Semilla aleatoria para una partida nueva. */
   function randomSeed() {
     return Math.floor(Math.random() * 0xFFFFFFFF) >>> 0;
@@ -62,6 +68,7 @@
       this.tricksPlayed = 0;
       this.handPoints = [0, 0];
       this.cantePoints = [0, 0];
+      this.sungCantes = [[], []];
       this.lastTrickWinner = null;
       this.lastTrickTeam = null;
 
@@ -136,25 +143,70 @@
     }
 
     /**
-     * Cantes clásicos: 40 con As y Tres de triunfo, 20 con Rey y Caballo.
-     * Se cantan al jugar la primera de las dos cartas y solo puntúan una vez.
+     * Pares de cante que el jugador puede cantar en este momento.
+     * Solo existen en la variante clásica y con la mano viva.
      */
-    singCante(player, card) {
+    availableCantes(playerId) {
+      if (this.variant !== "clasico") return [];
+      if (this.phase !== "playing" && this.phase !== "trickEnd") return [];
+      const player = this.players[playerId];
+      if (!player || !this.trumpSuit) return [];
+      const trump = this.trumpSuit;
+      const sung = this.sungCantes[player.team] || [];
+
+      return CANTES.filter((cante) => {
+        if (sung.includes(cante.points)) return false;
+        return cante.ranks.every((rank) => {
+          const id = trump + "-" + rank;
+          return player.hand.some((card) => card.id === id) &&
+            !this.played.some((card) => card.id === id);
+        });
+      }).map((cante) => cante.points);
+    }
+
+    /**
+     * Cante manual: el humano declara 40 o 20 mientras tiene la pareja entera.
+     * Devuelve {ok, error?, points?}.
+     */
+    singCante(playerId, points) {
+      const player = this.players[playerId];
+      if (!player || !this.availableCantes(playerId).includes(points)) {
+        return { ok: false, error: "Ahora mismo no puedes cantar eso." };
+      }
+
+      const team = player.team;
+      this.handPoints[team] += points;
+      this.totalPoints[team] += points;
+      this.cantePoints[team] += points;
+      this.sungCantes[team].push(points);
+      this.addLog(
+        "<b>" + player.name + "</b> canta " + points + " con el triunfo.",
+        team === 0 ? "us" : "them"
+      );
+      return { ok: true, points };
+    }
+
+    /**
+     * Cantes de los jugadores automáticos: se declaran al jugar la primera de
+     * las dos cartas. El humano los canta a mano con singCante().
+     */
+    autoSingCante(player, card) {
+      if (this.variant !== "clasico" || !this.trumpSuit) return;
       if (card.suit !== this.trumpSuit) return;
       const trump = this.trumpSuit;
-      const cantes = [
-        { points: 40, ids: [trump + "-1", trump + "-3"] },
-        { points: 20, ids: [trump + "-12", trump + "-11"] }
-      ];
+      const sung = this.sungCantes[player.team];
 
-      for (const cante of cantes) {
-        if (!cante.ids.includes(card.id)) continue;
-        if (!cante.ids.every((id) => player.hand.some((c) => c.id === id))) continue;
-        if (this.played.some((c) => cante.ids.includes(c.id))) continue;
+      for (const cante of CANTES) {
+        const ids = cante.ranks.map((rank) => trump + "-" + rank);
+        if (!ids.includes(card.id)) continue;
+        if (sung.includes(cante.points)) continue;
+        if (!ids.every((id) => player.hand.some((c) => c.id === id))) continue;
+        if (this.played.some((c) => ids.includes(c.id))) continue;
 
         this.handPoints[player.team] += cante.points;
         this.totalPoints[player.team] += cante.points;
         this.cantePoints[player.team] += cante.points;
+        this.sungCantes[player.team].push(cante.points);
         this.addLog(
           "<b>" + player.name + "</b> canta " + cante.points + " con el triunfo.",
           player.team === 0 ? "us" : "them"
@@ -274,6 +326,7 @@
       this.tricksPlayed = 0;
       this.handPoints = [0, 0];
       this.cantePoints = [0, 0];
+      this.sungCantes = [[], []];
       this.history = [];
       this.played = [];
       this.lastPlay = null;
@@ -328,7 +381,9 @@
         if (card.suit !== ledSuit) player.voids.add(ledSuit);
       }
 
-      if (this.variant === "clasico") this.singCante(player, card);
+      if (this.variant === "clasico" && playerId !== 0) {
+        this.autoSingCante(player, card);
+      }
 
       player.hand.splice(index, 1);
       this.trick.push({ playerId, card });
@@ -531,6 +586,7 @@
         tricksPlayed: this.tricksPlayed,
         handPoints: this.handPoints.slice(),
         cantePoints: this.cantePoints.slice(),
+        sungCantes: this.sungCantes.map((list) => list.slice()),
         lastTrickWinner: this.lastTrickWinner,
         lastTrickTeam: this.lastTrickTeam,
         played: cardIds(this.played),
@@ -628,6 +684,18 @@
       game.tricksPlayed = state.tricksPlayed;
       game.handPoints = state.handPoints.slice();
       game.cantePoints = (state.cantePoints || [0, 0]).slice();
+      game.sungCantes = [0, 1].map((team) => {
+        const list = state.sungCantes && state.sungCantes[team];
+        if (Array.isArray(list)) {
+          return list.filter((points) => points === 20 || points === 40);
+        }
+        // Guardados anteriores: los cantes se deducen de los puntos cantados.
+        const total = (state.cantePoints || [0, 0])[team] || 0;
+        const derived = [];
+        if (total >= 40) derived.push(40);
+        if (total - (total >= 40 ? 40 : 0) >= 20) derived.push(20);
+        return derived;
+      });
       game.lastTrickWinner = state.lastTrickWinner;
       game.lastTrickTeam = state.lastTrickTeam;
       game.played = played;
@@ -656,18 +724,26 @@
     /* ------------------------------ utilidades ----------------------------- */
 
     sortHand(player) {
-      const trump = this.trumpSuit;
-      const suitRank = (suit) => {
-        if (suit === trump) return 0;
-        return 1 + G.SUIT_ORDER.indexOf(suit);
-      };
+      player.hand.sort(Game.compareCards(this.trumpSuit, "left"));
+    }
 
-      player.hand.sort((a, b) => {
+    /**
+     * Comparador de una mano: el triunfo a un lado (izquierda o derecha) y,
+     * dentro de cada palo, la carta más fuerte primero. Lo comparten el motor,
+     * que ordena las manos, y el dibujo, que respeta la preferencia del humano.
+     */
+    static compareCards(trumpSuit, order) {
+      const trumpRank = order === "right" ? 100 : -1;
+      const suitRank = (suit) => {
+        if (suit === trumpSuit) return trumpRank;
+        return G.SUIT_ORDER.indexOf(suit);
+      };
+      return (a, b) => {
         const sa = suitRank(a.suit);
         const sb = suitRank(b.suit);
         if (sa !== sb) return sa - sb;
         return b.power - a.power;
-      });
+      };
     }
 
     addLog(text, tone = "dim") {

@@ -73,6 +73,7 @@
       animationSpeed: "normal",
       aiLevel: "normal",
       variant: "mesa",
+      handOrder: "left",
       sound: false,
       coach: false,
       seed: null
@@ -99,6 +100,9 @@
       }
       if (VARIANTS.includes(saved.variant)) {
         options.variant = saved.variant;
+      }
+      if (saved.handOrder === "left" || saved.handOrder === "right") {
+        options.handOrder = saved.handOrder;
       }
       if (typeof saved.sound === "boolean") {
         options.sound = saved.sound;
@@ -217,6 +221,15 @@
       });
       document.getElementById("btnOptionsCoach").addEventListener("click", () => {
         this.setCoach(!this.options.coach);
+      });
+      document.getElementById("handTools").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-action]");
+        if (!button) return;
+        if (button.dataset.action === "hand-order") {
+          this.setHandOrder(this.options.handOrder === "left" ? "right" : "left");
+        } else if (button.dataset.action === "cante") {
+          this.cantar(Number(button.dataset.points));
+        }
       });
     }
 
@@ -367,6 +380,7 @@
       }
       this.renderer.setAnimations(this.options.animations, this.animationTime());
       this.renderer.setCoachVisible(this.options.coach);
+      this.renderer.setHandOrder(this.options.handOrder);
       this.sound.setEnabled(this.options.sound);
       this.syncOptions();
     }
@@ -438,10 +452,39 @@
       this.saveOptions();
     }
 
+    /** Cambia de lado los triunfos de la mano, al momento y para siempre. */
+    setHandOrder(value) {
+      const next = value === "right" ? "right" : "left";
+      if (next === this.options.handOrder) return;
+      this.options.handOrder = next;
+      this.renderer.setHandOrder(next);
+      this.saveOptions();
+      this.renderer.render(this.game);
+    }
+
+    /** Cante manual del humano: 40 o 20 mientras conserve la pareja de triunfo. */
+    cantar(points) {
+      const result = this.game.singCante(0, points);
+      if (!result.ok) {
+        this.renderer.showToast("No puedes cantar", result.error || "", "warn");
+        return;
+      }
+      this.sound.play("cante");
+      this.renderer.showToast(
+        "Cantas " + points,
+        points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo",
+        "us",
+        2200
+      );
+      this.persist();
+      this.renderer.render(this.game);
+    }
+
     resetOptions() {
       this.options = defaultOptions();
       this.applyOptions();
       this.saveOptions();
+      this.renderer.render(this.game);
     }
 
     /** La semilla acepta dígitos; vacía o sin números significa aleatoria. */
