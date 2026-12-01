@@ -80,11 +80,24 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 
 - `renderer.js` caches DOM nodes by the IDs in `index.html` in `renderer.el`;
   new UI nodes need both markup and a cache entry. It builds HTML with string
-  templates and delegates `data-card-id` / `data-action` clicks.
+  templates and delegates `data-card-id` / `data-action` clicks. Panels now live
+  in the `#sidebar` drawer (fixed, off-canvas), but renderer still writes them
+  by id: never delete one of those ids without updating `renderer.el`.
+- The layout is a full-height flex chain (`body` → `main.layout` →
+  `.table-column` → `.table-frame` → `.felt`), so the felt takes the space the
+  top bar leaves instead of a fixed height. `.felt` keeps `min-height:520px`
+  (460 on phones) and the page scrolls when the window is shorter.
+- The drawer (`#sidebar`, `#btnPanel`, `#panelClose`, `#drawerScrim`) is opened
+  from `ui.js` (`bindDrawer`/`setDrawer`): it toggles `.open`, `aria-hidden` on
+  the panel, `aria-expanded` on the button, moves focus to the close button and
+  returns it to `#btnPanel`; Escape closes it only when no overlay is open. It
+  is not a modal: AI turns keep running behind it.
 - `.hand .card` uses `flex:0 1 var(--card-w); min-width:0`: the hand must be able
   to shrink the cards (the img keeps 208/319) so it never overflows on narrow
-  screens or with large card sizes. Panels have no padding of their own; inner
-  rows add it (`0 13px` in `.table-meta` and `.table-tools`).
+  screens or with large card sizes. `--card-w` runs `clamp(76px,7.6vw,118px)`
+  and `--trick-w` `clamp(64px,6.6vw,96px)`, both multiplied by `--card-scale`;
+  the phones' block sets its own clamps. Panels have no padding of their own;
+  inner rows add it (`0 13px` in `.table-meta` and `.table-tools`).
 - Card faces are real deck crops in `assets/cards/<suit>-<rank>.png` (208×319)
   and the back is `assets/cards/back.png`; `renderer.cardFaceHTML` renders an
   `<img>`, not SVG. SVG suit symbols remain for chips, medallions and panels.
@@ -94,12 +107,20 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `ui.js` boots on `DOMContentLoaded` and owns human turns, AI delays, modals,
   the 5-second auto-next countdown, and the animation toggle and speed. `Guinote.app` is
   the live instance.
-- The hand tools row (`#handTools`, above `#humanHand`) shows the chips rendered
-  by `renderer.renderHandTools`: the trump side and the available cantes. The
-  side lives in `guinote.options.handOrder` (default `left`). `Game.compareCards`
-  is the shared comparator: `renderHand` sorts a copy for display, the engine
-  keeps its own order. `ui.js` delegates clicks by `data-action`
-  (`hand-order`, `cante`).
+- The hand tools row (`#handTools`) sits inside `.hand-head`, next to the human
+  bar and above `#humanHand`, so the chips read as part of the hand instead of
+  floating. It shows the chips rendered by `renderer.renderHandTools`: the trump
+  side and the available cantes. The side lives in `guinote.options.handOrder`
+  (default `left`). `Game.compareCards` is the shared comparator: `renderHand`
+  sorts a copy for display, the engine keeps its own order. `ui.js` delegates
+  clicks by `data-action` (`hand-order`, `cante`).
+- The piedras are announced: `stonesHTML` only draws dots, so `renderer.setStones`
+  writes `role="img"` and `aria-label="N de M piedras"` on every container it
+  paints. A new stone container must go through `setStones`, never raw HTML.
+- The coach panel floats over the felt (`position:absolute`), top-left on wide
+  screens and docked above the hand below 1100 px; it must not cover the trick.
+  Its `.coach-panel` rules live after `.panel` in the stylesheet so they win the
+  cascade (equal specificity, later wins).
 - The whole match is persisted in `localStorage` under `guinote.match` through
   `Game.toState()` / `Game.fromState()` (schema `v: 1`). `fromState` returns null
   unless the 40-card invariant, the phase and the seed hold; `boot()` restores a
@@ -122,8 +143,11 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   timeouts. The speed chips disable while animations are off, and the 5-second
   countdown (`autoShrink`) is deliberately not scaled.
 - CSS is driven by `:root` custom properties, with responsive breakpoints around
-  1340, 1220, 1040, 860, 700, and 380 px. Animations honor the UI toggle and
-  `prefers-reduced-motion`.
+  1340, 1220, 1100, 860, 700, and 380 px. Above 700 px the drawer is 400 px wide;
+  at 700 px or less it is a full-width sheet and the top bar keeps brand and
+  score on the first row and the actions on the second. Animations honor the UI
+  toggle and `prefers-reduced-motion` (the toggle is switched off at boot when
+  the media query matches).
 - `node tests/validation.js` runs 80 seeded matches and prints the assertion,
   match, hand, and trick counts. Focused checks should reuse its `vm` harness
   and `mulberry32`; there is no test filter. `tests/ai-levels.js` loads the same

@@ -21,12 +21,13 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 | Botón | Acción |
 |---|---|
 | **Nueva partida** | Empieza una partida nueva. Pide confirmación si hay una en curso. |
-| **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. |
-| **Repetir mano** | Vuelve a repartir las mismas cartas de la mano actual (misma semilla) sin tocar el tanteo. Está en el panel «La mesa». |
-| **Triunfo a la izquierda / derecha** | Chip sobre la mano que cambia de lado el palo de triunfo. La preferencia se recuerda entre sesiones. |
+| **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. Está en el panel de la partida. |
+| **Repetir mano** | Vuelve a repartir las mismas cartas de la mano actual (misma semilla) sin tocar el tanteo. Está en el panel de la partida. |
+| **Triunfo a la izquierda / derecha** | Chip junto a tu nombre que cambia de lado el palo de triunfo en la mano. La preferencia se recuerda entre sesiones. |
 | **Cantar 40 / Cantar 20** | Solo en la variante clásica: declara el cante mientras tengas As y Tres (40) o Rey y Caballo (20) de triunfo. |
-| **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. |
+| **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. Está en el panel de la partida. |
 | **Reglas** | Abre el reglamento de la mesa y las variantes elegidas. |
+| **Panel (▤)** | Abre el panel lateral con el triunfo, el tanteo, la semilla, el bazo y el registro. Se cierra con la ×, con Escape o tocando fuera. |
 | **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes, animaciones (interruptor y velocidad) y semilla de la partida. |
 
 ## Accesibilidad
@@ -107,9 +108,9 @@ juega cada candidata y termina la mano simulada con una política rápida; gana 
 media. Sigue sin mirar ninguna mano oculta.
 
 Con el **modo aprendiz** activado, después de cada carta el panel «Entrenador» dice qué habría
-jugado la IA y por qué. Usa exactamente el mismo ranking heurístico, sin ruido, y solo explica
-hechos de la mesa: quién gana la baza con cada carta, cuántos puntos había y si la pareja iba
-ganando. No destripa tu mano ni la de nadie.
+jugado la IA y por qué. Flota sobre el tapete y no tapa la baza ni tu mano. Usa exactamente el
+mismo ranking heurístico, sin ruido, y solo explica hechos de la mesa: quién gana la baza con
+cada carta, cuántos puntos había y si la pareja iba ganando. No destripa tu mano ni la de nadie.
 
 ## Estructura
 
