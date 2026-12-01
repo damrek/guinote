@@ -19,7 +19,7 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 
 **S7 — Classic variant (#3).** A separate mode adds cantes de 20/40 and the seven-of-trumps exchange. The default table keeps the 130-point contract; the classic mode documents its own scoring total.
 
-**S8 — Sound (#10).** Synthesized UI and table sounds through WebAudio, no audio assets, with a toggle that respects the animation preference and `prefers-reduced-motion`.
+**S8 — Sound (#10).** Synthesized UI and table sounds through WebAudio, no audio assets, behind an independent toggle that is off by default. Sound is not tied to the animation preference (it is not motion); every cue is wrapped so audio can never break the table.
 
 ## Tasks
 
@@ -32,7 +32,7 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 | T5 | S5 | inline | done | `773d72d` |
 | T6 | S6 | inline | done | `9d3ad62` |
 | T7 | S7 | inline | done | `ec1b2af` |
-| T8 | S8 | inline | done | pending |
+| T8 | S8 | inline | done | `00415e2` |
 
 ## Log
 
@@ -43,6 +43,8 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 **L3 (decision).** Order of execution follows dependency value: defects first, then the tests that protect the contract, then features. Items 4 (two humans) and 9 (coach mode) were left out of the requested scope and stay out until asked.
 
 **L4 (evidence).** Baseline suite: `OK · 185327 comprobaciones · 80 partidas · 519 manos · 5990 bazas`, 0.24 s.
+
+**L4b (decision, T8 scope).** The original S8 sketch coupled sound to the animation switch and `prefers-reduced-motion`. It was dropped: sound is not motion, so the switch is independent and defaults off. The spec was corrected instead of faking compliance.
 
 **L5 (evidence, T1+T2).** RED observed for `lastPlay` before the fix, then `OK · 185328`. Chrome headless smoke test plus CDP interaction check: 6 cards rendered; playing `copas-3` moved focus to `#humanHand`; `Tab` from the last modal control wrapped to the first and `Shift+Tab` wrapped back, with `escaped === false`; out-of-turn cards expose `aria-disabled="true"` and «Espera tu turno.» in the accessible name. Desktop and 390×844 screenshots taken; the bottom row of the hand is clipped at 390 px in the base commit too, so it is a pre-existing narrow-width defect, not a regression.
 
