@@ -19,6 +19,8 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 
 **S7 — Classic variant (#3).** A separate mode adds cantes de 20/40 and the seven-of-trumps exchange. The default table keeps the 130-point contract; the classic mode documents its own scoring total.
 
+**S10 — Coach mode (#9).** With the aprendiz switch on, the «Entrenador» panel says, after every human card, which card the heuristic AI would have played and why. It reuses `AI.rankCards` (noise-free) and explains only provable state facts: who wins the trick with each card, the points at stake, and whether the partner was winning. It is DOM-free, never mutates the game and never consumes rng.
+
 **S9 — Narrow-width hand (follow-up).** The hand never overflows its own container: at narrow widths or with larger card sizes the cards shrink instead of leaning on the felt's `overflow:hidden`, keeping at least a 10 px side gutter and ~13 px below. Panel rows keep their own horizontal padding.
 
 **S8 — Sound (#10).** Synthesized UI and table sounds through WebAudio, no audio assets, behind an independent toggle that is off by default. Sound is not tied to the animation preference (it is not motion); every cue is wrapped so audio can never break the table.
@@ -36,6 +38,7 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 | T7 | S7 | inline | done | `ec1b2af` |
 | T8 | S8 | inline | done | `00415e2` |
 | T9 | S9 | inline | done | `73baf97` |
+| T10 | S10 | inline | done | pending |
 
 ## Log
 
@@ -60,3 +63,5 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 **L10 (evidence, T9).** Measured 30 width/card-size combinations before the change (320–1440 px): no hard clipping, but the hand overflowed its container and the worst gutter was 2 px at 320 with very large cards, 8 px below. After `flex:0 1 var(--card-w)` + `min-width:0` on `.hand .card` and `bottom:12px` on the seat: worst gutter 10 px sides, 13 px below, aspect ratio 1.534 preserved, desktop unchanged. Also fixed the seed row touching the panel border (panels have no padding; `.table-tools` now uses `0 13px`). Verified with CDP rects at 320/390/1440 and screenshots at 390 normal and 390 very-large.
 
 **L11 (correction).** The earlier note about a "pre-existing clipping at 390 px" was a misreading of a downscaled screenshot. Rect measurements show the cards were never cut by the felt; the real defect was a 2 px gutter and a hand wider than its container. T9 fixes the cause, not the symptom.
+
+**L12 (evidence, T10).** `npm test` → `OK · 252542` (14 new assertions: full ranking, approval of the coach's own card, deterministic and rng-free advice, no mutation of the game). Chrome/CDP: coach off by default; enabling shows the panel, persists `coach: true` and survives reload; playing `oros-3` produced «El entrenador habría jugado Dos de espadas.» with its reason. Screenshot of the panel checked at desktop.

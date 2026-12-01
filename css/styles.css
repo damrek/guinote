@@ -279,6 +279,14 @@ button,input{outline:none}
 .tiny-link:hover{color:var(--gold)}
 .tiny-link:disabled{opacity:.4;cursor:not-allowed}
 .table-tools .tiny-link{flex:0 0 auto}
+
+/* Entrenador (modo aprendiz) */
+.coach-body{padding:10px 13px 12px}
+.coach-headline{margin:0;font-size:calc(12px * var(--text-scale));line-height:1.4;color:var(--text)}
+.coach-reasons{margin:6px 0 0;font-size:calc(10.5px * var(--text-scale));line-height:1.5;color:var(--muted)}
+.coach-reasons:empty{display:none}
+.coach-panel .panel-head h2{color:var(--us)}
+.coach-panel .panel-chip{color:var(--us);border-color:rgba(111,222,192,.35);background:rgba(111,222,192,.08)}
 .table-tools{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:0 13px 12px;

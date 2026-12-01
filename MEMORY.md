@@ -65,6 +65,12 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   `voids` only), plays each candidate, and rolls the hand out with `fastPolicy`;
   it reuses `cloneGame()` so the real game is never mutated. The seeded
   `tests/ai-levels.js` bench plays each deal twice to compare levels fairly.
+- `AI.rankCards(player)` returns the legal cards sorted by the heuristic score,
+  without noise or rng. `js/coach.js` (`G.Coach.advise`) explains the human's
+  play with it; it is DOM-free, must not mutate the game and must not consume
+  rng (the suite asserts both). Only structural facts are explained: who wins
+  the trick with each card, the points at stake and whether the partner was
+  winning. Never phrase a claim the state cannot prove.
 
 ## UI and validation
 

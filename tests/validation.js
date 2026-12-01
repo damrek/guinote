@@ -12,13 +12,14 @@ const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
 
-for (const file of ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js"]) {
+for (const file of ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js", "coach.js"]) {
   const full = path.join(__dirname, "..", "js", file);
   vm.runInContext(fs.readFileSync(full, "utf8"), ctx, { filename: file });
 }
 
 const G = ctx.Guinote;
 const { Card, Deck, Rules, Scoring, Game } = G;
+const Coach = G.Coach;
 
 let assertions = 0;
 function assert(condition, message) {
@@ -547,6 +548,48 @@ function assertPublicInfoOnly(game, player) {
     assert(game.matchOver, "la partida clásica termina");
     assert(handsPlayed > 0, "la partida clásica juega manos");
   }
+}
+
+/* --------------------------------------------------------------------------
+   4h. Entrenador: ranking sin azar y explicación coherente
+   -------------------------------------------------------------------------- */
+{
+  const game = new Game({ seed: 31 });
+  game.newMatch({ seed: 31 });
+  game.ai.rng = G.mulberry32(31);
+  const player = game.players[0];
+
+  const ranked = game.ai.rankCards(player);
+  assert(ranked.length === player.hand.length,
+    "el entrenador ordena todas las cartas legales");
+  assert(ranked.every((entry, index) => index === 0 || ranked[index - 1].score >= entry.score),
+    "el ranking viene de mayor a menor puntuación");
+
+  const best = ranked[0].card;
+  const same = Coach.advise(game, player, best);
+  assert(same && same.same === true, "el entrenador aprueba su propia carta");
+  assert(same.best.id === best.id, "la carta recomendada es la primera del ranking");
+  assert(same.headline.includes(best.fullName), "el titular nombra la carta recomendada");
+  assert(same.reasons.length >= 1, "una jugada aprobada explica por qué");
+
+  const worst = ranked[ranked.length - 1].card;
+  if (worst.id !== best.id) {
+    const other = Coach.advise(game, player, worst);
+    assert(other.same === false, "una carta distinta no se aprueba");
+    assert(other.headline.includes(best.fullName), "el titular nombra la alternativa");
+    assert(other.reasons.length >= 1, "una jugada distinta trae un motivo");
+    assert(other.reasons.every((text) => typeof text === "string" && text.length > 0),
+      "los motivos son textos no vacíos");
+  }
+
+  let rngCalls = 0;
+  game.ai.rng = () => { rngCalls += 1; return 0.5; };
+  const again = Coach.advise(game, player, best);
+  assert(rngCalls === 0, "el entrenador no consume azar");
+  assert(again.best.id === best.id, "el entrenador es determinista");
+  assert(game.accountedCards() === 40 && game.trick.length === 0,
+    "el entrenador no modifica la partida");
+  assert(game.players[0].hand.length === 6, "el entrenador no toca la mano");
 }
 
 /* --------------------------------------------------------------------------

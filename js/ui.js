@@ -74,6 +74,7 @@
       aiLevel: "normal",
       variant: "mesa",
       sound: false,
+      coach: false,
       seed: null
     };
   }
@@ -101,6 +102,9 @@
       }
       if (typeof saved.sound === "boolean") {
         options.sound = saved.sound;
+      }
+      if (typeof saved.coach === "boolean") {
+        options.coach = saved.coach;
       }
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
@@ -211,6 +215,9 @@
       document.getElementById("btnOptionsSound").addEventListener("click", () => {
         this.setSound(!this.options.sound);
       });
+      document.getElementById("btnOptionsCoach").addEventListener("click", () => {
+        this.setCoach(!this.options.coach);
+      });
     }
 
     startMatch() {
@@ -267,6 +274,7 @@
       this.busy = false;
       this.resultShown = false;
       this.renderer.hideResult();
+      this.renderer.clearCoach();
     }
 
     requestNewMatch() {
@@ -358,6 +366,7 @@
         if (!player.isHuman) player.aiLevel = this.options.aiLevel;
       }
       this.renderer.setAnimations(this.options.animations, this.animationTime());
+      this.renderer.setCoachVisible(this.options.coach);
       this.sound.setEnabled(this.options.sound);
       this.syncOptions();
     }
@@ -419,6 +428,12 @@
 
     setSound(value) {
       this.options.sound = !!value;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    setCoach(value) {
+      this.options.coach = !!value;
       this.applyOptions();
       this.saveOptions();
     }
@@ -504,6 +519,15 @@
       }
       const soundLabel = document.getElementById("soundLabel");
       if (soundLabel) soundLabel.textContent = this.options.sound ? "Activado" : "Desactivado";
+
+      const coachButton = document.getElementById("btnOptionsCoach");
+      if (coachButton) {
+        coachButton.classList.toggle("off", !this.options.coach);
+        coachButton.setAttribute("aria-pressed", String(this.options.coach));
+        coachButton.title = this.options.coach ? "Desactivar el modo aprendiz" : "Activar el modo aprendiz";
+      }
+      const coachLabel = document.getElementById("coachLabel");
+      if (coachLabel) coachLabel.textContent = this.options.coach ? "Activado" : "Desactivado";
     }
 
     syncButtons() {
@@ -545,6 +569,10 @@
         return;
       }
 
+      const advice = this.options.coach
+        ? G.Coach.advise(this.game, player, card)
+        : null;
+
       const result = this.game.playCard(0, cardId);
       if (!result.ok) {
         this.renderer.showToast("No se pudo jugar", result.error || "", "warn", 2000);
@@ -554,6 +582,7 @@
 
       if (button) button.classList.add("selected");
       this.renderer.flashSeat(0);
+      this.renderer.showCoach(advice);
       this.sound.play("card");
       this.persist();
       this.renderer.render(this.game);

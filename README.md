@@ -101,6 +101,11 @@ varias veces las cartas no vistas (respetando tamaños de mano y palos conocidos
 juega cada candidata y termina la mano simulada con una política rápida; gana la carta con mejor
 media. Sigue sin mirar ninguna mano oculta.
 
+Con el **modo aprendiz** activado, después de cada carta el panel «Entrenador» dice qué habría
+jugado la IA y por qué. Usa exactamente el mismo ranking heurístico, sin ruido, y solo explica
+hechos de la mesa: quién gana la baza con cada carta, cuántos puntos había y si la pareja iba
+ganando. No destripa tu mano ni la de nadie.
+
 ## Estructura
 
 ```
@@ -111,6 +116,7 @@ js/scoring.js         Valores, puntos de baza y resolución de la mano
 js/rules.js           Legalidad: fase libre, asistir, montar y fallar
 js/ai.js              Decisión de los tres jugadores automáticos
 js/game.js            Estado de la partida, reparto, robos y tanteo
+js/coach.js           Modo aprendiz: qué habría jugado el entrenador
 js/renderer.js        Dibujo de naipes y actualización de la interfaz
 js/sound.js           Sonidos sintetizados con WebAudio
 js/ui.js              Eventos, turnos, pausas, modales y flujo de partida

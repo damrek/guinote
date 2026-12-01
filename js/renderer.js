@@ -119,6 +119,9 @@
         history: byId("history"),
         log: byId("log"),
         seedValue: byId("seedValue"),
+        coachPanel: byId("coachPanel"),
+        coachHeadline: byId("coachHeadline"),
+        coachReasons: byId("coachReasons"),
         overlayConfirm: byId("overlayConfirm"),
         confirmTitle: byId("confirmTitle"),
         confirmText: byId("confirmText"),
@@ -988,6 +991,27 @@
         this.el.overlayOptions,
         this.el.overlayResult
       ].some((overlay) => overlay.classList.contains("open"));
+    }
+
+    /* ---------------------------------------------------------------------
+       Entrenador
+       --------------------------------------------------------------------- */
+    setCoachVisible(on) {
+      if (!this.el.coachPanel) return;
+      this.el.coachPanel.hidden = !on;
+      if (!on) this.clearCoach();
+    }
+
+    showCoach(advice) {
+      if (!advice || !this.el.coachPanel || this.el.coachPanel.hidden) return;
+      this.el.coachHeadline.textContent = advice.headline;
+      this.el.coachReasons.textContent = advice.reasons.join(" ");
+    }
+
+    clearCoach() {
+      if (!this.el.coachHeadline) return;
+      this.el.coachHeadline.textContent = "Juega una carta y te cuento qué habría hecho yo.";
+      this.el.coachReasons.textContent = "";
     }
 
     activeOverlay() {

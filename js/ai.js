@@ -176,6 +176,16 @@
       return this.chooseNormal(legal, player);
     }
 
+    /** Cartas legales ordenadas por la evaluación heurística, sin ruido ni azar. */
+    rankCards(player) {
+      const legal = Rules.legalCards(this.game, player);
+      if (legal.length === 0) return [];
+      const ctx = this.makeContext(player);
+      return legal
+        .map((card) => ({ card, score: this.evaluate(card, ctx) }))
+        .sort((a, b) => b.score - a.score);
+    }
+
     /** Nivel normal: evaluación heurística con un poco de ruido. */
     chooseNormal(legal, player) {
       const ctx = this.makeContext(player);
