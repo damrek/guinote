@@ -412,6 +412,142 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
+   4f. Variante clásica: cantes y siete de triunfo
+   -------------------------------------------------------------------------- */
+{
+  const mesa = new Game({ seed: 11 });
+  mesa.newMatch({ seed: 11 });
+  assert(mesa.variant === "mesa", "la variante por defecto es la mesa de 130");
+
+  const clasico = new Game({ seed: 11, variant: "clasico" });
+  clasico.newMatch({ seed: 11 });
+  assert(clasico.variant === "clasico", "la variante clásica se conserva");
+
+  /* Busca un reparto clásico en el que el jugador 0 tenga el 40 de triunfo. */
+  let canteGame = null;
+  for (let seed = 1; seed <= 1200 && !canteGame; seed++) {
+    const game = new Game({ seed, variant: "clasico" });
+    game.newMatch({ seed });
+    const trump = game.trumpSuit;
+    const ids = game.players[0].hand.map((c) => c.id);
+    if (ids.includes(trump + "-1") && ids.includes(trump + "-3")) canteGame = game;
+  }
+  assert(canteGame, "se encuentra un reparto con As y Tres de triunfo");
+
+  if (canteGame) {
+    const trump = canteGame.trumpSuit;
+    canteGame.turn = 0;
+    canteGame.trick = [];
+    canteGame.phase = "playing";
+    const before = canteGame.handPoints[0];
+    const totalBefore = canteGame.totalPoints[0];
+    const as = canteGame.players[0].hand.find((c) => c.id === trump + "-1");
+    const tres = canteGame.players[0].hand.find((c) => c.id === trump + "-3");
+
+    canteGame.playCard(0, as.id);
+    assert(canteGame.handPoints[0] === before + 40, "el cante de 40 suma 40 a la mano");
+    assert(canteGame.totalPoints[0] === totalBefore + 40, "el cante de 40 suma al acumulado");
+
+    canteGame.trick = [];
+    canteGame.turn = 0;
+    canteGame.phase = "playing";
+    const afterFirst = canteGame.handPoints[0];
+    canteGame.playCard(0, tres.id);
+    assert(canteGame.handPoints[0] === afterFirst, "un cante solo puntúa una vez");
+  }
+
+  /* El 20 con Rey y Caballo. */
+  let veinte = null;
+  for (let seed = 1; seed <= 1200 && !veinte; seed++) {
+    const game = new Game({ seed, variant: "clasico" });
+    game.newMatch({ seed });
+    const trump = game.trumpSuit;
+    const ids = game.players[0].hand.map((c) => c.id);
+    if (ids.includes(trump + "-12") && ids.includes(trump + "-11")) veinte = game;
+  }
+  assert(veinte, "se encuentra un reparto con Rey y Caballo de triunfo");
+  if (veinte) {
+    const trump = veinte.trumpSuit;
+    veinte.turn = 0;
+    veinte.trick = [];
+    const before = veinte.handPoints[0];
+    veinte.playCard(0, trump + "-12");
+    assert(veinte.handPoints[0] === before + 20, "el cante de 20 suma 20 a la mano");
+  }
+
+  /* La mesa de siempre no canta: mismo reparto, sin puntos extra. */
+  for (let seed = 1; seed <= 1200; seed++) {
+    const game = new Game({ seed });
+    game.newMatch({ seed });
+    const trump = game.trumpSuit;
+    const ids = game.players[0].hand.map((c) => c.id);
+    if (!ids.includes(trump + "-1") || !ids.includes(trump + "-3")) continue;
+    game.turn = 0;
+    game.trick = [];
+    const before = game.handPoints[0];
+    game.playCard(0, trump + "-1");
+    assert(game.handPoints[0] === before, "la variante mesa no canta 40");
+    break;
+  }
+
+  /* El siete de triunfo cambia de dueño en la variante clásica. */
+  let exchanged = false;
+  for (let seed = 1; seed <= 1200 && !exchanged; seed++) {
+    const mesaGame = new Game({ seed });
+    mesaGame.newMatch({ seed });
+    const sevenId = mesaGame.trumpSuit + "-7";
+    const holder = mesaGame.players.find((p) => p.hand.some((c) => c.id === sevenId));
+    if (!holder) continue;
+
+    const classicGame = new Game({ seed, variant: "clasico" });
+    classicGame.newMatch({ seed });
+    assert(classicGame.trumpSuit === mesaGame.trumpSuit,
+      "el cambio del siete no altera el palo de triunfo");
+    assert(!classicGame.players.some((p) => p.hand.some((c) => c.id === sevenId)),
+      "nadie conserva el siete de triunfo");
+    assert(classicGame.trumpCard.id === sevenId, "el siete queda como carta descubierta");
+    assert(classicGame.players[holder.id].hand.some((c) => c.id === mesaGame.trumpCard.id),
+      "quien tenía el siete recibe la carta descubierta");
+    assert(classicGame.accountedCards() === 40, "el cambio mantiene 40 cartas");
+    exchanged = true;
+  }
+  assert(exchanged, "se encuentra una semilla con el siete de triunfo repartido");
+}
+
+/* --------------------------------------------------------------------------
+   4g. La variante clásica completa partidas sin romper los invariantes
+   -------------------------------------------------------------------------- */
+{
+  for (const seed of [1, 2, 3]) {
+    const game = new Game({ seed, variant: "clasico" });
+    game.newMatch({ seed });
+    let steps = 0;
+    let handsPlayed = 0;
+
+    while (!game.matchOver && steps++ < 20000) {
+      if (game.phase === "playing") {
+        const player = game.currentPlayer;
+        game.playCard(player.id, game.ai.choose(player).id);
+      } else if (game.phase === "trickEnd") {
+        game.completeTrick();
+      } else if (game.phase === "handEnd") {
+        const total = game.handPoints[0] + game.handPoints[1];
+        assert(total === 130 + game.cantePoints[0] + game.cantePoints[1],
+          "la mano clásica suma 130 más los cantes");
+        assert(game.accountedCards() === 40,
+          "la mano clásica contabiliza 40 cartas");
+        handsPlayed += 1;
+        game.nextHand();
+      } else {
+        break;
+      }
+    }
+    assert(game.matchOver, "la partida clásica termina");
+    assert(handsPlayed > 0, "la partida clásica juega manos");
+  }
+}
+
+/* --------------------------------------------------------------------------
    5. Partidas completas IA contra IA
    -------------------------------------------------------------------------- */
 let matches = 0;

@@ -12,6 +12,10 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   As > Tres > Rey > Caballo > Sota > 7 > 6 > 5 > 4 > 2.
 - No cantes and no seven-of-trumps exchange. A 65–65 tie is decided by the team
   that won the last trick. `README.md` and the in-game Reglas panel are canonical.
+- Two variants live on `Game.variant`: `mesa` (default, 130 points, no cantes)
+  and `clasico` (adds 40/20 cantes and the automatic seven-of-trumps exchange).
+  A classic hand totals 130 + `cantePoints`. The UI applies the variant only
+  when a new match starts.
 
 ## Engine internals
 
@@ -41,6 +45,11 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `replayHand()` re-deals the current hand from the seed and reverts its
   `handPoints` from `totalPoints`; it only works while `playing` or `trickEnd`
   and when a seed exists.
+- Classic variant: `startHand()` calls `exchangeSeven()` before sorting, and
+  `playCard()` calls `singCante()` before removing the card from the hand. A
+  cante counts once because `played` already holds the first of the two cards.
+  `cantePoints` is reset per hand and travels in `toState()`; `cloneGame()` must
+  copy `variant` and `cantePoints` or simulated hands break.
 
 ## AI behavior
 

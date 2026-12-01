@@ -35,6 +35,8 @@
         ? options.seed >>> 0
         : (this.seedMode === "seed" ? randomSeed() : null);
       this.matchTarget = options.matchTarget || 5;
+      // "mesa" = 130 puntos sin cantes; "clasico" añade cantes y cambio del siete.
+      this.variant = options.variant === "clasico" ? "clasico" : "mesa";
 
       this.players = PLAYER_SEATS.map((config) => new G.Player(config));
 
@@ -59,6 +61,7 @@
       this.turn = 0;
       this.tricksPlayed = 0;
       this.handPoints = [0, 0];
+      this.cantePoints = [0, 0];
       this.lastTrickWinner = null;
       this.lastTrickTeam = null;
 
@@ -108,6 +111,57 @@
       return G.mulberry32(G.mixSeed(this.seed, handNumber));
     }
 
+    /* ------------------------------ variante clásica ----------------------- */
+
+    /**
+     * El siete de triunfo se cambia por la carta descubierta. Es automático:
+     * el siete pasa a la mesa y su dueño recibe la carta que estaba a la vista.
+     */
+    exchangeSeven() {
+      if (this.variant !== "clasico" || !this.trumpCard) return;
+      const sevenId = this.trumpSuit + "-7";
+      const holder = this.players.find((player) =>
+        player.hand.some((card) => card.id === sevenId)
+      );
+      if (!holder) return;
+
+      const index = holder.hand.findIndex((card) => card.id === sevenId);
+      const visible = this.trumpCard;
+      holder.hand.splice(index, 1, visible);
+      this.trumpCard = G.Deck.cardById(sevenId);
+      this.addLog(
+        "<b>" + holder.name + "</b> cambia el siete de triunfo por la carta descubierta.",
+        "sys"
+      );
+    }
+
+    /**
+     * Cantes clásicos: 40 con As y Tres de triunfo, 20 con Rey y Caballo.
+     * Se cantan al jugar la primera de las dos cartas y solo puntúan una vez.
+     */
+    singCante(player, card) {
+      if (card.suit !== this.trumpSuit) return;
+      const trump = this.trumpSuit;
+      const cantes = [
+        { points: 40, ids: [trump + "-1", trump + "-3"] },
+        { points: 20, ids: [trump + "-12", trump + "-11"] }
+      ];
+
+      for (const cante of cantes) {
+        if (!cante.ids.includes(card.id)) continue;
+        if (!cante.ids.every((id) => player.hand.some((c) => c.id === id))) continue;
+        if (this.played.some((c) => cante.ids.includes(c.id))) continue;
+
+        this.handPoints[player.team] += cante.points;
+        this.totalPoints[player.team] += cante.points;
+        this.cantePoints[player.team] += cante.points;
+        this.addLog(
+          "<b>" + player.name + "</b> canta " + cante.points + " con el triunfo.",
+          player.team === 0 ? "us" : "them"
+        );
+      }
+    }
+
     /* ------------------------------ partida -------------------------------- */
 
     /**
@@ -120,6 +174,10 @@
         this.seedFixed = options.seed != null;
       } else if (this.seedMode === "seed" && !this.seedFixed) {
         this.seed = randomSeed();
+      }
+
+      if (options.variant) {
+        this.variant = options.variant === "clasico" ? "clasico" : "mesa";
       }
 
       this.handNumber = 0;
@@ -193,6 +251,7 @@
 
       this.turn = first;
 
+      this.exchangeSeven();
       for (const player of this.players) this.sortHand(player);
 
       this.addLog(
@@ -214,6 +273,7 @@
       this.trickWinner = null;
       this.tricksPlayed = 0;
       this.handPoints = [0, 0];
+      this.cantePoints = [0, 0];
       this.history = [];
       this.played = [];
       this.lastPlay = null;
@@ -267,6 +327,8 @@
         const ledSuit = this.trick[0].card.suit;
         if (card.suit !== ledSuit) player.voids.add(ledSuit);
       }
+
+      if (this.variant === "clasico") this.singCante(player, card);
 
       player.hand.splice(index, 1);
       this.trick.push({ playerId, card });
@@ -409,6 +471,7 @@
       const summary = {
         handNumber: this.handNumber,
         points,
+        cantePoints: this.cantePoints.slice(),
         winnerTeam,
         tie: result.tie,
         matchOver: this.matchOver,
@@ -448,6 +511,7 @@
         seed: this.seed,
         seedFixed: this.seedFixed,
         matchTarget: this.matchTarget,
+        variant: this.variant,
         dealer: this.dealer,
         handNumber: this.handNumber,
         stones: this.stones.slice(),
@@ -466,6 +530,7 @@
         turn: this.turn,
         tricksPlayed: this.tricksPlayed,
         handPoints: this.handPoints.slice(),
+        cantePoints: this.cantePoints.slice(),
         lastTrickWinner: this.lastTrickWinner,
         lastTrickTeam: this.lastTrickTeam,
         played: cardIds(this.played),
@@ -530,8 +595,9 @@
         stock.length + played.length + hiddenTrump;
       if (seen.size !== 40 || total !== 40) return null;
 
-      const game = new G.Game({ seed: state.seed, matchTarget: state.matchTarget });
+      const game = new G.Game({ seed: state.seed, matchTarget: state.matchTarget, variant: state.variant });
       game.seedFixed = !!state.seedFixed;
+      game.variant = state.variant === "clasico" ? "clasico" : "mesa";
       state.players.forEach((saved, index) => {
         const player = game.players[index];
         player.hand = hands[index];
@@ -561,6 +627,7 @@
       game.turn = state.turn;
       game.tricksPlayed = state.tricksPlayed;
       game.handPoints = state.handPoints.slice();
+      game.cantePoints = (state.cantePoints || [0, 0]).slice();
       game.lastTrickWinner = state.lastTrickWinner;
       game.lastTrickTeam = state.lastTrickTeam;
       game.played = played;

@@ -38,6 +38,7 @@
     copy.seed = source.seed;
     copy.seedFixed = source.seedFixed;
     copy.matchTarget = source.matchTarget;
+    copy.variant = source.variant;
     copy.ai = source.ai;
     copy.dealer = source.dealer;
     copy.handNumber = source.handNumber;
@@ -57,6 +58,7 @@
     copy.turn = source.turn;
     copy.tricksPlayed = source.tricksPlayed;
     copy.handPoints = source.handPoints.slice();
+    copy.cantePoints = (source.cantePoints || [0, 0]).slice();
     copy.lastTrickWinner = source.lastTrickWinner;
     copy.lastTrickTeam = source.lastTrickTeam;
     copy.history = [];

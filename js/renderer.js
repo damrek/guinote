@@ -906,6 +906,10 @@
         this.el.resultSub.textContent = summary.tie
           ? "Empate a 65: la última baza decide la piedra."
           : "La pareja con más puntos se lleva la piedra.";
+        if (summary.cantePoints && (summary.cantePoints[0] || summary.cantePoints[1])) {
+          this.el.resultSub.textContent += " Cantes: " + summary.cantePoints[0] +
+            "–" + summary.cantePoints[1] + ".";
+        }
       }
 
       const bigUs = isMatch ? summary.stones[0] : us;

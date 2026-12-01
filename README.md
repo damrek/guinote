@@ -69,6 +69,18 @@ ni el cambio del siete de triunfo. La jerarquía y los valores son los indicados
 (**Caballo 3 / Sota 2**); en algunos reglamentos competitivos aragoneses esas dos figuras
 intercambian su orden. La variante queda explicada también dentro del juego, en **Reglas**.
 
+### Variante clásica (opcional)
+
+En **Opciones → Variante de la mesa** se puede elegir la mesa clásica, que añade:
+
+- **cantes**: 40 con As y Tres de triunfo, 20 con Rey y Caballo; se cantan al jugar la primera
+  de las dos cartas y suman a la pareja del que canta;
+- **cambio del siete de triunfo**: quien lo recibe en el reparto lo cambia automáticamente por
+  la carta descubierta, que pasa a su mano y deja el siete a la vista.
+
+En esa variante una mano puede pasar de 130 puntos. El cambio se aplica al empezar una
+partida nueva.
+
 ## Inteligencia artificial
 
 Los tres jugadores automáticos usan únicamente información pública:

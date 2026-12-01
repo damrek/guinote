@@ -41,6 +41,11 @@
     normal: "Normal",
     experto: "Experto"
   };
+  const VARIANTS = ["mesa", "clasico"];
+  const VARIANT_LABELS = {
+    mesa: "Mesa 130",
+    clasico: "Clásica"
+  };
 
   const TIMING = {
     overlayPoll: 180,
@@ -67,6 +72,7 @@
       animations: !prefersReducedMotion(),
       animationSpeed: "normal",
       aiLevel: "normal",
+      variant: "mesa",
       seed: null
     };
   }
@@ -88,6 +94,9 @@
       }
       if (AI_LEVELS.includes(saved.aiLevel)) {
         options.aiLevel = saved.aiLevel;
+      }
+      if (VARIANTS.includes(saved.variant)) {
+        options.variant = saved.variant;
       }
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
@@ -190,12 +199,16 @@
         const button = event.target.closest("[data-level]");
         if (button) this.setAiLevel(button.dataset.level);
       });
+      document.getElementById("variantOptions").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-variant]");
+        if (button) this.setVariant(button.dataset.variant);
+      });
     }
 
     startMatch() {
       this.beginRound();
       this.renderer.reset();
-      this.game.newMatch({ seed: this.options.seed });
+      this.game.newMatch({ seed: this.options.seed, variant: this.options.variant });
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -387,6 +400,14 @@
       this.saveOptions();
     }
 
+    /** La variante se aplica al empezar una partida nueva, no a mitad de mano. */
+    setVariant(value) {
+      if (!VARIANTS.includes(value) || value === this.options.variant) return;
+      this.options.variant = value;
+      this.syncOptions();
+      this.saveOptions();
+    }
+
     resetOptions() {
       this.options = defaultOptions();
       this.applyOptions();
@@ -453,6 +474,12 @@
       });
       const aiLevelValue = document.getElementById("aiLevelValue");
       if (aiLevelValue) aiLevelValue.textContent = AI_LEVEL_LABELS[this.options.aiLevel];
+
+      document.querySelectorAll("#variantOptions .option-chip").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.variant === this.options.variant));
+      });
+      const variantValue = document.getElementById("variantValue");
+      if (variantValue) variantValue.textContent = VARIANT_LABELS[this.options.variant];
     }
 
     syncButtons() {
