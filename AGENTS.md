@@ -6,19 +6,27 @@ gotchas live in `MEMORY.md`.
 
 ## Commands
 
-- Run: open `index.html` directly (`file://` support is intentional; no build/server/deps).
+- Run local: open `index.html` directly (`file://` support is intentional; no build and no
+  server needed for the local table).
+- Run online: `npm install` once (the only dependency is `ws`, server-side) and `npm start`
+  (defaults to `http://localhost:8787`; `PORT=3000`, `HOST=127.0.0.1` to listen locally only).
 - Check: `npm test` (or `node tests/validation.js`): 80 seeded AI-vs-AI matches; must end with `OK ...`.
+- Server check: `npm run test:server` (or `node tests/server.js`): rooms, per-seat filtering,
+  reconnect, kick, a full hand and one real WebSocket flow.
 - Bench: `npm run bench [pares]` (or `node tests/ai-levels.js`): seeded experto-vs-normal
   head-to-head; each deal is played twice so the reparto never favours a side.
-- `package.json` holds only those two scripts and declares no dependencies. No linter,
-  formatter or CI. Don't add tooling unless asked.
+- `package.json` keeps those scripts plus `start`/`test:server`; `ws` is the only dependency
+  and only the server uses it. No linter, formatter or CI. Don't add more tooling unless asked.
 
 ## Architecture (easy to break)
 
-- `index.html` loads classic scripts in order: `cards → scoring → rules → ai → game → coach → renderer → sound → ui`.
+- `index.html` loads classic scripts in order: `cards → scoring → rules → ai → game → coach → renderer → sound → net → lobby → ui`.
   Do not use ES modules or reorder; register any new script in `index.html`.
-- Every file is an IIFE extending `window.Guinote`: `(function (G) { ... })(window.Guinote = window.Guinote || {})`.
-- `cards/scoring/rules/ai/game/coach` must stay DOM-free; `renderer/sound/ui` need the DOM and `ui.js` boots itself.
+- Every browser file is an IIFE extending `window.Guinote`: `(function (G) { ... })(window.Guinote = window.Guinote || {})`.
+  `server.js` and `server/*.js` are CommonJS for Node: `server/engine.js` evaluates the same six
+  browser files in a `vm` context, so the server reuses the exact rules, deal and AI.
+- `cards/scoring/rules/ai/game/coach` must stay DOM-free; `renderer/sound/ui` need the DOM and `ui.js` boots itself;
+  `net/lobby` need a browser but no DOM at load time.
 - `tests/validation.js` loads the six engine files into a Node `vm` fake-window context.
   `require("js/game.js")` fails; copy lines 6–22 of the test for focused Node checks.
 
@@ -39,12 +47,20 @@ gotchas live in `MEMORY.md`.
   trick, first to 5 stones. No cantes or seven-of-trumps exchange (see `README.md`).
 - The AI may use only its own hand plus public info: played cards, visible trump,
   hand/stock counts, and revealed voids. Never read opponents' hands or hidden stock.
+- The online server is the only authority: it deals, validates and decides. `server/view.js`
+  rotates ids and teams to the viewer's seat (viewer = 0 and team 0) and drops every foreign
+  hand, hidden draw and token. `Game.fromView` rebuilds a real `Game` from that partial view
+  (foreign hands and the stock become `null` placeholders) and shares `Game.hydrate` with the
+  save path; never put names inside the `v: 1` save or send hidden cards to a client.
 
 ## Conventions
 
 - 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section banners.
 - Keep Spanish domain terms/UI copy (`oros`, `arrastre`, `montar`, `fallar`, `baza`, `piedra`);
   rule-mode strings such as `assist-partner`/`free-void` are consumed by UI and AI.
+- Online code lives in CommonJS under `server/`; the browser side only adds `js/net.js` and
+  `js/lobby.js`. Protocol messages are `{t: ...}` objects; `Room` talks to sockets through
+  `send(msg)`, and `server.js` serializes them to JSON.
 - Renderer builds HTML strings with delegated `data-card-id`/`data-action` listeners; follow it.
 - CSS uses `:root` variables and media queries; preserve the animation toggle and
   `prefers-reduced-motion` behavior.

@@ -4,6 +4,9 @@ Juego completo de **guiñote** para un jugador humano contra tres inteligencias 
 Está hecho con **HTML5, CSS3 y JavaScript vanilla**, sin frameworks, sin dependencias externas
 y sin necesidad de compilar ni de levantar un servidor.
 
+La mesa local se abre sin instalar nada. Si quieres jugar **online con amigos**, hay un servidor
+opcional en `server.js` (`npm start`); el juego local sigue funcionando igual.
+
 ## Cómo jugar
 
 Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edge o Safari).
@@ -15,6 +18,35 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 - La partida se gana al reunir **5 piedras** (manos ganadas).
 - La partida se guarda en el navegador: si recargas o cierras la pestaña, vuelves a la mesa
   donde lo dejaste.
+
+## Jugar online
+
+Necesita Node.js y una sola dependencia (`ws`, solo para el servidor):
+
+```bash
+npm install   # una vez
+npm start     # http://localhost:8787
+```
+
+1. Abre el juego desde el servidor y pulsa **Online**.
+2. **Crear sala**: te da un código de cinco letras y un enlace (`/?sala=ABC12`).
+3. Comparte el enlace o el código. Quien entre elige asiento y equipo.
+4. **Estoy listo** avisa a la mesa; **Empezar la partida** es cosa del anfitrión, que también
+   puede expulsar a alguien. Hay un chat rápido para la espera.
+5. Los asientos que queden libres los juega la IA, así que se puede empezar con dos personas
+   y completar la mesa sola.
+
+Reglas del modo online:
+
+- **El servidor reparte y decide.** Tu navegador solo recibe tu mano: las cartas ajenas y el
+  mazo oculto no salen del servidor (solo su número de cartas).
+- **Reconexión**: si recargas o se cae la conexión, vuelves a tu asiento con tu mano y tu
+  token, mientras la IA te cubre. El asiento se guarda en el navegador por código de sala.
+- **En red local**: por defecto el servidor escucha en toda la red (`HOST=0.0.0.0`); abre
+  `http://TU-IP-LAN:8787` desde el móvil u otro ordenador. Con `HOST=127.0.0.1` solo acepta
+  conexiones de esa máquina. El puerto se cambia con `PORT=3000 npm start`.
+- En online no se puede repetir la mano ni reiniciar el marcador a mano: eso lo lleva el
+  servidor y solo el anfitrión puede empezar otra partida.
 
 ## Controles
 
@@ -131,9 +163,16 @@ js/game.js            Estado de la partida, reparto, robos y tanteo
 js/coach.js           Modo aprendiz: qué habría jugado el entrenador
 js/renderer.js        Dibujo de naipes y actualización de la interfaz
 js/sound.js           Sonidos sintetizados con WebAudio
+js/net.js             Transporte WebSocket del modo online
+js/lobby.js           Sala de espera: asientos, listo, chat y enlaces
 js/ui.js              Eventos, turnos, pausas, modales y flujo de partida
+server.js             Servidor HTTP estático y WebSocket de las salas
+server/engine.js      Carga el motor del navegador dentro de Node
+server/rooms.js       Salas, asientos, reconexión y partida autoritativa
+server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 tests/validation.js   Comprobaciones automáticas del motor
+tests/server.js       Comprobaciones de salas, filtrado y reconexión
 tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
 ```
 
@@ -168,3 +207,15 @@ El script comprueba, entre otras cosas:
 - casos concretos de asistir, montar, fallar y de pareja que va ganando.
 
 Las comprobaciones visuales se hicieron en Chrome con ventanas de escritorio, tableta y móvil.
+
+Para el modo online hay una batería aparte:
+
+```bash
+npm install          # una vez: instala `ws`
+npm run test:server
+```
+
+Comprueba que cada asiento recibe solo su mano (ninguna carta ajena aparece en el mensaje),
+que el marcador y los equipos se giran al asiento que mira, que la IA cubre los asientos
+vacíos, que una mano entera suma 130 puntos, que la reconexión con token devuelve asiento y
+mano, que el anfitrión expulsa y que el WebSocket real reparte estados a dos clientes.

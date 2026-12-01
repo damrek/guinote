@@ -165,6 +165,38 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   and `mulberry32`; there is no test filter. `tests/ai-levels.js` loads the same
   engine and measures experto against normal.
 
+## Online (servidor autoritativo)
+
+- `server.js` sirve el juego por HTTP y atiende el WebSocket en `/ws`; `server/rooms.js`
+  tiene las salas y `server/view.js` la vista de cada asiento. `server/engine.js` evalúa en
+  un contexto `vm` los mismos seis módulos del navegador, así que reglas, reparto e IA son
+  literalmente los mismos. `ws` es la única dependencia y solo la usa el servidor; el juego
+  local sigue abriéndose en `file://`.
+- `buildView(game, viewerId)` gira los asientos `(id - viewer + 4) % 4` y, si el que mira es
+  impar, cambia los equipos y los pares indexados por equipo (`stones`, `handPoints`,
+  `cantePoints`, `sungCantes`...). Los textos del registro se reescriben (Nosotros/Rivales)
+  para que no mientan. Nunca viajan manos ajenas: solo `handCount`; el mazo solo como
+  `stockCount`; del historial, únicamente los robos `public`.
+- `Game.fromView` reconstruye un `Game` real desde esa vista: las manos ajenas y el mazo son
+  arrays de `null` con la longitud correcta, así `hand.length`, `stockRemaining` y `arrastre`
+  siguen diciendo la verdad y `Rules.legalInfo` / `availableCantes` funcionan sin duplicar
+  lógica. Comparte `Game.hydrate` con `fromState` (el guardado) para no tener dos verdades.
+  Los nombres viajan en la vista; el guardado local no los lleva (viven en `guinote.names`).
+- `Room.pump()` juega los asientos sin humano conectado, cierra bazas y pasa de mano; si el
+  turno es de un humano conectado, se planta y espera. `nextHand`/`newMatch` cancelan el
+  temporizador. La reconexión usa un token por sala guardado en `guinote.rooms`; `leave()`
+  solo suelta el asiento si el socket que se va sigue siendo el actual (una reconexión puede
+  haber puesto otro antes).
+- Trampa: `Room.send` pasa objetos y el `ws` de Node exige texto, así que el servidor envuelve
+  el socket en un adaptador `{send: (m) => sendJson(ws, m), close}`. Sin él, `ws.send(object)`
+  lanza y el `try/catch` de `Room.send` se lo come en silencio (la sala no actualizaba al
+  anfitrión cuando entraba alguien).
+- Trampa: el lobby confundía «aún no hay conexión» con «no hay servidor» y desactivaba los
+  botones; usa `G.Net.canConnect()`, no `net.available()` de una instancia que aún no existe.
+- `npm run test:server` (`tests/server.js`) cubre el filtrado por asiento, el giro de equipos,
+  asientos/chat/expulsión, una mano completa de 130, la reconexión con token y un flujo real
+  por WebSocket. El bucle de mano completa debe seguir también en fase `trickEnd`.
+
 ## Known traps
 
 - Adding an engine file means registering it in both `index.html` and
