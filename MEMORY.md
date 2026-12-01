@@ -136,6 +136,18 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   on `<html>`. CSS sizes text with `calc(... * var(--text-scale))` and scales cards through
   `--card-scale` multiplying `--card-w` / `--trick-w`; card-face art fonts stay
   fixed. Keep the dialog in `renderer.overlayOpen()` so turns pause while open.
+- Los nombres de los asientos se editan en la mesa: clic en el nombre, un
+  `<input class="name-input">` dentro del mismo contenedor, Intro o `blur`
+  confirman, Escape cancela. `G.Names` (`game.js`) es la única fuente de
+  saneado: `clean` recorta a 14 caracteres, aplana espacios y quita `<>`;
+  `initial` saca la inicial del avatar; `apply`/`read` mueven el mapa. Se
+  guardan aparte, en `guinote.names` como `{ "0": "Ana", ... }`, nunca dentro de
+  `guinote.match`, para no tocar el esquema `v: 1` del guardado; `boot()` y el
+  constructor los reaplican tras `new Game()` y tras `fromState()`.
+  `renderer.renderNames()` repinta nombres, iniciales y la pareja del asiento
+  humano sin rehacer la mesa; todo nombre que llega a `innerHTML` pasa por
+  `escapeHtml`. El cierre del editor usa una bandera `settled`: al quitar el
+  input el `blur` reentra y, sin ella, un Escape se guardaba igualmente.
 - Animation speed has four levels (`lenta`, `normal`, `rapida`, `muy-rapida`).
   CSS durations multiply by `--anim-time` (`1.4`, `1`, `0.7`, `0.45`); `ui.js`
   uses the same factors for AI/trick pauses with floors of 300/480 ms, and
@@ -164,6 +176,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - A restored save must keep exactly 40 accounted cards; `fromState` discards the
   state otherwise, so never load `guinote.match` by hand.
 - Do not add ES modules or imports: they break direct `file://` play.
+- Los nombres son texto del usuario: nunca los pintes sin `escapeHtml` ni los
+  metas en `guinote.match` (el guardado tiene su propio esquema `v: 1`).
 - Do not add cantes or the seven-of-trumps exchange to the `mesa` variant; they
   change the 130-point hand contract. They exist only under
   `Game.variant === "clasico"`.

@@ -31,6 +31,56 @@
   ];
   const PLAYER_COUNT = PLAYER_SEATS.length;
 
+  /* Nombres editables: cambian lo que se ve, nunca las reglas ni la IA. */
+  const NAME_MAX = 14;
+  const DEFAULT_NAMES = PLAYER_SEATS.map((seat) => seat.name);
+
+  const Names = {
+    MAX: NAME_MAX,
+
+    defaults() {
+      return DEFAULT_NAMES.slice();
+    },
+
+    /** Deja un nombre apto para pintar: plano, corto y sin marcas de HTML. */
+    clean(raw) {
+      if (typeof raw !== "string") return "";
+      const flat = raw.replace(/[<>]/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ");
+      return flat.replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
+    },
+
+    /** Inicial del avatar; cae en "?" si el nombre no tiene letras ni cifras. */
+    initial(name) {
+      const text = String(name == null ? "" : name).replace(/[^\p{L}\p{N}]+/gu, "");
+      if (!text) return "?";
+      return text.charAt(0).toLocaleUpperCase("es");
+    },
+
+    /**
+     * Aplica un mapa {id: nombre} a los asientos de la partida. Un valor vacío
+     * o inválido devuelve ese asiento a su nombre original.
+     */
+    apply(game, map) {
+      if (!game || !Array.isArray(game.players)) return;
+      const source = map && typeof map === "object" ? map : {};
+      game.players.forEach((player, index) => {
+        const name = Names.clean(source[String(player.id)]) || DEFAULT_NAMES[index];
+        player.name = name;
+        player.initial = Names.initial(name);
+      });
+    },
+
+    /** Mapa serializable de los nombres que hay ahora mismo en la mesa. */
+    read(game) {
+      const map = {};
+      if (!game || !Array.isArray(game.players)) return map;
+      game.players.forEach((player) => {
+        map[String(player.id)] = player.name;
+      });
+      return map;
+    }
+  };
+
   class Game {
     constructor(options = {}) {
       this.rng = options.rng || Math.random;
@@ -770,5 +820,6 @@
     }
   }
 
+  G.Names = Names;
   G.Game = Game;
 })(window.Guinote = window.Guinote || {});

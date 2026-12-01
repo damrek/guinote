@@ -84,12 +84,23 @@
 
   const byId = (id) => document.getElementById(id);
 
+  /** Los nombres los escribe el usuario: se escapan siempre antes de pintar. */
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   class Renderer {
     constructor(game) {
       this.game = game;
       this.animations = true;
       this.animTime = 1;
       this.onCardClick = null;
+      this.onRename = null;
       this.trickEls = new Map();
       this.handSig = "";
       this.toolsSig = "";
@@ -169,6 +180,11 @@
         if (!button) return;
         if (this.onCardClick) this.onCardClick(button.dataset.cardId, button);
       });
+      document.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-name-seat]");
+        if (!target) return;
+        this.editName(Number(target.dataset.nameSeat));
+      });
     }
 
     /* ---------------------------------------------------------------------
@@ -186,10 +202,14 @@
         pod.id = "pod-" + player.id;
         pod.dataset.team = String(player.team);
         pod.innerHTML =
-          '<div class="avatar">' + player.initial + "</div>" +
+          '<div class="avatar">' + escapeHtml(player.initial) + "</div>" +
           '<div class="pod-main">' +
-            '<div class="pod-name">' + player.name +
-              " <small>" + G.TEAM_TAGS[player.team] + "</small></div>" +
+            '<div class="pod-name">' +
+              '<button class="name-btn" type="button" data-name-seat="' + player.id + '"' +
+                ' title="Cambiar el nombre de ' + escapeHtml(player.name) + '"' +
+                ' aria-label="Cambiar el nombre de ' + escapeHtml(player.name) + '">' +
+                escapeHtml(player.name) + "</button>" +
+              "<small>" + G.TEAM_TAGS[player.team] + "</small></div>" +
             '<div class="pod-meta">' +
               '<span class="card-count"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#ico-card"></use></svg>' +
               '<span class="cc-num">0</span></span>' +
@@ -203,10 +223,17 @@
       }
 
       /* Jugador humano */
+      const human = game.players[0];
+      const partner = game.players[human.partnerId];
       this.el.humanBar.innerHTML =
-        '<div class="avatar">T</div>' +
+        '<div class="avatar" id="humanAvatar">' + escapeHtml(human.initial) + "</div>" +
         '<div class="pod-main">' +
-          '<div class="human-name">Tú <small>Pareja A · con Nuria</small></div>' +
+          '<div class="human-name">' +
+            '<button class="name-btn" type="button" data-name-seat="' + human.id + '"' +
+              ' title="Cambiar tu nombre" aria-label="Cambiar tu nombre">' +
+              escapeHtml(human.name) + "</button>" +
+            '<small id="humanPartner">Pareja A · con ' + escapeHtml(partner.name) + "</small>" +
+          "</div>" +
           '<div class="human-hint" id="humanHint">La mesa está lista.</div>' +
         "</div>" +
         '<span class="human-count" title="Cartas en tu mano">' +
@@ -308,6 +335,78 @@
       this.renderSidebar(this.game);
       this.renderHistory(this.game);
       this.renderLog(this.game);
+      this.renderNames();
+    }
+
+    /* ---------------------------------------------------------------------
+       Nombres editables
+       --------------------------------------------------------------------- */
+    /** Repinta los nombres y las iniciales sin tocar el resto de la mesa. */
+    renderNames() {
+      const game = this.game;
+      if (!game || !Array.isArray(game.players)) return;
+      for (const player of game.players) {
+        const button = document.querySelector('[data-name-seat="' + player.id + '"]');
+        if (button) {
+          button.textContent = player.name;
+          button.setAttribute("title", "Cambiar el nombre de " + player.name);
+          button.setAttribute("aria-label", "Cambiar el nombre de " + player.name);
+        }
+        const pod = byId("pod-" + player.id);
+        const avatar = pod ? pod.querySelector(".avatar") : null;
+        if (avatar) avatar.textContent = player.initial;
+      }
+      const human = game.players.find((player) => player.isHuman) || game.players[0];
+      const humanAvatar = byId("humanAvatar");
+      if (humanAvatar) humanAvatar.textContent = human.initial;
+      const humanPartner = byId("humanPartner");
+      if (humanPartner) {
+        const partner = game.players[human.partnerId];
+        humanPartner.textContent = "Pareja A · con " + (partner ? partner.name : "—");
+      }
+    }
+
+    /** Convierte el nombre pulsado en un campo de texto; guarda al confirmar. */
+    editName(playerId) {
+      const player = this.game.players[playerId];
+      const button = document.querySelector('[data-name-seat="' + playerId + '"]');
+      if (!player || !button || button.hidden) return;
+
+      const container = button.parentElement;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "name-input";
+      input.maxLength = G.Names.MAX;
+      input.value = player.name;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.setAttribute("aria-label", "Nombre del asiento " + (player.seat || player.id));
+      button.hidden = true;
+      container.insertBefore(input, button);
+      input.focus();
+      input.select();
+
+      let settled = false;
+      const finish = (commit) => {
+        if (settled) return;
+        settled = true;
+        const value = G.Names.clean(input.value);
+        input.remove();
+        button.hidden = false;
+        if (commit && value && this.onRename) this.onRename(playerId, value);
+        button.focus({ preventScroll: true });
+      };
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          finish(true);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        }
+      });
+      input.addEventListener("blur", () => finish(true));
     }
 
     isActive(player) {

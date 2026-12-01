@@ -21,6 +21,7 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 | Botón | Acción |
 |---|---|
 | **Nueva partida** | Empieza una partida nueva. Pide confirmación si hay una en curso. |
+| **Nombre del asiento** | Pulsa el nombre de cualquier jugador en la mesa para cambiarlo. Se guarda en este navegador; «Restaurar los nombres originales», en las opciones, devuelve Tú, Bruno, Nuria y Carla. |
 | **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. Está en el panel de la partida. |
 | **Repetir mano** | Vuelve a repartir las mismas cartas de la mano actual (misma semilla) sin tocar el tanteo. Está en el panel de la partida. |
 | **Triunfo a la izquierda / derecha** | Chip junto a tu nombre que cambia de lado el palo de triunfo en la mano. La preferencia se recuerda entre sesiones. |
@@ -28,7 +29,7 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 | **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. Está en el panel de la partida. |
 | **Reglas** | Abre el reglamento de la mesa y las variantes elegidas. |
 | **Panel (▤)** | Abre el panel lateral con el triunfo, el tanteo, la semilla, el bazo y el registro. Se cierra con la ×, con Escape o tocando fuera. |
-| **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes, animaciones (interruptor y velocidad) y semilla de la partida. |
+| **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes, animaciones (interruptor y velocidad), semilla de la partida y nombres de la mesa. |
 
 ## Accesibilidad
 
@@ -46,6 +47,11 @@ El diálogo también permite fijar la **semilla de la partida**: con un número 
 mismo reparto en cada mano (útil para depurar o para volver a jugar una mano difícil);
 vacía, la semilla se sortea en cada partida nueva. La semilla activa se muestra en el panel
 «La mesa».
+
+Los **nombres de la mesa** se cambian pulsando el nombre de cualquier asiento: el texto se
+convierte en un campo, se confirma con Intro o al salir del campo y se cancela con Escape.
+Se guardan en el navegador (`guinote.names`) y sobreviven a la recarga; la inicial del avatar
+y la pareja del asiento humano se actualizan con el nombre.
 
 ## Reglas implementadas
 

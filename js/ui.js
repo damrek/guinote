@@ -9,6 +9,7 @@
      --------------------------------------------------------------------- */
   const OPTIONS_KEY = "guinote.options";
   const MATCH_KEY = "guinote.match";
+  const NAMES_KEY = "guinote.names";
   const FONT_SIZES = ["pequena", "normal", "grande", "muy-grande"];
   const CARD_SIZES = ["normal", "grande", "muy-grande"];
   const FONT_LABELS = {
@@ -117,6 +118,18 @@
   }
 
   /** Partida guardada, o null si no hay o no es válida. */
+  /** Nombres guardados de la mesa: { "0": "Ana", ... }. Nunca se confía en ellos. */
+  function readSavedNames() {
+    try {
+      const raw = window.localStorage.getItem(NAMES_KEY);
+      if (!raw) return {};
+      const saved = JSON.parse(raw);
+      return saved && typeof saved === "object" ? saved : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
   function readSavedMatch() {
     try {
       const raw = window.localStorage.getItem(MATCH_KEY);
@@ -129,9 +142,12 @@
 
   class UI {
     constructor() {
+      this.names = readSavedNames();
       this.game = new G.Game();
+      G.Names.apply(this.game, this.names);
       this.renderer = new G.Renderer(this.game);
       this.renderer.onCardClick = (cardId, button) => this.onCardClick(cardId, button);
+      this.renderer.onRename = (playerId, name) => this.renameSeat(playerId, name);
 
       this.runToken = 0;
       this.busy = false;
@@ -154,6 +170,7 @@
       const saved = readSavedMatch();
       if (saved) {
         this.game = saved;
+        G.Names.apply(this.game, this.names);
         this.applyOptions();
         this.renderer.reset();
         this.renderer.render(this.game);
@@ -199,6 +216,7 @@
         this.setAnimations(!this.options.animations);
       });
       document.getElementById("optionsReset").addEventListener("click", () => this.resetOptions());
+      document.getElementById("namesReset").addEventListener("click", () => this.resetNames());
       document.getElementById("btnClearLog").addEventListener("click", () => {
         this.game.log = [];
         this.renderer.invalidateLog();
@@ -549,6 +567,41 @@
       this.applyOptions();
       this.saveOptions();
       this.renderer.render(this.game);
+    }
+
+    /* ---------------------------------------------------------------------
+       Nombres de la mesa
+       --------------------------------------------------------------------- */
+    renameSeat(playerId, name) {
+      const player = this.game.players[playerId];
+      const clean = G.Names.clean(name);
+      if (!player || !clean) return;
+      player.name = clean;
+      player.initial = G.Names.initial(clean);
+      this.names = G.Names.read(this.game);
+      try {
+        window.localStorage.setItem(NAMES_KEY, JSON.stringify(this.names));
+      } catch (error) {
+        /* Sin almacenamiento: el nombre dura lo que la pestaña. */
+      }
+      this.renderer.renderNames();
+    }
+
+    resetNames() {
+      G.Names.apply(this.game, {});
+      this.names = {};
+      try {
+        window.localStorage.removeItem(NAMES_KEY);
+      } catch (error) {
+        /* Sin almacenamiento no hay nada que borrar. */
+      }
+      this.renderer.renderNames();
+      this.renderer.showToast(
+        "Nombres restaurados",
+        "La mesa vuelve a Tú, Bruno, Nuria y Carla.",
+        "us",
+        2200
+      );
     }
 
     /** La semilla acepta dígitos; vacía o sin números significa aleatoria. */

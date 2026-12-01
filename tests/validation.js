@@ -825,6 +825,48 @@ for (let seed = 1; seed <= 80; seed++) {
   matches += 1;
 }
 
+/* --------------------------------------------------------------------------
+   6. Nombres editables de la mesa
+   -------------------------------------------------------------------------- */
+const Names = G.Names;
+
+assert(Names.MAX > 0 && Names.MAX <= 20, "el nombre tiene un límite razonable");
+assert(Names.clean("  Ana   María  ") === "Ana María", "clean junta espacios y recorta");
+assert(Names.clean("a".repeat(40)).length === Names.MAX, "clean corta lo que sobra");
+assert(Names.clean("<img onerror=x>") === "img onerror=x", "clean quita los picos de HTML");
+assert(Names.clean(null) === "" && Names.clean(7) === "", "clean ignora lo que no es texto");
+assert(Names.initial("Tú") === "T" && Names.initial("ñu") === "Ñ",
+  "la inicial sale del nombre");
+assert(Names.initial("   ") === "?" && Names.initial(null) === "?",
+  "sin letras, la inicial es ?");
+
+const named = new Game({ seed: 11 });
+assert(named.players.map((p) => p.name).join(",") === "Tú,Bruno,Nuria,Carla",
+  "la mesa arranca con los nombres originales");
+assert(named.players.map((p) => p.initial).join(",") === "T,B,N,C",
+  "las iniciales arrancan con el nombre original");
+
+Names.apply(named, { 0: "Ana", 2: "Marta" });
+assert(named.players[0].name === "Ana" && named.players[2].name === "Marta",
+  "apply renombra los asientos indicados");
+assert(named.players[0].initial === "A" && named.players[2].initial === "M",
+  "apply recalcula las iniciales");
+assert(named.players[1].name === "Bruno", "los asientos sin nombre conservan el suyo");
+
+const savedNames = Names.read(named);
+assert(savedNames["0"] === "Ana" && Object.keys(savedNames).length === 4,
+  "read devuelve el mapa de los cuatro asientos");
+Names.apply(named, savedNames);
+assert(named.players[0].name === "Ana", "el mapa guardado se puede volver a aplicar");
+
+Names.apply(named, { 0: "   ", 2: "<>" });
+assert(named.players[0].name === "Tú" && named.players[2].name === "Nuria",
+  "un nombre vacío o inválido devuelve el original");
+
+Names.apply(named, null);
+assert(named.players.every((player, index) => player.name === Names.defaults()[index]),
+  "sin mapa todos los asientos vuelven a su nombre original");
+
 console.log(
   "OK · " + assertions + " comprobaciones · " +
   matches + " partidas · " + hands + " manos · " + tricks + " bazas · " +

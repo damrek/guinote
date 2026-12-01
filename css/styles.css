@@ -517,6 +517,23 @@ button,input{outline:none}
 }
 .pod[data-team="0"] .pod-name small{color:#9fe8d2;border-color:rgba(111,222,192,.28)}
 .pod[data-team="1"] .pod-name small{color:#ffc2bc;border-color:rgba(255,156,150,.25)}
+
+/* Nombre editable: se pulsa y se convierte en un campo de texto. */
+.name-btn{
+  appearance:none;margin:0;padding:0 2px;border:0;border-radius:4px;background:none;
+  font:inherit;color:inherit;letter-spacing:inherit;text-align:left;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
+  transition:background-color .18s ease;
+}
+.name-btn:hover{background:rgba(255,255,255,.14)}
+.name-btn:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.name-btn[hidden]{display:none}
+.name-input{
+  font:inherit;color:#1b1206;background:#fff8e7;
+  border:1px solid rgba(232,197,106,.9);border-radius:4px;
+  padding:0 3px;margin:0;width:8ch;max-width:12ch;min-width:5ch;
+}
+.name-input:focus{outline:2px solid rgba(232,197,106,.55);outline-offset:0}
 .pod-meta{
   display:flex;align-items:center;gap:7px;
   font-size:calc(9.5px * var(--text-scale));letter-spacing:.06em;color:var(--muted);
