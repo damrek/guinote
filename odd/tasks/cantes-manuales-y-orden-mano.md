@@ -15,10 +15,10 @@ Branch: `feat/cantes-manuales-orden-mano` · Delivery: `ask-on-risk` · Test run
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S2, S3 | inline | pending | — |
-| T2 | S1 | inline | pending | — |
-| T3 | S1, S2 | inline | pending | — |
-| T4 | S1, S2 | inline | pending | — |
+| T1 | S2, S3 | inline | done | `0e9b797` |
+| T2 | S1 | inline | done | `0e9b797` |
+| T3 | S1, S2 | inline | done | `0e9b797` |
+| T4 | S1, S2 | inline | done | `dbc952f` |
 
 ## Log
 
@@ -29,3 +29,7 @@ Branch: `feat/cantes-manuales-orden-mano` · Delivery: `ask-on-risk` · Test run
 **Decision — cante rule.** A cante is singable at any moment of a live hand (`playing` or `trickEnd`) while the player still holds both cards of the pair and it has not been declared. Playing one of the two cards without singing loses it; this is the classic rule and follows from the user having to declare it.
 
 **Decision — AI.** Only seat 0 (the human) sings manually. Seats 1-3 keep the automatic cante on playing the first card, so the classic variant does not become asymmetric against the AI. Simulated hands (`AI` expert rollouts) keep the same seat rule.
+
+**Evidence — implementation.** `node tests/validation.js` → `OK · 252567 comprobaciones`. Real UI in headless Chrome (seed 210, clásica, triunfo copas): «Triunfo a la izquierda» and «Cantar 40» render above the hand; the cante adds 40, logs it and removes the chip; the order chip moves the trumps to the right and stores `handOrder: "right"`; 390 px width has no horizontal overflow. On the base engine the new tests are red: `availableCantes`/`compareCards` are undefined and the human auto-sings 40.
+
+**Evidence — verification.** Independent verifier: S1 PASS, S2 PASS, S3 PASS, no blockers. 635 engine probes and 27 real-UI checks at 390/768/1280 passed; the mesa variant stays byte-identical to the baseline (130 points, same stones); the classic hand is 130 + sung cantes with no double count. Its durable probes are now block 4i of `tests/validation.js` (`OK · 252581`).
