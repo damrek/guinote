@@ -370,6 +370,48 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
+   4e. Guardado y recuperación de la partida
+   -------------------------------------------------------------------------- */
+{
+  const game = new Game({ seed: 4242 });
+  game.newMatch({ seed: 4242 });
+  while (game.phase !== "trickEnd") {
+    const player = game.currentPlayer;
+    game.playCard(player.id, game.ai.choose(player).id);
+  }
+  game.completeTrick();
+
+  const state = JSON.parse(JSON.stringify(game.toState()));
+  const restored = Game.fromState(state);
+
+  assert(restored, "el estado guardado se recupera");
+  assert(restored.accountedCards() === 40, "el estado recuperado contabiliza 40 cartas");
+  assert(restored.seed === game.seed, "se recupera la semilla");
+  assert(restored.turn === game.turn && restored.phase === game.phase,
+    "se recupera el turno y la fase");
+  assert(restored.handPoints[0] === game.handPoints[0] &&
+    restored.handPoints[1] === game.handPoints[1], "se recuperan los puntos de la mano");
+  assert(restored.players[0].hand.map((c) => c.id).join(",") ===
+    game.players[0].hand.map((c) => c.id).join(","), "se recupera la mano del jugador");
+  assert(restored.players[1].voids && typeof restored.players[1].voids.has === "function",
+    "se recuperan los palos vacíos");
+  assert(restored.history.length === game.history.length, "se recupera el historial");
+  assert(restored.history[0].cards[0].suit, "el historial recupera cartas de verdad");
+
+  const player = restored.currentPlayer;
+  const result = restored.playCard(player.id, restored.ai.choose(player).id);
+  assert(result.ok, "la partida recuperada sigue jugando");
+
+  assert(Game.fromState(null) === null, "un estado nulo se descarta");
+  assert(Game.fromState({ v: 2 }) === null, "una versión desconocida se descarta");
+  assert(Game.fromState({ ...state, players: [] }) === null, "sin jugadores se descarta");
+  assert(Game.fromState({ ...state, stock: state.stock.concat("oros-1") }) === null,
+    "un estado con cartas duplicadas se descarta");
+  assert(Game.fromState({ ...state, phase: "inventada" }) === null,
+    "una fase desconocida se descarta");
+}
+
+/* --------------------------------------------------------------------------
    5. Partidas completas IA contra IA
    -------------------------------------------------------------------------- */
 let matches = 0;

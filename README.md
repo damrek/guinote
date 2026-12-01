@@ -13,6 +13,8 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 - La IA juega sola, con una pequeña pausa entre cartas.
 - Al terminar una mano, el resultado aparece durante 5 segundos y después se reparte la siguiente.
 - La partida se gana al reunir **5 piedras** (manos ganadas).
+- La partida se guarda en el navegador: si recargas o cierras la pestaña, vuelves a la mesa
+  donde lo dejaste.
 
 ## Controles
 

@@ -30,7 +30,7 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 | T3 | S3 | inline | pending | — |
 | T4 | S4 | inline | done | pending |
 | T5 | S5 | inline | done | pending |
-| T6 | S6 | inline | pending | — |
+| T6 | S6 | inline | done | pending |
 | T7 | S7 | inline | pending | — |
 | T8 | S8 | inline | pending | — |
 

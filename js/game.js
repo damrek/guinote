@@ -438,6 +438,154 @@
       return summary;
     }
 
+    /* ------------------------------ guardado ------------------------------- */
+
+    /** Estado serializable de la partida: solo datos planos. */
+    toState() {
+      const cardIds = (cards) => cards.map((card) => card.id);
+      return {
+        v: 1,
+        seed: this.seed,
+        seedFixed: this.seedFixed,
+        matchTarget: this.matchTarget,
+        dealer: this.dealer,
+        handNumber: this.handNumber,
+        stones: this.stones.slice(),
+        handsWon: this.handsWon.slice(),
+        totalPoints: this.totalPoints.slice(),
+        matchOver: this.matchOver,
+        phase: this.phase,
+        stock: cardIds(this.stock),
+        trumpCard: this.trumpCard ? this.trumpCard.id : null,
+        trumpSuit: this.trumpSuit,
+        trumpCardDrawn: this.trumpCardDrawn,
+        trumpCardDrawnBy: this.trumpCardDrawnBy,
+        arrastreAnnounced: this.arrastreAnnounced,
+        trick: this.trick.map((play) => ({ playerId: play.playerId, card: play.card.id })),
+        trickWinner: this.trickWinner ? this.trickWinner.playerId : null,
+        turn: this.turn,
+        tricksPlayed: this.tricksPlayed,
+        handPoints: this.handPoints.slice(),
+        lastTrickWinner: this.lastTrickWinner,
+        lastTrickTeam: this.lastTrickTeam,
+        played: cardIds(this.played),
+        lastPlay: this.lastPlay
+          ? { playerId: this.lastPlay.playerId, card: this.lastPlay.card.id, seq: this.lastPlay.seq }
+          : null,
+        playSeq: this.playSeq,
+        log: this.log.slice(),
+        logSeq: this.logSeq,
+        lastHand: this.lastHand,
+        players: this.players.map((player) => ({
+          id: player.id,
+          hand: cardIds(player.hand),
+          voids: Array.from(player.voids),
+          aiLevel: player.aiLevel
+        })),
+        history: this.history.map((entry) => ({
+          number: entry.number,
+          plays: entry.plays.map((play) => ({ playerId: play.playerId, card: play.card.id })),
+          winnerId: entry.winnerId,
+          winnerTeam: entry.winnerTeam,
+          points: entry.points,
+          cardPoints: entry.cardPoints,
+          last: entry.last,
+          draws: entry.draws.map((draw) => ({
+            playerId: draw.playerId,
+            card: draw.card.id,
+            public: draw.public
+          }))
+        }))
+      };
+    }
+
+    /**
+     * Reconstruye una partida guardada. Devuelve null si el estado está
+     * incompleto o no cuadra con las 40 cartas: nunca se confía en él.
+     */
+    static fromState(state) {
+      if (!state || state.v !== 1) return null;
+      if (typeof state.seed !== "number") return null;
+      if (!Array.isArray(state.players) || state.players.length !== PLAYER_COUNT) return null;
+      if (!["idle", "playing", "trickEnd", "handEnd", "matchEnd"].includes(state.phase)) return null;
+      if (!Array.isArray(state.stones) || state.stones.length !== 2) return null;
+
+      const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
+      const hands = state.players.map((player) => (player.hand || []).map(rebuild));
+      const stock = (state.stock || []).map(rebuild);
+      const played = (state.played || []).map(rebuild);
+      const trump = rebuild(state.trumpCard);
+      if (hands.some((hand) => hand.some((card) => !card))) return null;
+      if (stock.some((card) => !card) || played.some((card) => !card)) return null;
+      if (state.trumpCard != null && !trump) return null;
+
+      const seen = new Set();
+      for (const hand of hands) for (const card of hand) seen.add(card.id);
+      for (const card of stock) seen.add(card.id);
+      for (const card of played) seen.add(card.id);
+      if (trump && !state.trumpCardDrawn) seen.add(trump.id);
+
+      const hiddenTrump = trump && !state.trumpCardDrawn ? 1 : 0;
+      const total = hands.reduce((sum, hand) => sum + hand.length, 0) +
+        stock.length + played.length + hiddenTrump;
+      if (seen.size !== 40 || total !== 40) return null;
+
+      const game = new G.Game({ seed: state.seed, matchTarget: state.matchTarget });
+      game.seedFixed = !!state.seedFixed;
+      state.players.forEach((saved, index) => {
+        const player = game.players[index];
+        player.hand = hands[index];
+        player.voids = new Set(saved.voids || []);
+        if (saved.aiLevel) player.aiLevel = saved.aiLevel;
+      });
+
+      const rebuildPlay = (play) => ({ playerId: play.playerId, card: rebuild(play.card) });
+
+      game.dealer = state.dealer;
+      game.handNumber = state.handNumber;
+      game.stones = state.stones.slice();
+      game.handsWon = (state.handsWon || [0, 0]).slice();
+      game.totalPoints = (state.totalPoints || [0, 0]).slice();
+      game.matchOver = !!state.matchOver;
+      game.phase = state.phase;
+      game.stock = stock;
+      game.trumpCard = trump;
+      game.trumpSuit = state.trumpSuit || null;
+      game.trumpCardDrawn = !!state.trumpCardDrawn;
+      game.trumpCardDrawnBy = state.trumpCardDrawnBy == null ? null : state.trumpCardDrawnBy;
+      game.arrastreAnnounced = !!state.arrastreAnnounced;
+      game.trick = (state.trick || []).map(rebuildPlay);
+      game.trickWinner = state.trickWinner == null
+        ? null
+        : game.trick.find((play) => play.playerId === state.trickWinner) || null;
+      game.turn = state.turn;
+      game.tricksPlayed = state.tricksPlayed;
+      game.handPoints = state.handPoints.slice();
+      game.lastTrickWinner = state.lastTrickWinner;
+      game.lastTrickTeam = state.lastTrickTeam;
+      game.played = played;
+      game.lastPlay = state.lastPlay
+        ? { playerId: state.lastPlay.playerId, card: rebuild(state.lastPlay.card), seq: state.lastPlay.seq }
+        : null;
+      game.playSeq = state.playSeq || 0;
+      game.log = (state.log || []).slice();
+      game.logSeq = state.logSeq || 0;
+      game.lastHand = state.lastHand || null;
+      game.history = (state.history || []).map((entry) => ({
+        number: entry.number,
+        plays: entry.plays.map(rebuildPlay),
+        cards: entry.plays.map((play) => rebuild(play.card)),
+        winnerId: entry.winnerId,
+        winnerTeam: entry.winnerTeam,
+        points: entry.points,
+        cardPoints: entry.cardPoints,
+        last: entry.last,
+        draws: entry.draws.map((draw) => ({ playerId: draw.playerId, card: rebuild(draw.card), public: draw.public }))
+      }));
+
+      return game;
+    }
+
     /* ------------------------------ utilidades ----------------------------- */
 
     sortHand(player) {

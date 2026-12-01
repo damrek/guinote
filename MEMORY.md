@@ -71,6 +71,11 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `ui.js` boots on `DOMContentLoaded` and owns human turns, AI delays, modals,
   the 5-second auto-next countdown, and the animation toggle and speed. `Guinote.app` is
   the live instance.
+- The whole match is persisted in `localStorage` under `guinote.match` through
+  `Game.toState()` / `Game.fromState()` (schema `v: 1`). `fromState` returns null
+  unless the 40-card invariant, the phase and the seed hold; `boot()` restores a
+  valid save silently and toasts «Partida recuperada». Every play, completed
+  trick, deal, replay and new match rewrites the save.
 - Accessibility options live in the gear dialog (`overlayOptions` in
   `index.html`, opened via `renderer.openOptions`). `ui.js` persists
   `{ fontSize, cardSize, animations, animationSpeed }` in `localStorage` under
@@ -100,6 +105,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   catches drift but only if the invariant stays in the new code path.
 - Never deal from `this.rng` directly in `startHand()`: the deal must go through
   `dealRng()` or seeded reproduction and «Repetir mano» break.
+- A restored save must keep exactly 40 accounted cards; `fromState` discards the
+  state otherwise, so never load `guinote.match` by hand.
 - Do not add ES modules or imports: they break direct `file://` play.
 - Do not add cantes or the seven-of-trumps exchange; they change the 130-point
   hand contract.

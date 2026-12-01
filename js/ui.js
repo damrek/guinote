@@ -8,6 +8,7 @@
      Opciones de accesibilidad (tamaño de texto, naipes y animaciones)
      --------------------------------------------------------------------- */
   const OPTIONS_KEY = "guinote.options";
+  const MATCH_KEY = "guinote.match";
   const FONT_SIZES = ["pequena", "normal", "grande", "muy-grande"];
   const CARD_SIZES = ["normal", "grande", "muy-grande"];
   const FONT_LABELS = {
@@ -94,6 +95,17 @@
     return options;
   }
 
+  /** Partida guardada, o null si no hay o no es válida. */
+  function readSavedMatch() {
+    try {
+      const raw = window.localStorage.getItem(MATCH_KEY);
+      if (!raw) return null;
+      return G.Game.fromState(JSON.parse(raw));
+    } catch (error) {
+      return null;
+    }
+  }
+
   class UI {
     constructor() {
       this.game = new G.Game();
@@ -116,7 +128,27 @@
        Arranque y botones
        --------------------------------------------------------------------- */
     boot() {
+      const saved = readSavedMatch();
+      if (saved) {
+        this.game = saved;
+        this.applyOptions();
+        this.renderer.reset();
+        this.renderer.render(this.game);
+        this.syncButtons();
+        this.renderer.showToast("Partida recuperada", "Sigues donde lo dejaste.", "us", 2400);
+        this.advance();
+        return;
+      }
       this.startMatch();
+    }
+
+    /** Guarda la partida para poder recuperarla al recargar. */
+    persist() {
+      try {
+        window.localStorage.setItem(MATCH_KEY, JSON.stringify(this.game.toState()));
+      } catch (error) {
+        /* Sin almacenamiento: la mesa dura lo que la pestaña. */
+      }
     }
 
     bindControls() {
@@ -164,6 +196,7 @@
       this.beginRound();
       this.renderer.reset();
       this.game.newMatch({ seed: this.options.seed });
+      this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
       this.advance();
@@ -178,6 +211,7 @@
         this.syncButtons();
         return;
       }
+      this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
       this.advance();
@@ -186,6 +220,7 @@
     abandonAndDeal() {
       this.beginRound();
       this.game.dealNewHand();
+      this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
       this.advance();
@@ -198,6 +233,7 @@
         this.syncButtons();
         return;
       }
+      this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
       this.advance();
@@ -465,6 +501,7 @@
 
       if (button) button.classList.add("selected");
       this.renderer.flashSeat(0);
+      this.persist();
       this.renderer.render(this.game);
       this.advance();
     }
@@ -516,6 +553,7 @@
             }
 
             this.renderer.flashSeat(actor.id);
+            this.persist();
             this.renderer.render(game);
             continue;
           }
@@ -530,6 +568,7 @@
             const info = game.completeTrick();
             if (!info) return;
 
+            this.persist();
             this.renderer.render(game);
             if (info.points > 0) this.renderer.toastTrick(info);
 
