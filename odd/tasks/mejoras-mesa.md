@@ -25,8 +25,8 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1 | inline | done | `fix: corregir estado del asiento y atar el marcador a matchTarget` |
-| T2 | S2 | inline | in progress | — |
+| T1 | S1 | inline | done | `54ded11` |
+| T2 | S2 | inline | done | `54ded11` |
 | T3 | S3 | inline | pending | — |
 | T4 | S4 | inline | pending | — |
 | T5 | S5 | inline | pending | — |
@@ -43,3 +43,5 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 **L3 (decision).** Order of execution follows dependency value: defects first, then the tests that protect the contract, then features. Items 4 (two humans) and 9 (coach mode) were left out of the requested scope and stay out until asked.
 
 **L4 (evidence).** Baseline suite: `OK · 185327 comprobaciones · 80 partidas · 519 manos · 5990 bazas`, 0.24 s.
+
+**L5 (evidence, T1+T2).** RED observed for `lastPlay` before the fix, then `OK · 185328`. Chrome headless smoke test plus CDP interaction check: 6 cards rendered; playing `copas-3` moved focus to `#humanHand`; `Tab` from the last modal control wrapped to the first and `Shift+Tab` wrapped back, with `escaped === false`; out-of-turn cards expose `aria-disabled="true"` and «Espera tu turno.» in the accessible name. Desktop and 390×844 screenshots taken; the bottom row of the hand is clipped at 390 px in the base commit too, so it is a pre-existing narrow-width defect, not a regression.

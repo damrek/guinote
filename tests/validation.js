@@ -198,6 +198,100 @@ function arrastreGame() {
 }
 
 /* --------------------------------------------------------------------------
+   4b. Invariantes de legalidad y de información pública
+   -------------------------------------------------------------------------- */
+
+/* Propiedades que se deducen de las reglas, no de la implementación. */
+function assertLegalProperties(game, player, info) {
+  const handIds = new Set(player.hand.map((c) => c.id));
+  assert(info.cards.every((c) => handIds.has(c.id)), "las cartas legales salen de la mano");
+
+  if (game.trick.length === 0) {
+    assert(info.cards.length === player.hand.length, "salir de mano: cualquier carta es legal");
+    return;
+  }
+  if (!game.arrastre) {
+    assert(info.cards.length === player.hand.length, "fase libre: cualquier carta es legal");
+    return;
+  }
+
+  const ledSuit = game.trick[0].card.suit;
+  const best = Rules.bestPlay(game.trick, game.trumpSuit);
+  const suitCards = player.hand.filter((c) => c.suit === ledSuit);
+  const beats = (c) => Rules.beats(c, best.card, ledSuit, game.trumpSuit);
+
+  if (best.playerId === player.partnerId) {
+    if (suitCards.length > 0) {
+      assert(info.cards.every((c) => c.suit === ledSuit), "pareja ganando: solo se asiste");
+    } else {
+      assert(info.cards.length === player.hand.length, "pareja ganando sin palo: descarte libre");
+    }
+    return;
+  }
+
+  if (suitCards.length > 0) {
+    if (suitCards.some(beats)) {
+      assert(info.cards.every(beats), "montar: toda carta legal supera la baza");
+    } else {
+      assert(info.cards.every((c) => c.suit === ledSuit), "asistir: toda carta legal es del palo");
+    }
+    return;
+  }
+
+  const beatingTrumps = player.hand.filter((c) => c.suit === game.trumpSuit && beats(c));
+  if (beatingTrumps.length > 0) {
+    assert(info.cards.every((c) => c.suit === game.trumpSuit && beats(c)),
+      "fallar: toda carta legal es un triunfo que supera");
+  } else {
+    assert(info.cards.length === player.hand.length, "sin obligación: descarte libre");
+  }
+
+  const illegal = player.hand.filter((c) => !info.cards.some((l) => l.id === c.id));
+  if (illegal.length > 0) {
+    assert(typeof info.must === "string" && info.must.length > 0,
+      "toda carta ilegal trae su motivo");
+  }
+}
+
+let probes = 0;
+
+/*
+ * La IA solo puede decidir con información pública. Si permutamos una carta
+ * entre dos manos ajenas, la proyección pública no cambia (misma unión de
+ * cartas no vistas, mismos tamaños, mismos vacíos), así que la jugada elegida
+ * debe seguir siendo la misma. Es una prueba canaria: pilla una fuga real,
+ * no demuestra la ausencia de todas.
+ */
+function assertPublicInfoOnly(game, player) {
+  if (Rules.legalCards(game, player).length < 2) return;
+  const others = game.players.filter((p) => p.id !== player.id && p.hand.length > 0);
+  if (others.length < 2) return;
+
+  const a = others[0];
+  const b = others[1];
+  const cardA = a.hand[0];
+  const cardB = b.hand[0];
+  const originalRng = game.ai.rng;
+
+  game.ai.rng = mulberry32(4242);
+  const first = game.ai.choose(player).id;
+
+  a.hand[0] = cardB;
+  b.hand[0] = cardA;
+  game.ai.rng = mulberry32(4242);
+  const second = game.ai.choose(player).id;
+
+  a.hand[0] = cardA;
+  b.hand[0] = cardB;
+  game.ai.rng = originalRng;
+
+  probes += 1;
+  assert(second === first,
+    "la IA depende de una mano oculta (mano " + game.handNumber + ", baza " +
+    game.currentTrickNumber + ", jugador " + player.name + ")");
+}
+
+/* --------------------------------------------------------------------------
    5. Partidas completas IA contra IA
    -------------------------------------------------------------------------- */
 let matches = 0;
@@ -219,8 +313,11 @@ for (let seed = 1; seed <= 80; seed++) {
     if (game.phase === "playing") {
       assert(game.accountedCards() === 40, "40 cartas contabilizadas durante la mano");
       const player = game.currentPlayer;
-      const legal = Rules.legalCards(game, player);
+      const info = Rules.legalInfo(game, player);
+      const legal = info.cards;
       assert(legal.length > 0, "siempre existe una jugada legal");
+      assertLegalProperties(game, player, info);
+      assertPublicInfoOnly(game, player);
       const chosen = game.ai.choose(player);
       assert(legal.some((c) => c.id === chosen.id), "la IA elige una carta legal");
       assert(player.hand.some((c) => c.id === chosen.id), "la IA juega de su propia mano");
@@ -269,5 +366,6 @@ for (let seed = 1; seed <= 80; seed++) {
 
 console.log(
   "OK · " + assertions + " comprobaciones · " +
-  matches + " partidas · " + hands + " manos · " + tricks + " bazas"
+  matches + " partidas · " + hands + " manos · " + tricks + " bazas · " +
+  probes + " sondas de información pública"
 );
