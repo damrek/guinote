@@ -701,6 +701,16 @@
         stock.length + played.length + hiddenTrump;
       if (seen.size !== 40 || total !== 40) return null;
 
+      return Game.hydrate(state, { hands, stock, played, trump });
+    }
+
+    /**
+     * Vuelca un estado plano ya leído sobre una partida nueva. Lo comparten el
+     * guardado (`fromState`, estricto) y la vista de red (`fromView`, parcial).
+     */
+    static hydrate(state, parts) {
+      const { hands, stock, played, trump } = parts;
+      const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
       const game = new G.Game({ seed: state.seed, matchTarget: state.matchTarget, variant: state.variant });
       game.seedFixed = !!state.seedFixed;
       game.variant = state.variant === "clasico" ? "clasico" : "mesa";
@@ -709,6 +719,12 @@
         player.hand = hands[index];
         player.voids = new Set(saved.voids || []);
         if (saved.aiLevel) player.aiLevel = saved.aiLevel;
+        // El guardado local no lleva nombres (viven en guinote.names), pero la
+        // vista de red sí: cada asiento juega con su apodo.
+        if (typeof saved.name === "string" && saved.name) {
+          player.name = saved.name;
+          player.initial = saved.initial || Names.initial(saved.name);
+        }
       });
 
       const rebuildPlay = (play) => ({ playerId: play.playerId, card: rebuild(play.card) });
@@ -769,6 +785,28 @@
       }));
 
       return game;
+    }
+
+    /**
+     * Reconstruye la partida desde la vista que manda el servidor. Solo la mano
+     * propia llega con cartas: las ajenas y el mazo llegan como huecos (null) y
+     * por eso aquí no se valida el reparto de 40. Basta para que el dibujo,
+     * `Rules.legalInfo` y los getters (`stockRemaining`, `arrastre`) funcionen.
+     */
+    static fromView(state) {
+      if (!state || typeof state.seed !== "number") return null;
+      if (!Array.isArray(state.players) || state.players.length !== PLAYER_COUNT) return null;
+
+      const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
+      const hands = state.players.map((player) => {
+        const cards = Array.isArray(player.hand) ? player.hand : [];
+        if (cards.length > 0) return cards.map(rebuild);
+        return new Array(Math.max(0, Number(player.handCount) || 0)).fill(null);
+      });
+      const stock = new Array(Math.max(0, Number(state.stockCount) || 0)).fill(null);
+      const played = (state.played || []).map(rebuild);
+
+      return Game.hydrate(state, { hands, stock, played, trump: rebuild(state.trumpCard) });
     }
 
     /* ------------------------------ utilidades ----------------------------- */
