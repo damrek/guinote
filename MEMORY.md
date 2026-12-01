@@ -15,7 +15,9 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - Two variants live on `Game.variant`: `mesa` (default, 130 points, no cantes)
   and `clasico` (adds 40/20 cantes and the automatic seven-of-trumps exchange).
   A classic hand totals 130 + `cantePoints`. The UI applies the variant only
-  when a new match starts.
+  when a new match starts. Cantes are manual for the human (seat 0): chips
+  `Cantar 40`/`Cantar 20` while he holds the pair; playing one of the two cards
+  without singing loses the cante. Seats 1-3 still auto-sing on the first card.
 
 ## Engine internals
 
@@ -45,11 +47,13 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `replayHand()` re-deals the current hand from the seed and reverts its
   `handPoints` from `totalPoints`; it only works while `playing` or `trickEnd`
   and when a seed exists.
-- Classic variant: `startHand()` calls `exchangeSeven()` before sorting, and
-  `playCard()` calls `singCante()` before removing the card from the hand. A
-  cante counts once because `played` already holds the first of the two cards.
-  `cantePoints` is reset per hand and travels in `toState()`; `cloneGame()` must
-  copy `variant` and `cantePoints` or simulated hands break.
+- Classic variant: `startHand()` calls `exchangeSeven()` before sorting. The
+  human sings with `singCante(0, points)`, validated through
+  `availableCantes(0)` (pair intact, not played, not sung, live hand);
+  `playCard()` calls `autoSingCante()` only for seats 1-3 before removing the
+  card. `sungCantes` (per team) blocks a second cante, resets per hand and
+  travels in `toState()` (old saves derive it from `cantePoints`); `cloneGame()`
+  must copy `variant`, `cantePoints` and `sungCantes`.
 
 ## AI behavior
 
@@ -90,6 +94,12 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `ui.js` boots on `DOMContentLoaded` and owns human turns, AI delays, modals,
   the 5-second auto-next countdown, and the animation toggle and speed. `Guinote.app` is
   the live instance.
+- The hand tools row (`#handTools`, above `#humanHand`) shows the chips rendered
+  by `renderer.renderHandTools`: the trump side and the available cantes. The
+  side lives in `guinote.options.handOrder` (default `left`). `Game.compareCards`
+  is the shared comparator: `renderHand` sorts a copy for display, the engine
+  keeps its own order. `ui.js` delegates clicks by `data-action`
+  (`hand-order`, `cante`).
 - The whole match is persisted in `localStorage` under `guinote.match` through
   `Game.toState()` / `Game.fromState()` (schema `v: 1`). `fromState` returns null
   unless the 40-card invariant, the phase and the seed hold; `boot()` restores a
@@ -130,7 +140,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - A restored save must keep exactly 40 accounted cards; `fromState` discards the
   state otherwise, so never load `guinote.match` by hand.
 - Do not add ES modules or imports: they break direct `file://` play.
-- Do not add cantes or the seven-of-trumps exchange; they change the 130-point
-  hand contract.
+- Do not add cantes or the seven-of-trumps exchange to the `mesa` variant; they
+  change the 130-point hand contract. They exist only under
+  `Game.variant === "clasico"`.
 - Engine modules must not touch `document`/`window` beyond the `Guinote`
   namespace, or the Node `vm` tests fail.

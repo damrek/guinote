@@ -23,6 +23,8 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 | **Nueva partida** | Empieza una partida nueva. Pide confirmación si hay una en curso. |
 | **Nueva mano** | Reparte otra mano. Si la mano está a medias, pide confirmación y no puntúa. |
 | **Repetir mano** | Vuelve a repartir las mismas cartas de la mano actual (misma semilla) sin tocar el tanteo. Está en el panel «La mesa». |
+| **Triunfo a la izquierda / derecha** | Chip sobre la mano que cambia de lado el palo de triunfo. La preferencia se recuerda entre sesiones. |
+| **Cantar 40 / Cantar 20** | Solo en la variante clásica: declara el cante mientras tengas As y Tres (40) o Rey y Caballo (20) de triunfo. |
 | **Reiniciar** | Pone el marcador a 0–0 y reparte una mano nueva. |
 | **Reglas** | Abre el reglamento de la mesa y las variantes elegidas. |
 | **Opciones (⚙)** | Abre los ajustes de accesibilidad: tamaño del texto, tamaño de los naipes, animaciones (interruptor y velocidad) y semilla de la partida. |
@@ -34,7 +36,8 @@ El botón de opciones de la barra superior abre un diálogo con cuatro tamaños 
 y cuatro velocidades (lenta, normal, rápida y muy rápida). Añade además la variante de la
 mesa, la dificultad de la IA, la semilla y un interruptor de sonido. Los ajustes se aplican
 al momento y se guardan en el navegador (`localStorage`); si el almacenamiento no está
-disponible, duran lo que la pestaña. El tamaño de texto escala la tipografía y los controles sin cambiar la
+disponible, duran lo que la pestaña. El chip de orden de los triunfos de la mano también se
+recuerda entre sesiones. El tamaño de texto escala la tipografía y los controles sin cambiar la
 mesa; el de naipes se controla aparte. La velocidad acelera o frena las animaciones y el
 ritmo de la IA, pero no la cuenta atrás de la siguiente mano.
 
@@ -74,8 +77,10 @@ intercambian su orden. La variante queda explicada también dentro del juego, en
 
 En **Opciones → Variante de la mesa** se puede elegir la mesa clásica, que añade:
 
-- **cantes**: 40 con As y Tres de triunfo, 20 con Rey y Caballo; se cantan al jugar la primera
-  de las dos cartas y suman a la pareja del que canta;
+- **cantes**: 40 con As y Tres de triunfo, 20 con Rey y Caballo. El humano los declara con el
+  chip **Cantar 40** o **Cantar 20** que aparece sobre su mano mientras conserve la pareja; si
+  juega una de las dos cartas sin cantar, el cante se pierde. La IA canta sola al jugar la
+  primera carta. Los puntos suman a la pareja del que canta.
 - **cambio del siete de triunfo**: quien lo recibe en el reparto lo cambia automáticamente por
   la carta descubierta, que pasa a su mano y deja el siete a la vista.
 
@@ -150,6 +155,8 @@ El script comprueba, entre otras cosas:
 - que todas las bazas y manos usan las 40 cartas;
 - que cada mano suma exactamente 130 puntos;
 - que la IA solo elige cartas legales;
+- que el cante del humano es manual, que la IA canta sola y que un cante no puntúa dos veces;
+- que el orden de la mano pone el triunfo a la izquierda o a la derecha;
 - que la partida termina y se puede empezar otra;
 - casos concretos de asistir, montar, fallar y de pareja que va ganando.
 
