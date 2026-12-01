@@ -35,7 +35,7 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 | T6 | S6 | inline | done | `9d3ad62` |
 | T7 | S7 | inline | done | `ec1b2af` |
 | T8 | S8 | inline | done | `00415e2` |
-| T9 | S9 | inline | done | pending |
+| T9 | S9 | inline | done | `73baf97` |
 
 ## Log
 
