@@ -71,6 +71,10 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - `renderer.js` caches DOM nodes by the IDs in `index.html` in `renderer.el`;
   new UI nodes need both markup and a cache entry. It builds HTML with string
   templates and delegates `data-card-id` / `data-action` clicks.
+- `.hand .card` uses `flex:0 1 var(--card-w); min-width:0`: the hand must be able
+  to shrink the cards (the img keeps 208/319) so it never overflows on narrow
+  screens or with large card sizes. Panels have no padding of their own; inner
+  rows add it (`0 13px` in `.table-meta` and `.table-tools`).
 - Card faces are real deck crops in `assets/cards/<suit>-<rank>.png` (208×319)
   and the back is `assets/cards/back.png`; `renderer.cardFaceHTML` renders an
   `<img>`, not SVG. SVG suit symbols remain for chips, medallions and panels.

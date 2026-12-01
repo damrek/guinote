@@ -278,11 +278,14 @@ button,input{outline:none}
 }
 .tiny-link:hover{color:var(--gold)}
 .tiny-link:disabled{opacity:.4;cursor:not-allowed}
+.table-tools .tiny-link{flex:0 0 auto}
 .table-tools{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin-top:calc(8px * var(--text-scale));
+  padding:0 13px 12px;
 }
 .seed-label{
+  flex:1 1 auto;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:calc(10px * var(--text-scale));
   letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);
 }
@@ -824,7 +827,9 @@ button,input{outline:none}
 .hand .card{
   --lift:0px;
   position:relative;
-  flex:0 0 auto;
+  /* La base manda, pero la carta puede encogerse si no cabe: nunca desborda la mano. */
+  flex:0 1 var(--card-w);
+  min-width:0;
   border:0;padding:0;background:transparent;
   cursor:default;
   border-radius:var(--card-radius);
@@ -1452,7 +1457,7 @@ button,input{outline:none}
   .seat-top{top:9px}
   .seat-left{left:7px;top:44%}
   .seat-right{right:7px;top:44%}
-  .seat-bottom{bottom:7px;width:calc(100% - 16px);gap:5px}
+  .seat-bottom{bottom:12px;width:calc(100% - 16px);gap:5px}
   .pod{padding:5px 10px 5px 6px;gap:6px}
   .avatar{width:35px;height:35px;font-size:calc(16px * var(--text-scale))}
   .pod-name{font-size:calc(10.5px * var(--text-scale))}

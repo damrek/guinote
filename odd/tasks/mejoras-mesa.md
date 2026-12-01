@@ -19,6 +19,8 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 
 **S7 — Classic variant (#3).** A separate mode adds cantes de 20/40 and the seven-of-trumps exchange. The default table keeps the 130-point contract; the classic mode documents its own scoring total.
 
+**S9 — Narrow-width hand (follow-up).** The hand never overflows its own container: at narrow widths or with larger card sizes the cards shrink instead of leaning on the felt's `overflow:hidden`, keeping at least a 10 px side gutter and ~13 px below. Panel rows keep their own horizontal padding.
+
 **S8 — Sound (#10).** Synthesized UI and table sounds through WebAudio, no audio assets, behind an independent toggle that is off by default. Sound is not tied to the animation preference (it is not motion); every cue is wrapped so audio can never break the table.
 
 ## Tasks
@@ -33,6 +35,7 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 | T6 | S6 | inline | done | `9d3ad62` |
 | T7 | S7 | inline | done | `ec1b2af` |
 | T8 | S8 | inline | done | `00415e2` |
+| T9 | S9 | inline | done | pending |
 
 ## Log
 
@@ -52,4 +55,8 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 
 **L7 (evidence, T7+T8).** Classic variant verified in Chrome: choosing «Clásica» persisted, a new match started with `variant: "clasico"`, `accountedCards() === 40`, no seven of trumps in any hand, and the Reglas panel mentions the classic variant. Sound: the toggle created a running `AudioContext`, persisted `sound: true`, and a full trick played with no page errors. Test suite made deterministic again by seeding `game.ai.rng` in the 4e and 4g sections (three identical runs: `OK · 252528`).
 
-**L8 (known, out of scope).** The bottom row of the hand is clipped at 390 px in the base commit too; it is a pre-existing narrow-width defect, not caused by this work. Fixing it is a responsive-layout task of its own.
+**L9 (user, verbatim).** «ok continua con el recorte»
+
+**L10 (evidence, T9).** Measured 30 width/card-size combinations before the change (320–1440 px): no hard clipping, but the hand overflowed its container and the worst gutter was 2 px at 320 with very large cards, 8 px below. After `flex:0 1 var(--card-w)` + `min-width:0` on `.hand .card` and `bottom:12px` on the seat: worst gutter 10 px sides, 13 px below, aspect ratio 1.534 preserved, desktop unchanged. Also fixed the seed row touching the panel border (panels have no padding; `.table-tools` now uses `0 13px`). Verified with CDP rects at 320/390/1440 and screenshots at 390 normal and 390 very-large.
+
+**L11 (correction).** The earlier note about a "pre-existing clipping at 390 px" was a misreading of a downscaled screenshot. Rect measurements show the cards were never cut by the felt; the real defect was a 2 px gutter and a hand wider than its container. T9 fixes the cause, not the symptom.
