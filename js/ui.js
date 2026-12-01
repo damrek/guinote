@@ -73,6 +73,7 @@
       animationSpeed: "normal",
       aiLevel: "normal",
       variant: "mesa",
+      sound: false,
       seed: null
     };
   }
@@ -97,6 +98,9 @@
       }
       if (VARIANTS.includes(saved.variant)) {
         options.variant = saved.variant;
+      }
+      if (typeof saved.sound === "boolean") {
+        options.sound = saved.sound;
       }
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
@@ -127,6 +131,7 @@
       this.countdownValue = TIMING.countdownSeconds;
       this.resultShown = false;
       this.options = readSavedOptions();
+      this.sound = new G.Sound();
 
       this.applyOptions();
       this.bindControls();
@@ -202,6 +207,9 @@
       document.getElementById("variantOptions").addEventListener("click", (event) => {
         const button = event.target.closest("[data-variant]");
         if (button) this.setVariant(button.dataset.variant);
+      });
+      document.getElementById("btnOptionsSound").addEventListener("click", () => {
+        this.setSound(!this.options.sound);
       });
     }
 
@@ -350,6 +358,7 @@
         if (!player.isHuman) player.aiLevel = this.options.aiLevel;
       }
       this.renderer.setAnimations(this.options.animations, this.animationTime());
+      this.sound.setEnabled(this.options.sound);
       this.syncOptions();
     }
 
@@ -405,6 +414,12 @@
       if (!VARIANTS.includes(value) || value === this.options.variant) return;
       this.options.variant = value;
       this.syncOptions();
+      this.saveOptions();
+    }
+
+    setSound(value) {
+      this.options.sound = !!value;
+      this.applyOptions();
       this.saveOptions();
     }
 
@@ -480,6 +495,15 @@
       });
       const variantValue = document.getElementById("variantValue");
       if (variantValue) variantValue.textContent = VARIANT_LABELS[this.options.variant];
+
+      const soundButton = document.getElementById("btnOptionsSound");
+      if (soundButton) {
+        soundButton.classList.toggle("off", !this.options.sound);
+        soundButton.setAttribute("aria-pressed", String(this.options.sound));
+        soundButton.title = this.options.sound ? "Desactivar el sonido" : "Activar el sonido";
+      }
+      const soundLabel = document.getElementById("soundLabel");
+      if (soundLabel) soundLabel.textContent = this.options.sound ? "Activado" : "Desactivado";
     }
 
     syncButtons() {
@@ -517,17 +541,20 @@
         const reason = G.Rules.legalReason(this.game, player, card);
         this.renderer.shakeCard(cardId);
         this.renderer.showToast("Jugada no permitida", reason || "", "warn", 2200);
+        this.sound.play("invalid");
         return;
       }
 
       const result = this.game.playCard(0, cardId);
       if (!result.ok) {
         this.renderer.showToast("No se pudo jugar", result.error || "", "warn", 2000);
+        this.sound.play("invalid");
         return;
       }
 
       if (button) button.classList.add("selected");
       this.renderer.flashSeat(0);
+      this.sound.play("card");
       this.persist();
       this.renderer.render(this.game);
       this.advance();
@@ -580,6 +607,7 @@
             }
 
             this.renderer.flashSeat(actor.id);
+            this.sound.play("card");
             this.persist();
             this.renderer.render(game);
             continue;
@@ -595,6 +623,7 @@
             const info = game.completeTrick();
             if (!info) return;
 
+            this.sound.play(info.winner.player.team === 0 ? "trickUs" : "trickThem");
             this.persist();
             this.renderer.render(game);
             if (info.points > 0) this.renderer.toastTrick(info);
@@ -628,6 +657,7 @@
       this.resultShown = true;
 
       if (summary.matchOver) {
+        this.sound.play(summary.winnerTeam === 0 ? "win" : "lose");
         this.renderer.showResult(summary, true, {
           newMatch: () => this.startMatch(),
           close: () => {

@@ -85,8 +85,11 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   unless the 40-card invariant, the phase and the seed hold; `boot()` restores a
   valid save silently and toasts «Partida recuperada». Every play, completed
   trick, deal, replay and new match rewrites the save.
-- Accessibility options live in the gear dialog (`overlayOptions` in
-  `index.html`, opened via `renderer.openOptions`). `ui.js` persists
+- `js/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no audio files).
+  The `AudioContext` is created on the first user gesture (the sound toggle) and
+  every cue is wrapped so audio can never break the table. `sound.js` must load
+  before `ui.js`; the preference lives in `guinote.options.sound` and defaults off.
+- Accessibility options live in the gear dialog (`overlayOptions` in  `index.html`, opened via `renderer.openOptions`). `ui.js` persists
   `{ fontSize, cardSize, animations, animationSpeed }` in `localStorage` under
   `guinote.options`, applying `data-font-size` / `data-card-size` / `data-anim-speed`
   on `<html>`. CSS sizes text with `calc(... * var(--text-scale))` and scales cards through

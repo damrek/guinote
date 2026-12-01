@@ -275,7 +275,7 @@
     <button class="modal-close" id="optionsCloseTop" type="button" aria-label="Cerrar las opciones">×</button>
     <div class="result-eyebrow">Accesibilidad</div>
     <h2 id="optionsTitle">Opciones de la mesa</h2>
-    <p class="options-lead" id="optionsLead">Ajusta el tamaño del texto y de los naipes para leer la mesa con comodidad, y el ritmo de las animaciones. Los cambios se aplican al momento y quedan guardados en este navegador.</p>
+    <p class="options-lead" id="optionsLead">Elige el tamaño del texto y de los naipes, el ritmo de las animaciones, la variante, la dificultad de la IA, la semilla y el sonido. Los cambios se aplican al momento y quedan guardados en este navegador.</p>
 
     <section class="option-group" aria-labelledby="fontSizeTitle">
       <div class="option-head">
@@ -331,6 +331,16 @@
       <p class="option-hint">El nivel experto simula varias manos antes de cada jugada: piensa más y juega mejor.</p>
     </section>
 
+    <section class="option-group option-switch-row" aria-labelledby="soundTitle">
+      <div class="option-switch-copy">
+        <h3 id="soundTitle">Sonido</h3>
+        <p>Un tono corto al jugar, al cerrar la baza y al terminar la partida. Sintetizado, sin archivos.</p>
+      </div>
+      <button class="btn icon-toggle" id="btnOptionsSound" type="button" aria-pressed="false">
+        <span class="mini-dot" aria-hidden="true"></span><span id="soundLabel">Desactivado</span>
+      </button>
+    </section>
+
     <section class="option-group" aria-labelledby="seedOptionTitle">
       <div class="option-head">
         <h3 id="seedOptionTitle">Semilla de la partida</h3>
@@ -380,6 +390,7 @@
 <script src="js/ai.js"></script>
 <script src="js/game.js"></script>
 <script src="js/renderer.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

@@ -27,12 +27,12 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 | --- | --- | --- | --- | --- |
 | T1 | S1 | inline | done | `54ded11` |
 | T2 | S2 | inline | done | `54ded11` |
-| T3 | S3 | inline | pending | — |
-| T4 | S4 | inline | done | pending |
-| T5 | S5 | inline | done | pending |
-| T6 | S6 | inline | done | pending |
-| T7 | S7 | inline | done | pending |
-| T8 | S8 | inline | pending | — |
+| T3 | S3 | inline | done | `a00a230` |
+| T4 | S4 | inline | done | `91dcba3` |
+| T5 | S5 | inline | done | `773d72d` |
+| T6 | S6 | inline | done | `9d3ad62` |
+| T7 | S7 | inline | done | `ec1b2af` |
+| T8 | S8 | inline | done | pending |
 
 ## Log
 
@@ -46,4 +46,8 @@ Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tes
 
 **L5 (evidence, T1+T2).** RED observed for `lastPlay` before the fix, then `OK · 185328`. Chrome headless smoke test plus CDP interaction check: 6 cards rendered; playing `copas-3` moved focus to `#humanHand`; `Tab` from the last modal control wrapped to the first and `Shift+Tab` wrapped back, with `escaped === false`; out-of-turn cards expose `aria-disabled="true"` and «Espera tu turno.» in the accessible name. Desktop and 390×844 screenshots taken; the bottom row of the hand is clipped at 390 px in the base commit too, so it is a pre-existing narrow-width defect, not a regression.
 
-**L6 (evidence, T4+T5).** Seeded replay verified in Chrome via CDP: seed shown as `460603104`, playing one card left 5 cards, «Repetir mano» reopened the confirm dialog and restored the exact 6-card hand with `handNumber 1`, `totalPoints 0,0` and `accountedCards() === 40`. Difficulty selector: choosing «Experto» set all three bots to `experto`, persisted it and played a full trick. `npm test` → `OK · 252458` in 0.64 s. `npm run bench 12` → experto 18–6 normal (75%), 105–74 stones, 2.1 s.
+**L6 (evidence, T4+T5).** Seeded replay verified in Chrome via CDP: the seed was shown as `460603104`; playing one card left 5 cards; «Repetir mano» reopened the confirm dialog and restored the exact 6-card hand with `handNumber 1`, `totalPoints 0,0` and `accountedCards() === 40`. Difficulty selector: choosing «Experto» set all three bots to `experto`, persisted it and played a full trick. `npm run bench 12` → experto 18–6 normal (75 %), 105–74 stones.
+
+**L7 (evidence, T7+T8).** Classic variant verified in Chrome: choosing «Clásica» persisted, a new match started with `variant: "clasico"`, `accountedCards() === 40`, no seven of trumps in any hand, and the Reglas panel mentions the classic variant. Sound: the toggle created a running `AudioContext`, persisted `sound: true`, and a full trick played with no page errors. Test suite made deterministic again by seeding `game.ai.rng` in the 4e and 4g sections (three identical runs: `OK · 252528`).
+
+**L8 (known, out of scope).** The bottom row of the hand is clipped at 390 px in the base commit too; it is a pre-existing narrow-width defect, not caused by this work. Fixing it is a responsive-layout task of its own.

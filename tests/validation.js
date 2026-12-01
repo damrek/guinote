@@ -375,6 +375,7 @@ function assertPublicInfoOnly(game, player) {
 {
   const game = new Game({ seed: 4242 });
   game.newMatch({ seed: 4242 });
+  game.ai.rng = G.mulberry32(4242);
   while (game.phase !== "trickEnd") {
     const player = game.currentPlayer;
     game.playCard(player.id, game.ai.choose(player).id);
@@ -521,6 +522,7 @@ function assertPublicInfoOnly(game, player) {
   for (const seed of [1, 2, 3]) {
     const game = new Game({ seed, variant: "clasico" });
     game.newMatch({ seed });
+    game.ai.rng = G.mulberry32(seed * 13 + 1);
     let steps = 0;
     let handsPlayed = 0;
 

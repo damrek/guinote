@@ -15,10 +15,10 @@ gotchas live in `MEMORY.md`.
 
 ## Architecture (easy to break)
 
-- `index.html` loads classic scripts in order: `cards → scoring → rules → ai → game → renderer → ui`.
+- `index.html` loads classic scripts in order: `cards → scoring → rules → ai → game → renderer → sound → ui`.
   Do not use ES modules or reorder; register any new script in `index.html`.
 - Every file is an IIFE extending `window.Guinote`: `(function (G) { ... })(window.Guinote = window.Guinote || {})`.
-- `cards/scoring/rules/ai/game` must stay DOM-free; `renderer/ui` need the DOM and `ui.js` boots itself.
+- `cards/scoring/rules/ai/game` must stay DOM-free; `renderer/sound/ui` need the DOM and `ui.js` boots itself.
 - `tests/validation.js` loads only those five engine files into a Node `vm` fake-window context.
   `require("js/game.js")` fails; copy lines 6–21 of the test for focused Node checks.
 

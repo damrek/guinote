@@ -31,9 +31,10 @@ Abre **`index.html`** directamente en un navegador moderno (Chrome, Firefox, Edg
 
 El botón de opciones de la barra superior abre un diálogo con cuatro tamaños de texto
 (pequeña, normal, grande y muy grande), tres tamaños de naipe, el interruptor de animaciones
-y cuatro velocidades (lenta, normal, rápida y muy rápida). Los ajustes se aplican al momento
-y se guardan en el navegador (`localStorage`); si el almacenamiento no está disponible, duran
-lo que la pestaña. El tamaño de texto escala la tipografía y los controles sin cambiar la
+y cuatro velocidades (lenta, normal, rápida y muy rápida). Añade además la variante de la
+mesa, la dificultad de la IA, la semilla y un interruptor de sonido. Los ajustes se aplican
+al momento y se guardan en el navegador (`localStorage`); si el almacenamiento no está
+disponible, duran lo que la pestaña. El tamaño de texto escala la tipografía y los controles sin cambiar la
 mesa; el de naipes se controla aparte. La velocidad acelera o frena las animaciones y el
 ritmo de la IA, pero no la cuenta atrás de la siguiente mano.
 
@@ -111,9 +112,11 @@ js/rules.js           Legalidad: fase libre, asistir, montar y fallar
 js/ai.js              Decisión de los tres jugadores automáticos
 js/game.js            Estado de la partida, reparto, robos y tanteo
 js/renderer.js        Dibujo de naipes y actualización de la interfaz
+js/sound.js           Sonidos sintetizados con WebAudio
 js/ui.js              Eventos, turnos, pausas, modales y flujo de partida
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 tests/validation.js   Comprobaciones automáticas del motor
+tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
 ```
 
 ## Créditos
