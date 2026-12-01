@@ -602,6 +602,81 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
+   4i. Cantes manuales: límites, mano cerrada y guardado antiguo
+   -------------------------------------------------------------------------- */
+{
+  const findSeed = (need) => {
+    for (let seed = 1; seed <= 1200; seed++) {
+      const game = new Game({ seed, variant: "clasico" });
+      game.newMatch({ seed });
+      if (need(game)) return game;
+    }
+    return null;
+  };
+  const asTres = (game) => {
+    const trump = game.trumpSuit;
+    const ids = game.players[0].hand.map((c) => c.id);
+    return ids.includes(trump + "-1") && ids.includes(trump + "-3");
+  };
+
+  const tresFirst = findSeed(asTres);
+  assert(tresFirst, "se encuentra un reparto con As y Tres de triunfo");
+  if (tresFirst) {
+    const before = tresFirst.handPoints[0];
+    tresFirst.turn = 0;
+    tresFirst.trick = [];
+    tresFirst.phase = "playing";
+    tresFirst.playCard(0, tresFirst.trumpSuit + "-3");
+    assert(tresFirst.handPoints[0] === before, "jugar el Tres sin cantar no suma el cante");
+    assert(!tresFirst.availableCantes(0).includes(40), "jugar una carta pierde el cante");
+  }
+
+  const bad = findSeed(asTres);
+  if (bad) {
+    for (const value of [30, 0, "40"]) {
+      assert(!bad.singCante(0, value).ok, "singCante rechaza " + value);
+    }
+    assert(bad.handPoints[0] === 0, "un cante inválido no suma puntos");
+    bad.phase = "handEnd";
+    assert(bad.availableCantes(0).length === 0, "la mano cerrada no ofrece cantes");
+    assert(!bad.singCante(0, 40).ok, "la mano cerrada no acepta cantes");
+  }
+
+  const resetGame = findSeed(asTres);
+  if (resetGame) {
+    resetGame.singCante(0, 40);
+    resetGame.resetHandState();
+    assert(resetGame.sungCantes[0].length === 0, "resetHandState limpia los cantes");
+  }
+
+  for (const [points, expected] of [[20, [20]], [60, [40, 20]]]) {
+    const game = findSeed(asTres);
+    if (!game) continue;
+    const state = game.toState();
+    delete state.sungCantes;
+    state.cantePoints = [points, 0];
+    const loaded = Game.fromState(state);
+    assert(loaded && JSON.stringify(loaded.sungCantes[0]) === JSON.stringify(expected),
+      "un guardado antiguo con " + points + " puntos deduce sus cantes");
+  }
+
+  const seat3 = findSeed((game) => {
+    const trump = game.trumpSuit;
+    return game.players[3].hand.some((c) => c.id === trump + "-1") &&
+      game.players[3].hand.some((c) => c.id === trump + "-3");
+  });
+  assert(seat3, "se encuentra la pareja de triunfo en la silla 3");
+  if (seat3) {
+    const before = seat3.handPoints[1];
+    seat3.turn = 3;
+    seat3.trick = [];
+    seat3.phase = "playing";
+    seat3.playCard(3, seat3.trumpSuit + "-1");
+    assert(seat3.handPoints[1] === before + 40, "la silla 3 canta sola al jugar la pareja");
+  }
+}
+
+/* --------------------------------------------------------------------------
    4g. La variante clásica completa partidas sin romper los invariantes
    -------------------------------------------------------------------------- */
 {
