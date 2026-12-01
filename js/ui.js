@@ -34,6 +34,12 @@
     rapida: "Rápida",
     "muy-rapida": "Muy rápida"
   };
+  const AI_LEVELS = ["facil", "normal", "experto"];
+  const AI_LEVEL_LABELS = {
+    facil: "Fácil",
+    normal: "Normal",
+    experto: "Experto"
+  };
 
   const TIMING = {
     overlayPoll: 180,
@@ -59,6 +65,7 @@
       cardSize: "normal",
       animations: !prefersReducedMotion(),
       animationSpeed: "normal",
+      aiLevel: "normal",
       seed: null
     };
   }
@@ -77,6 +84,9 @@
       }
       if (Number.isInteger(saved.seed) && saved.seed >= 0) {
         options.seed = saved.seed;
+      }
+      if (AI_LEVELS.includes(saved.aiLevel)) {
+        options.aiLevel = saved.aiLevel;
       }
     } catch (error) {
       /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
@@ -144,6 +154,10 @@
         this.setSeed(event.target.value);
       });
       document.getElementById("seedRandom").addEventListener("click", () => this.setSeed(""));
+      document.getElementById("aiLevelOptions").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-level]");
+        if (button) this.setAiLevel(button.dataset.level);
+      });
     }
 
     startMatch() {
@@ -283,6 +297,9 @@
       root.dataset.fontSize = this.options.fontSize;
       root.dataset.cardSize = this.options.cardSize;
       root.dataset.animSpeed = this.options.animationSpeed;
+      for (const player of this.game.players) {
+        if (!player.isHuman) player.aiLevel = this.options.aiLevel;
+      }
       this.renderer.setAnimations(this.options.animations, this.animationTime());
       this.syncOptions();
     }
@@ -323,6 +340,13 @@
       if (!ANIMATION_SPEEDS.includes(value) || value === this.options.animationSpeed) return;
       if (!this.options.animations) return;
       this.options.animationSpeed = value;
+      this.applyOptions();
+      this.saveOptions();
+    }
+
+    setAiLevel(value) {
+      if (!AI_LEVELS.includes(value) || value === this.options.aiLevel) return;
+      this.options.aiLevel = value;
       this.applyOptions();
       this.saveOptions();
     }
@@ -387,6 +411,12 @@
           ? "Aleatoria"
           : String(this.options.seed);
       }
+
+      document.querySelectorAll("#aiLevelOptions .option-chip").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.level === this.options.aiLevel));
+      });
+      const aiLevelValue = document.getElementById("aiLevelValue");
+      if (aiLevelValue) aiLevelValue.textContent = AI_LEVEL_LABELS[this.options.aiLevel];
     }
 
     syncButtons() {

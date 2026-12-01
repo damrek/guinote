@@ -81,6 +81,11 @@ Nunca leen las manos ocultas de los demás. La IA puntúa cada jugada legal seg�
 baza, el riesgo de que la superen, el coste del triunfo, la conveniencia de cargar puntos a la
 pareja, la conservación de ases y treses, la memoria de cartas vistas y la fase de la mano.
 
+La dificultad se elige en **Opciones**: fácil, normal o experto. El nivel experto reparte
+varias veces las cartas no vistas (respetando tamaños de mano y palos conocidos como vacíos),
+juega cada candidata y termina la mano simulada con una política rápida; gana la carta con mejor
+media. Sigue sin mirar ninguna mano oculta.
+
 ## Estructura
 
 ```
@@ -112,7 +117,7 @@ directamente desde el sistema de archivos, sin servidor.
 Con Node.js instalado, desde la carpeta del proyecto:
 
 ```bash
-node tests/validation.js
+npm test
 ```
 
 El script comprueba, entre otras cosas:

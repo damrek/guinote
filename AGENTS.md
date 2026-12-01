@@ -7,8 +7,11 @@ gotchas live in `MEMORY.md`.
 ## Commands
 
 - Run: open `index.html` directly (`file://` support is intentional; no build/server/deps).
-- Check: `node tests/validation.js` (80 seeded AI-vs-AI matches; must end with `OK ...`).
-- No package.json, linter, formatter, CI, or test runner. Don't add tooling unless asked.
+- Check: `npm test` (or `node tests/validation.js`): 80 seeded AI-vs-AI matches; must end with `OK ...`.
+- Bench: `npm run bench [pares]` (or `node tests/ai-levels.js`): seeded experto-vs-normal
+  head-to-head; each deal is played twice so the reparto never favours a side.
+- `package.json` holds only those two scripts and declares no dependencies. No linter,
+  formatter or CI. Don't add tooling unless asked.
 
 ## Architecture (easy to break)
 

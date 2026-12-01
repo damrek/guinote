@@ -22,6 +22,117 @@
   /* Con 4 cartas en el mazo se reparte la última baza de la fase libre. */
   const LAST_FREE_PHASE_DRAW = 4;
 
+  /* Nivel experto: manos muestreadas por decisión y techo de jugadas simuladas. */
+  const MC_SAMPLES = 6;
+  const MC_ROLLOUT_LIMIT = 120;
+
+  /**
+   * Copia profunda mínima de la partida para simular sin tocar la real.
+   * Reutiliza el prototipo de Game, así que las consultas y playCard siguen
+   * funcionando igual que en la mesa.
+   */
+  function cloneGame(source) {
+    const copy = Object.create(G.Game.prototype);
+    copy.rng = source.rng;
+    copy.seedMode = source.seedMode;
+    copy.seed = source.seed;
+    copy.seedFixed = source.seedFixed;
+    copy.matchTarget = source.matchTarget;
+    copy.ai = source.ai;
+    copy.dealer = source.dealer;
+    copy.handNumber = source.handNumber;
+    copy.stones = source.stones.slice();
+    copy.handsWon = source.handsWon.slice();
+    copy.totalPoints = source.totalPoints.slice();
+    copy.matchOver = source.matchOver;
+    copy.phase = source.phase;
+    copy.stock = source.stock.slice();
+    copy.trumpCard = source.trumpCard;
+    copy.trumpSuit = source.trumpSuit;
+    copy.trumpCardDrawn = source.trumpCardDrawn;
+    copy.trumpCardDrawnBy = source.trumpCardDrawnBy;
+    copy.arrastreAnnounced = source.arrastreAnnounced;
+    copy.trick = source.trick.map((play) => ({ playerId: play.playerId, card: play.card }));
+    copy.trickWinner = source.trickWinner;
+    copy.turn = source.turn;
+    copy.tricksPlayed = source.tricksPlayed;
+    copy.handPoints = source.handPoints.slice();
+    copy.lastTrickWinner = source.lastTrickWinner;
+    copy.lastTrickTeam = source.lastTrickTeam;
+    copy.history = [];
+    copy.played = source.played.slice();
+    copy.lastPlay = source.lastPlay;
+    copy.playSeq = source.playSeq;
+    copy.log = [];
+    copy.logSeq = 0;
+    copy.lastHand = null;
+    copy.players = source.players.map((player) => {
+      const copyPlayer = Object.create(G.Player.prototype);
+      copyPlayer.id = player.id;
+      copyPlayer.name = player.name;
+      copyPlayer.seat = player.seat;
+      copyPlayer.team = player.team;
+      copyPlayer.isHuman = false;
+      copyPlayer.initial = player.initial;
+      copyPlayer.partnerId = player.partnerId;
+      copyPlayer.hand = player.hand.slice();
+      copyPlayer.voids = new Set(player.voids);
+      copyPlayer.aiLevel = player.aiLevel;
+      return copyPlayer;
+    });
+    copy.addLog = function () {};
+    return copy;
+  }
+
+  function shuffleInPlace(array, rng) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  /**
+   * Política rápida para las simulaciones: suelta fuerza y puntos, y evita
+   * salir de triunfo. La misma para todos los candidatos, así que comparar
+   * medias sigue siendo válido aunque no sea óptima.
+   */
+  function fastPolicy(game, player) {
+    const legal = Rules.legalCards(game, player);
+    if (legal.length === 1) return legal[0];
+    const leading = game.trick.length === 0;
+    const trump = game.trumpSuit;
+    let best = legal[0];
+    let bestScore = Infinity;
+    for (const card of legal) {
+      let score = card.power + card.value * 0.6;
+      if (leading && card.suit === trump) score += 8;
+      if (score < bestScore) {
+        bestScore = score;
+        best = card;
+      }
+    }
+    return best;
+  }
+
+  /** Termina la mano simulada y devuelve los puntos de cada pareja. */
+  function rolloutHand(game) {
+    let guard = 0;
+    while (guard++ < MC_ROLLOUT_LIMIT) {
+      if (game.phase === "playing") {
+        const player = game.currentPlayer;
+        const card = fastPolicy(game, player);
+        const result = game.playCard(player.id, card.id);
+        if (!result.ok) break;
+      } else if (game.phase === "trickEnd") {
+        game.completeTrick();
+      } else {
+        break;
+      }
+    }
+    return game.handPoints;
+  }
+
   /**
    * Probabilidad de que una mano de `handSize` cartas, extraída de `N` cartas
    * no vistas, contenga al menos una de las `bad` cartas que nos interesan.
@@ -54,6 +165,17 @@
       }
       if (legal.length === 1) return legal[0];
 
+      const level = player.aiLevel || "normal";
+      if (level === "experto") {
+        const pick = this.chooseMonteCarlo(legal, player);
+        if (pick) return pick;
+      }
+      if (level === "facil") return this.chooseEasy(legal, player);
+      return this.chooseNormal(legal, player);
+    }
+
+    /** Nivel normal: evaluación heurística con un poco de ruido. */
+    chooseNormal(legal, player) {
       const ctx = this.makeContext(player);
       let best = legal[0];
       let bestScore = -Infinity;
@@ -66,6 +188,82 @@
         }
       }
       return best;
+    }
+
+    /** Nivel fácil: a veces juega al azar y el resto con mucho ruido. */
+    chooseEasy(legal, player) {
+      if (this.rng() < 0.45) {
+        return legal[Math.floor(this.rng() * legal.length)];
+      }
+      const ctx = this.makeContext(player);
+      let best = legal[0];
+      let bestScore = -Infinity;
+
+      for (const card of legal) {
+        const score = this.evaluate(card, ctx) + this.rng() * DECISION_NOISE * 4;
+        if (score > bestScore) {
+          bestScore = score;
+          best = card;
+        }
+      }
+      return best;
+    }
+
+    /**
+     * Nivel experto: media de varias manos muestreadas del mazo no visto.
+     * Cada muestra reparte las cartas ocultas respetando tamaños de mano y
+     * palos conocidos como vacíos; después juega la carta candidata y termina
+     * la mano con la política rápida.
+     */
+    chooseMonteCarlo(legal, player) {
+      const worlds = [];
+      for (let i = 0; i < MC_SAMPLES; i++) worlds.push(this.sampleWorld(player));
+
+      let best = null;
+      let bestScore = -Infinity;
+
+      for (const card of legal) {
+        let total = 0;
+        for (const world of worlds) {
+          const game = cloneGame(world);
+          const result = game.playCard(player.id, card.id);
+          if (!result.ok) {
+            total -= 500;
+            continue;
+          }
+          if (game.phase === "trickEnd") game.completeTrick();
+          const points = rolloutHand(game);
+          total += points[player.team] - points[1 - player.team];
+        }
+        if (total > bestScore) {
+          bestScore = total;
+          best = card;
+        }
+      }
+      return best;
+    }
+
+    /**
+     * Reparte las cartas no vistas entre las manos ajenas y el mazo, sin
+     * mirar nunca las manos reales: solo sus tamaños y sus vacíos.
+     */
+    sampleWorld(player) {
+      const world = cloneGame(this.game);
+      const pool = shuffleInPlace(this.unseenCards(player).slice(), this.rng);
+
+      for (const opponent of world.players) {
+        if (opponent.id === player.id) continue;
+        const size = opponent.hand.length;
+        const hand = [];
+        for (let i = 0; i < size && pool.length > 0; i++) {
+          let pick = pool.findIndex((card) => !opponent.voids.has(card.suit));
+          if (pick < 0) pick = 0;
+          hand.push(pool.splice(pick, 1)[0]);
+        }
+        opponent.hand = hand;
+      }
+      world.stock = pool;
+      return world;
     }
 
     /* ---------------------------------------------------------------------

@@ -1,0 +1,10 @@
+{
+  "name": "guinote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Guiñote aragonés en JavaScript vanilla, sin dependencias ni compilación",
+  "scripts": {
+    "test": "node tests/validation.js",
+    "bench": "node tests/ai-levels.js"
+  }
+}

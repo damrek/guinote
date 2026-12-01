@@ -51,6 +51,11 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   when a player discards off-suit.
 - `unseenCards()` = `FULL_DECK` minus own hand, all played cards, and the undrawn
   visible trump. Never replace it with a peek at opponents' hands or hidden stock.
+- Levels live on `player.aiLevel` (`facil | normal | experto`, default `normal`).
+  `experto` samples `MC_SAMPLES` worlds from `unseenCards()` (hand sizes and
+  `voids` only), plays each candidate, and rolls the hand out with `fastPolicy`;
+  it reuses `cloneGame()` so the real game is never mutated. The seeded
+  `tests/ai-levels.js` bench plays each deal twice to compare levels fairly.
 
 ## UI and validation
 
@@ -84,7 +89,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   `prefers-reduced-motion`.
 - `node tests/validation.js` runs 80 seeded matches and prints the assertion,
   match, hand, and trick counts. Focused checks should reuse its `vm` harness
-  and `mulberry32`; there is no test runner or single-test flag.
+  and `mulberry32`; there is no test filter. `tests/ai-levels.js` loads the same
+  engine and measures experto against normal.
 
 ## Known traps
 

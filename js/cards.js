@@ -123,6 +123,7 @@
       this.team = config.team;          // 0 = nosotros, 1 = rivales
       this.isHuman = !!config.isHuman;
       this.initial = config.initial;
+      this.aiLevel = config.aiLevel || "normal";   // facil | normal | experto
       this.partnerId = (this.id + 2) % PLAYER_COUNT;
 
       this.hand = [];

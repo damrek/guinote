@@ -337,6 +337,39 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
+   4d. Nivel experto: legalidad, información pública y una mano completa
+   -------------------------------------------------------------------------- */
+{
+  for (const seed of [3, 4]) {
+    const game = new Game({ seed });
+    game.newMatch({ seed });
+    for (const player of game.players) player.aiLevel = "experto";
+    game.ai.rng = G.mulberry32(seed);
+
+    let steps = 0;
+    while (game.phase !== "handEnd" && game.phase !== "matchEnd" && steps++ < 400) {
+      if (game.phase === "playing") {
+        const player = game.currentPlayer;
+        const info = Rules.legalInfo(game, player);
+        assert(info.cards.length > 0, "el nivel experto siempre tiene jugada legal");
+        assertLegalProperties(game, player, info);
+        assertPublicInfoOnly(game, player);
+        const chosen = game.ai.choose(player);
+        assert(info.cards.some((c) => c.id === chosen.id),
+          "el nivel experto elige una carta legal");
+        game.playCard(player.id, chosen.id);
+      } else if (game.phase === "trickEnd") {
+        game.completeTrick();
+      }
+    }
+    assert(game.phase === "handEnd" || game.phase === "matchEnd",
+      "la mano del nivel experto termina");
+    assert(game.handPoints[0] + game.handPoints[1] === 130,
+      "la mano del nivel experto suma 130 puntos");
+  }
+}
+
+/* --------------------------------------------------------------------------
    5. Partidas completas IA contra IA
    -------------------------------------------------------------------------- */
 let matches = 0;
