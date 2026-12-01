@@ -105,6 +105,7 @@
         toast: byId("tableToast"),
         stonesUs: byId("stonesUs"),
         stonesThem: byId("stonesThem"),
+        stonesTarget: byId("stonesTarget"),
         ptsUs: byId("ptsUs"),
         ptsThem: byId("ptsThem"),
         sidebarTrump: byId("sidebarTrump"),
@@ -199,8 +200,8 @@
       this.el.humanCountNum = byId("humanCountNum");
 
       /* Marcador de piedras */
-      this.el.stonesUs.innerHTML = stonesHTML(0);
-      this.el.stonesThem.innerHTML = stonesHTML(0);
+      this.el.stonesUs.innerHTML = stonesHTML(0, game.matchTarget);
+      this.el.stonesThem.innerHTML = stonesHTML(0, game.matchTarget);
 
       /* Tanteo lateral */
       this.el.tanteo.innerHTML =
@@ -260,14 +261,17 @@
       });
 
       document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") return;
-        if (this.el.overlayConfirm.classList.contains("open")) {
-          this.closeConfirm();
-        } else if (this.el.overlayRules.classList.contains("open")) {
-          this.closeRules();
-        } else if (this.el.overlayOptions.classList.contains("open")) {
-          this.closeOptions();
+        if (event.key === "Escape") {
+          if (this.el.overlayConfirm.classList.contains("open")) {
+            this.closeConfirm();
+          } else if (this.el.overlayRules.classList.contains("open")) {
+            this.closeRules();
+          } else if (this.el.overlayOptions.classList.contains("open")) {
+            this.closeOptions();
+          }
+          return;
         }
+        if (event.key === "Tab") this.trapFocus(event);
       });
     }
 
@@ -417,33 +421,54 @@
       const previous = this.prevHandIds;
       const current = new Set(hand.map((card) => card.id));
 
+      // Reemplazar el innerHTML destruye el foco: recuerda dónde estaba para devolverlo.
+      const active = document.activeElement;
+      const focusedCardId =
+        active && active.dataset && this.el.humanHand.contains(active)
+          ? active.dataset.cardId
+          : null;
+
       const html = hand.map((card, index) => {
         const classes = ["card", "suit-" + card.suit, "card-btn"];
         const isNew = !previous.has(card.id);
         if (isNew && this.animations) classes.push("enter");
 
         let title = card.fullName + (card.value ? " · " + card.value + " puntos" : "");
+        let label = card.fullName + (card.value ? ", " + card.value + " puntos" : "");
+        let disabledAttr = "";
         if (legalInfo) {
           if (legalIds.has(card.id)) {
             classes.push("playable", "legal-glow");
           } else {
             classes.push("illegal");
             title += " — " + (legalInfo.must || "No es legal ahora mismo.");
+            label += ". No es legal ahora mismo: " +
+              (legalInfo.must || "no puedes jugar esta carta.");
           }
         } else {
           classes.push("inactive");
+          label += ". Espera tu turno.";
+          disabledAttr = ' aria-disabled="true"';
         }
 
         return '<button type="button" class="' + classes.join(" ") +
-          '" data-card-id="' + card.id + '" aria-label="' + card.fullName +
-          (card.value ? ", " + card.value + " puntos" : "") +
-          '"' + (legalInfo && !legalIds.has(card.id) ? ' aria-disabled="true"' : "") +
-          ' title="' + title + '" style="--i:' + index + '">' +
+          '" data-card-id="' + card.id + '" aria-label="' + label +
+          '"' + disabledAttr + ' title="' + title + '" style="--i:' + index + '">' +
           cardFaceHTML(card) + "</button>";
       }).join("");
 
       this.el.humanHand.innerHTML = html;
       this.prevHandIds = current;
+      if (focusedCardId) this.restoreHandFocus(focusedCardId);
+    }
+
+    /** Devuelve el foco a la mano tras repintarla, sin saltos de scroll. */
+    restoreHandFocus(cardId) {
+      const same = this.el.humanHand.querySelector('[data-card-id="' + cardId + '"]');
+      const target = same ||
+        this.el.humanHand.querySelector(".playable") ||
+        this.el.humanHand;
+      target.focus({ preventScroll: true });
     }
 
     clearTrickEls() {
@@ -566,11 +591,14 @@
     renderScore(game) {
       this.el.ptsUs.textContent = String(game.handPoints[0]);
       this.el.ptsThem.textContent = String(game.handPoints[1]);
-      this.el.stonesUs.innerHTML = stonesHTML(game.stones[0]);
-      this.el.stonesThem.innerHTML = stonesHTML(game.stones[1]);
+      this.el.stonesUs.innerHTML = stonesHTML(game.stones[0], game.matchTarget);
+      this.el.stonesThem.innerHTML = stonesHTML(game.stones[1], game.matchTarget);
+      if (this.el.stonesTarget) {
+        this.el.stonesTarget.innerHTML = "Primero a <b>" + game.matchTarget + "</b> piedras";
+      }
 
-      this.el.tanteoStonesUs.innerHTML = stonesHTML(game.stones[0]);
-      this.el.tanteoStonesThem.innerHTML = stonesHTML(game.stones[1]);
+      this.el.tanteoStonesUs.innerHTML = stonesHTML(game.stones[0], game.matchTarget);
+      this.el.tanteoStonesThem.innerHTML = stonesHTML(game.stones[1], game.matchTarget);
       this.el.tanteoPtsUs.textContent = String(game.handPoints[0]);
       this.el.tanteoPtsThem.textContent = String(game.handPoints[1]);
       this.el.totalUs.textContent = String(game.totalPoints[0]);
@@ -886,9 +914,9 @@
 
       this.el.resultStones.innerHTML =
         '<div class="result-stone-group us">Nosotros <span class="stones">' +
-          stonesHTML(summary.stones[0]) + "</span></div>" +
+          stonesHTML(summary.stones[0], summary.target) + "</span></div>" +
         '<div class="result-stone-group them">Rivales <span class="stones">' +
-          stonesHTML(summary.stones[1]) + "</span></div>";
+          stonesHTML(summary.stones[1], summary.target) + "</span></div>";
 
       if (isMatch) {
         this.el.resultActions.innerHTML =
@@ -952,6 +980,35 @@
         this.el.overlayOptions,
         this.el.overlayResult
       ].some((overlay) => overlay.classList.contains("open"));
+    }
+
+    activeOverlay() {
+      return [
+        this.el.overlayConfirm,
+        this.el.overlayRules,
+        this.el.overlayOptions,
+        this.el.overlayResult
+      ].find((overlay) => overlay.classList.contains("open")) || null;
+    }
+
+    /** Mantiene Tab y Mayús+Tab dentro del diálogo abierto. */
+    trapFocus(event) {
+      const overlay = this.activeOverlay();
+      if (!overlay) return;
+      const focusables = Array.from(overlay.querySelectorAll(
+        'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      ));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const inside = overlay.contains(document.activeElement);
+      if (event.shiftKey && (!inside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus();
+      }
     }
   }
 

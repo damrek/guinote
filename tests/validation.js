@@ -186,6 +186,7 @@ function arrastreGame() {
     game.playCard(player.id, game.ai.choose(player).id);
   }
   game.completeTrick();
+  assert(game.lastPlay === null, "cerrar la baza limpia lastPlay");
   assert(game.handPoints[0] + game.handPoints[1] > 0, "la baza jugada suma puntos");
   game.dealNewHand();
   assert(game.totalPoints[0] === 0 && game.totalPoints[1] === 0,

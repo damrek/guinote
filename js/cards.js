@@ -110,8 +110,6 @@
       this.partnerId = (this.id + 2) % PLAYER_COUNT;
 
       this.hand = [];
-      this.tricksWon = 0;
-      this.pointsWon = 0;
       this.voids = new Set();           // palos de los que se sabe que está vacío
     }
 

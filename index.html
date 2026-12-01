@@ -75,7 +75,7 @@
       <span class="stones" id="stonesThem" aria-hidden="true"></span>
       <span class="score-pts"><b id="ptsThem">0</b><small>pts</small></span>
     </div>
-    <div class="score-target">Primero a <b>5</b> piedras</div>
+    <div class="score-target" id="stonesTarget">Primero a <b>5</b> piedras</div>
   </div>
 
   <div class="top-actions">
@@ -112,7 +112,7 @@
 
         <div class="seat seat-bottom" id="seat-bottom">
           <div class="human-bar" id="humanBar"></div>
-          <div class="hand" id="humanHand" aria-label="Tus cartas"></div>
+          <div class="hand" id="humanHand" aria-label="Tus cartas" tabindex="-1"></div>
         </div>
 
         <div class="table-toast" id="tableToast" role="status" aria-live="polite"></div>

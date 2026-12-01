@@ -1,0 +1,45 @@
+# Mejoras de la mesa
+
+Objective: raise playability and variety of the guiñote table while hardening the engine's documented invariants.
+Branch: `feat/mejoras-mesa` · Delivery: `ask-on-risk` · Test runner: `node tests/validation.js`
+
+## Specs
+
+**S1 — State bugs (#8).** `lastPlay` is cleared when a trick closes, so no seat shows the stale «Ha jugado» during the next trick. `tricksWon`/`pointsWon` are removed as dead state. The stone track and the «Primero a N piedras» label read `game.matchTarget` instead of a hardcoded 5.
+
+**S2 — Keyboard and accessibility (#7).** Keyboard focus survives playing a card and a hand re-render: if the focused card disappears, focus moves to the first legal card. Open modals trap Tab inside the dialog. Illegal cards no longer carry `aria-disabled` (they stay clickable to explain the rule); their accessible name carries the reason instead.
+
+**S3 — Invariant tests (#6).** The suite proves, for many positions, that an AI decision does not change when hidden cards are permuted between the other three players (public-information only), and checks the legality properties derived from the rules: legal cards are a subset of the hand; the free phase allows the whole hand; a partner who is winning only requires assisting; with the led suit and a beat available every legal card beats; void and able to beat requires trumps that beat; any illegal card comes with a stated reason.
+
+**S4 — Seed and repeat hand (#5).** A match has a seed. Each hand derives its deal from that seed and its number, so re-dealing hand N with the same seed reproduces the same 40-card layout. The seed is visible in the table panel and can be copied; «Repetir mano» re-deals the current hand without touching the score.
+
+**S5 — AI difficulty (#2).** Three levels (`facil`, `normal`, `experto`). `normal` is today's evaluator. `experto` adds determinized Monte Carlo rollouts that sample hidden cards only from the unseen pool, respecting voids and hand sizes. A seeded head-to-head harness measures the stronger level against `normal`.
+
+**S6 — Persistence (#1).** The match is saved to `localStorage` under a versioned key and offered for resume on boot. Saving cannot corrupt the 40-card invariant: a loaded state is validated before use and discarded otherwise.
+
+**S7 — Classic variant (#3).** A separate mode adds cantes de 20/40 and the seven-of-trumps exchange. The default table keeps the 130-point contract; the classic mode documents its own scoring total.
+
+**S8 — Sound (#10).** Synthesized UI and table sounds through WebAudio, no audio assets, with a toggle that respects the animation preference and `prefers-reduced-motion`.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S1 | inline | done | `fix: corregir estado del asiento y atar el marcador a matchTarget` |
+| T2 | S2 | inline | in progress | — |
+| T3 | S3 | inline | pending | — |
+| T4 | S4 | inline | pending | — |
+| T5 | S5 | inline | pending | — |
+| T6 | S6 | inline | pending | — |
+| T7 | S7 | inline | pending | — |
+| T8 | S8 | inline | pending | — |
+
+## Log
+
+**L1 (user, verbatim).** «revisa el proyecto y codebase, proponme hasta 10 cosas a mejorar o implementar. Hazme todas las preguntas que veas necesarias.»
+
+**L2 (user, verbatim, form answer).** «¿Qué encaro primero? Puedes elegir varias.: 8. Bugs de estado, 7. Teclado y accesibilidad, 6. Tests de invariantes, 5. Semilla y repetir mano, 2. IA Monte Carlo + dificultad, 1. Guardar y reanudar partida, 3. Modo clásico (cantes), 10. Sonido — ¿Qué restricción manda en este proyecto? Acepto un package.json con test runner ligero — ¿Entran los cantes de 20/40 y el siete de triunfo? Sí, como modo clásico separado — ¿Qué pesa más en la decisión? Jugabilidad y variedad.»
+
+**L3 (decision).** Order of execution follows dependency value: defects first, then the tests that protect the contract, then features. Items 4 (two humans) and 9 (coach mode) were left out of the requested scope and stay out until asked.
+
+**L4 (evidence).** Baseline suite: `OK · 185327 comprobaciones · 80 partidas · 519 manos · 5990 bazas`, 0.24 s.

@@ -818,6 +818,7 @@ button,input{outline:none}
 .hand .card.legal-glow{box-shadow:0 0 0 1px rgba(232,197,106,.6),0 10px 24px rgba(0,0,0,.4),0 0 20px rgba(232,197,106,.22)}
 .hand .card.illegal{filter:grayscale(.75) brightness(.58);cursor:not-allowed}
 .hand .card.illegal:hover{--lift:0}
+.hand:focus{outline:none}
 .hand .card.inactive{cursor:default}
 .hand .card.hint-wrong{animation:wrongShake calc(.3s * var(--anim-time))}
 @keyframes wrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}

@@ -184,8 +184,6 @@
 
       for (const player of this.players) {
         player.hand = [];
-        player.tricksWon = 0;
-        player.pointsWon = 0;
         player.voids = new Set();
       }
     }
@@ -265,6 +263,7 @@
 
       this.trick = [];
       this.trickWinner = null;
+      this.lastPlay = null;
       this.announceArrastre();
 
       const handOver = this.players.every((player) => player.hand.length === 0);
@@ -293,8 +292,6 @@
 
       this.handPoints[team] += points;
       this.totalPoints[team] += points;
-      winningPlayer.tricksWon += 1;
-      winningPlayer.pointsWon += points;
       this.lastTrickWinner = winningPlayer.id;
       this.lastTrickTeam = team;
 
