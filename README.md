@@ -70,22 +70,34 @@ Cómo decide, cómo simula el nivel experto y qué explica el aprendiz, en
 
 ```
 index.html            Estructura, símbolos SVG y carga de módulos
-css/styles.css        Mesa, naipes, paneles, animaciones y diseño adaptable
-js/cards.js           Baraja, cartas y jugadores
-js/scoring.js         Valores, puntos de baza y resolución de la mano
-js/rules.js           Legalidad: fase libre, asistir, montar y fallar
-js/ai.js              Decisión de los tres jugadores automáticos
-js/game.js            Estado de la partida, reparto, robos y tanteo
-js/coach.js           Modo aprendiz: qué habría jugado el entrenador
-js/renderer.js        Dibujo de naipes y actualización de la interfaz
-js/sound.js           Sonidos sintetizados con WebAudio
-js/net.js             Transporte WebSocket del modo online
-js/lobby.js           Sala de espera: asientos, listo, chat y enlaces
-js/ui.js              Eventos, turnos, pausas, modales y flujo de partida
+css/base.css          Tokens, barra superior y botones
+css/layout.css        Estructura de la página alrededor de la mesa
+css/table.css         Mesa, asientos, baza, mazo, mano y naipes
+css/panels.css        Panel lateral: triunfo, marcador, historial y registro
+css/overlays.css      Entrenador flotante, diálogos, resultado y sala
+css/responsive.css    Puntos de ruptura (se carga al final)
+src/engine/cards.js   Baraja, cartas y jugadores
+src/engine/scoring.js Valores, puntos de baza y resolución de la mano
+src/engine/rules.js   Legalidad: fase libre, asistir, montar y fallar
+src/engine/ai.js      Decisión de los tres jugadores automáticos
+src/engine/game.js    Estado de la partida, reparto, robos y tanteo
+src/engine/coach.js   Modo aprendiz: qué habría jugado el entrenador
+src/shared/dom.js     Helpers de interfaz compartidos (escape, byId)
+src/ui/card-art.js    HTML de naipes, palos y piedras del marcador
+src/ui/sheet.js       Ventanas con carril lateral (reglas, opciones, sala)
+src/ui/options.js     Preferencias guardadas: lectura, guardado y aplicación
+src/ui/renderer.js    Clase base del dibujo de la mesa
+src/ui/renderer-table.js     Asientos, mano, baza, mazo y marcador
+src/ui/renderer-panels.js    Panel lateral, historial, registro y entrenador
+src/ui/renderer-overlays.js  Diálogos, pantalla de resultado y avisos
+src/ui/sound.js       Sonidos sintetizados con WebAudio
+src/ui/ui.js          Eventos, turnos, pausas y flujo de partida
+src/net/net.js        Transporte WebSocket del modo online
+src/net/lobby.js      Sala de espera: asientos, listo, chat y enlaces
 server.js             Servidor HTTP estático y WebSocket de las salas
-server/engine.js      Carga el motor del navegador dentro de Node
 server/rooms.js       Salas, asientos, reconexión y partida autoritativa
 server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
+tools/load-engine.js  Carga el motor del navegador dentro de Node
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online

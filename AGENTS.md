@@ -20,15 +20,20 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 
 ## Architecture (easy to break)
 
-- `index.html` loads classic scripts in order: `cards → scoring → rules → ai → game → coach → renderer → sound → net → lobby → ui`.
+- `index.html` loads classic scripts in order: engine (`cards → scoring → rules → ai → game → coach`),
+  then `shared/dom → ui/card-art → ui/sheet → ui/options → ui/renderer → ui/renderer-table →
+  ui/renderer-panels → ui/renderer-overlays → ui/sound`, then `net/net → net/lobby`, then `ui/ui`.
   Do not use ES modules or reorder; register any new script in `index.html`.
 - Every browser file is an IIFE extending `window.Guinote`: `(function (G) { ... })(window.Guinote = window.Guinote || {})`.
-  `server.js` and `server/*.js` are CommonJS for Node: `server/engine.js` evaluates the same six
-  browser files in a `vm` context, so the server reuses the exact rules, deal and AI.
-- `cards/scoring/rules/ai/game/coach` must stay DOM-free; `renderer/sound/ui` need the DOM and `ui.js` boots itself;
-  `net/lobby` need a browser but no DOM at load time.
-- `tests/validation.js` loads the six engine files into a Node `vm` fake-window context.
-  `require("js/game.js")` fails; copy lines 6–22 of the test for focused Node checks.
+  `server.js` and `server/*.js` are CommonJS for Node: `tools/load-engine.js` is the single list of
+  engine files and evaluates them in a `vm` context, so the server and both test suites reuse the
+  exact rules, deal and AI. Never duplicate that list.
+- Layers: `src/engine/` must stay DOM-free; `src/ui/` needs the DOM and `ui/ui.js` boots itself;
+  `src/net/` needs a browser but no DOM at load time; `src/shared/` holds browser helpers used by
+  more than one interface module. `Renderer` keeps its class in `ui/renderer.js`; the table,
+  panels and overlays add their methods from `ui/renderer-*.js` through `Object.assign`.
+- `tests/validation.js` loads the engine through `tools/load-engine.js`.
+  `require("src/engine/game.js")` fails; copy lines 6–8 of the test for focused Node checks.
 
 ## Engine contracts
 
@@ -59,13 +64,17 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
   `Co-Authored-By`; keep tests and docs in the same commit as the behavior.
 - 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section banners.
 - Keep Spanish domain terms/UI copy (`oros`, `arrastre`, `montar`, `fallar`, `baza`, `piedra`);
-  rule-mode strings such as `assist-partner`/`free-void` are consumed by UI and AI.
-- Online code lives in CommonJS under `server/`; the browser side only adds `js/net.js` and
-  `js/lobby.js`. Protocol messages are `{t: ...}` objects; `Room` talks to sockets through
+  the persisted strings are frozen too (option values, `v: 1` save keys, card ids and asset names),
+  so code identifiers are English while those literals stay as shipped.
+- Rule-mode strings (`free`, `assist-partner`, `follow-suit`, `overtake`, `trump`, `free-void`) are
+  consumed by UI and AI; change them in one commit with their consumers.
+- Online code lives in CommonJS under `server/`; the browser side only adds `src/net/net.js` and
+  `src/net/lobby.js`. Protocol messages are `{t: ...}` objects; `Room` talks to sockets through
   `send(msg)`, and `server.js` serializes them to JSON.
 - Renderer builds HTML strings with delegated `data-card-id`/`data-action` listeners; follow it.
-- CSS uses `:root` variables and media queries; preserve the animation toggle and
-  `prefers-reduced-motion` behavior.
+- CSS is split by area (`base`, `layout`, `table`, `panels`, `overlays`, `responsive`) and the links
+  in `index.html` are the cascade order; `responsive.css` loads last. It uses `:root` variables and
+  media queries; preserve the animation toggle and `prefers-reduced-motion` behavior.
 - UI/CSS changes need a manual browser check at desktop and narrow widths.
 
 ## Project memory

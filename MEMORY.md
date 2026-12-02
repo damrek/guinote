@@ -45,11 +45,11 @@ Never task state.
   keeps `seed` null; `newMatch({ seed })` pins, `{ seed: null }` redraws, omitting the
   key keeps the constructor seed. `replayHand()` re-deals the hand from the seed and
   reverts its points while `playing` or `trickEnd`.
-- Classic: `startHand()` runs `exchangeSeven()` before sorting; `singCante(0, points)`
-  is validated by `availableCantes(0)` and `playCard()` calls `autoSingCante()` only
-  for seats 1-3. `sungCantes` is per team, resets each hand and travels in `toState()`
-  (old saves derive it from `cantePoints`); `cloneGame()` must copy `variant`,
-  `cantePoints` and `sungCantes`.
+- Classic: `startHand()` runs `exchangeSeven()` before sorting; `declarePair(0, points)`
+  is validated by `availableDeclarations(0)` and `playCard()` calls `autoDeclarePair()`
+  only for seats 1-3. `declaredCalls` is per team, resets each hand and travels in
+  `toState()` (old saves derive it from the frozen `cantePoints` key); `Game#clone()`
+  copies it with the rest of the state, so a new field needs no second list.
 
 ## AI behavior
 
@@ -63,15 +63,16 @@ Never task state.
   and rolls out with `fastPolicy` on a `cloneGame()`, so the real game is never
   mutated; the seeded bench plays each deal twice so the reparto favours no side.
 - `AI.rankCards(player)` sorts legal cards by heuristic score without noise or rng,
-  and `js/coach.js` (`G.Coach.advise`) explains the human's play with it. It is
+  and `src/engine/coach.js` (`G.Coach.advise`) explains the human's play with it. It is
   DOM-free, never mutates and never consumes rng (asserted), and states only
   provable facts: who wins with each card, points at stake, partner was winning.
 
 ## UI and validation
 
-- `renderer.js` caches every `index.html` id in `renderer.el` (a new node needs markup
+- `ui/renderer.js` caches every `index.html` id in `renderer.el` (a new node needs markup
   plus a cache entry; panels live in the `#sidebar` drawer but are still written by
-  id), builds HTML strings and delegates `data-card-id` / `data-action` clicks.
+  id), builds HTML strings and delegates `data-card-id` / `data-action` clicks; the
+  table, panels and overlays are `Object.assign`ed parts in `ui/renderer-*.js`.
 - Reglas, Opciones and Sala share the `.sheet` window: `.sheet-bar` (title and the
   only close button), then `.sheet-main` = `.sheet-rail` (`.sheet-nav` +
   `.sheet-nav-foot`) + `.sheet-body` (`.sheet-pane`). `G.SheetUI`
@@ -123,13 +124,14 @@ Never task state.
   `coach-on`/`coach-open` on `#felt`; with it visible the ≤700px block lifts the trick
   to `top:38%` (33% expanded). Known limit: wide, short windows (701-1100px wide,
   under ~780px tall) still overlap, because the felt is 520-565px — the original dock.
-- `js/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no files): the
+- `src/ui/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no files): the
   `AudioContext` appears on the first gesture (the sound toggle), cues are wrapped so
   audio cannot break the table, it loads before `ui.js`, and `options.sound` is off.
-- `localStorage`: `guinote.match` (`Game.toState()`/`fromState()`, schema `v: 1`; the
-  read returns null unless the 40-card invariant, phase and seed hold, `boot()`
-  restores it silently with «Partida recuperada», and every play, trick, deal, replay
-  and new match rewrites it), plus `guinote.options`, `guinote.names`, `guinote.rooms`.
+- `localStorage`: `guinote.match` (`toState()`/`fromState()`, schema `v: 1`; the read
+  returns null unless the 40-card invariant, phase and seed hold and `boot()` restores it
+  silently), plus `guinote.options`/`names`/`rooms`. Identifiers are English but every
+  persisted literal is frozen (option values, save keys, card ids, asset names);
+  `toState`/`hydrate` translate at the boundary.
 - The gear dialog (`overlayOptions`, opened by `renderer.openOptions`) persists
   `{fontSize, cardSize, animations, animationSpeed}` in `guinote.options` as
   `data-font-size` / `data-card-size` / `data-anim-speed` on `<html>`: text sizes use
@@ -141,32 +143,30 @@ Never task state.
   the played-pod and wrong-card timeouts, the chips disable with animations off, and
   the 5-second countdown (`autoShrink`) is deliberately not scaled.
 - Seat names are edited inline (Enter or `blur` confirm, Escape cancels) and `G.Names`
-  is the only sanitiser: `clean` trims to 14 characters, flattens spaces and strips
-  `<>`, `initial` feeds the avatar, `apply`/`read` move the map kept in `guinote.names`
-  (`{ "0": "Ana" }`), never inside `guinote.match`; `boot()` and the constructor
-  reapply it after `new Game()` and `fromState()`. `renderer.renderNames()` repaints
-  names, initials and the human's partner, names reaching `innerHTML` go through
-  `escapeHtml`, and the `settled` flag exists because removing the input re-enters
-  `blur`.
+  is the only sanitiser: `clean` trims to 14 characters, flattens spaces, strips `<>`,
+  `initial` feeds the avatar, `apply`/`read` move the map in `guinote.names`, never in
+  `guinote.match`; `boot()` and the constructor reapply it after `new Game()` and
+  `fromState()`. `renderer.renderNames()` repaints names, initials and the partner;
+  names reaching `innerHTML` go through `escapeHtml`, and `settled` guards `blur`.
 - The «La mesa» text cites players through `[data-rule-seat]`, filled by
   `ui.js#renderRuleNames()` from `game.players` at boot, on rename, on restore and on
   every online view: never hardcode Nuria/Bruno/Carla there.
 - `.hand .card.enter` and `.trick-slot .card.enter-*` need
   `animation-fill-mode: backwards`, not `both`: `both` keeps `transform:none` forever
   and kills the hover `--lift`, the selected card and the winning-trick highlight.
-- CSS uses `:root` properties with breakpoints at 1340, 1220, 1100, 860, 700 and 380px:
-  above 700px the drawer is 400px wide, below it a full-width sheet with the actions on
-  a second bar row. Animations honour the toggle and `prefers-reduced-motion`, and
+- CSS is split by area in `css/` (the `index.html` links are the cascade order) and uses
+  `:root` properties with breakpoints at 1340, 1220, 1100, 860, 700 and 380px: above
+  700px the drawer is 400px wide, below it a full-width sheet with the actions on a
+  second bar row. Animations honour the toggle and `prefers-reduced-motion`, and
   `ui.js` boots on `DOMContentLoaded` (`Guinote.app` is the live instance).
-- `node tests/validation.js` runs 80 seeded matches, prints assertion/match/hand/trick
-  counts, and has no test filter; focused checks reuse its `vm` harness and
-  `mulberry32`.
+- `node tests/validation.js` runs 80 seeded matches and has no test filter; focused
+  checks reuse `tools/load-engine.js` and its `mulberry32`.
 
 ## Online (servidor autoritativo)
 
 - `server.js` serves HTTP and the `/ws` WebSocket, `server/rooms.js` holds the rooms,
-  `server/view.js` the per-seat view, and `server/engine.js` evaluates the same six
-  browser modules in a `vm` context, so rules, deal and AI are literally the same.
+  `server/view.js` the per-seat view, and `tools/load-engine.js` evaluates the same
+  six `src/engine` modules in a `vm` context, so rules, deal and AI are literally the same.
   `ws` is the only dependency, server-side only; local play still opens from `file://`.
 - `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
   viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
@@ -175,7 +175,7 @@ Never task state.
   and from the history only `public` draws.
 - `Game.fromView` rebuilds a real `Game`: foreign hands and the stock become
   `null`-filled arrays of the right length, so `hand.length`, `stockRemaining` and
-  `arrastre` stay truthful and `Rules.legalInfo` / `availableCantes` work unduplicated.
+  `stockExhausted` stay truthful and `Rules.legalInfo` / `availableDeclarations` work.
   It shares `Game.hydrate` with `fromState`; names travel in the view, not in the save.
 - `Room.pump()` plays seats without a connected human, closes tricks and advances the
   hand, waiting when the turn belongs to a connected human; `nextHand`/`newMatch`

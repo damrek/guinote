@@ -30,12 +30,12 @@ Tests: `npm test`, `npm run test:server`, `npm run bench`.
 
 ## Tasks
 
-- T1 Layout move + loader paths — S2 — done — commit `refactor: split the codebase into engine, ui, net and shared layers`
-- T2 Shared helpers, single loader, `Game` clone — S3 — pending
-- T3 English identifiers across engine, server, DOM and rule modes — S1 — pending
-- T4 Split renderer and ui modules — S4 — pending
-- T5 CSS split — S5 — pending
-- T6 Docs + full verification — S6, S7 — pending
+- T1 Layout move + loader paths — S2 — done — `bed34a3`
+- T2 Shared helpers, single loader, `Game` clone — S3 — done — `65dc4f8`
+- T3 English identifiers across engine, server, DOM and rule modes — S1 — done — `65dc4f8`
+- T4 Split renderer and ui modules — S4 — done — `b3a02e5`
+- T5 CSS split — S5 — done — `03ade29`
+- T6 Docs + full verification — S6, S7 — done — this commit
 
 ## Log
 
@@ -56,3 +56,24 @@ Tests: `npm test`, `npm run test:server`, `npm run bench`.
 - **L4 (T1):** files moved with `git mv`; `index.html` groups its script tags by layer;
   `tools/load-engine.js` is the single loader; `server/engine.js` removed. `npm test`
   (OK, 80 matches) and `npm run test:server` (OK, 156 checks) pass.
+
+- **L5 (T2+T3):** one `Game#clone()` with a drift test that walks every own field;
+  `src/shared/dom.js` holds the only `escapeHtml`/`byId`; `tools/load-engine.js` is the only
+  loader. Renames: `arrastre` → `stockExhausted`, `cantePoints` → `declarationPoints`,
+  `sungCantes` → `declaredCalls`, `singCante`/`autoSingCante` → `declarePair`/`autoDeclarePair`,
+  `availableCantes` → `availableDeclarations`, variants behind `Game.VARIANTS`, rule modes
+  `overtake`/`trump`/`follow-suit`, DOM ids, `data-pane` values, scoreboard markup. Persisted
+  strings untouched; `toState`/`hydrate` translate `lastHand` at the boundary (test asserts the
+  frozen key survives a round trip). T2 and T3 share one commit because the rename touched every
+  line the clone change touched.
+- **L6 (T4):** `ui/card-art.js`, `ui/sheet.js`, `ui/options.js` (single `accepts()` validator);
+  `Renderer` keeps its state and build, and `renderer-table/panels/overlays.js` add their methods
+  with `Object.assign`. A headless Chrome check through the DevTools protocol clicks Rules,
+  Options, the lobby sheet, the drawer, a size chip and waits for the AI: 21/21 green.
+- **L7 (T5):** `css/` split in six files whose concatenation equals the old stylesheet byte for
+  byte; the same headless check asserts the 520px/460px felt heights and the 62px/56px side pods,
+  so `responsive.css` is proven to load last.
+- **L8 (T6, regression):** the static whitelist in `server.js` still published only `js/`, so the
+  online build 404'd every module. `PUBLIC_DIRS` is now `css/src/assets` and `tests/server.js`
+  pins six cases: `/`, `/src/ui/ui.js`, `/css/base.css`, a card, and 404 for `server/` and
+  `tests/`. Full check: 251472 engine assertions, 162 server checks, bench 75% expert, 21/21 UI.
