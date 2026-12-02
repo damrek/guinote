@@ -21,12 +21,12 @@ Branch: `feat/reglamento-guinote` · Delivery: `ask-on-risk` · Test runner: `no
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2, S5 | inline | done | feature commit |
-| T2 | S3, S4 | inline | done | feature commit |
-| T3 | S5 | inline | done | feature commit |
-| T4 | S5 | inline | done | feature commit |
-| T5 | S5 | inline | done | feature commit |
-| T6 | S6 | inline | done | feature commit |
+| T1 | S1, S2, S5 | inline | done | `3909f52` |
+| T2 | S3, S4 | inline | done | `3909f52` |
+| T3 | S5 | inline | done | `3909f52` |
+| T4 | S5 | inline | done | `3909f52` |
+| T5 | S5 | inline | done | `3909f52` |
+| T6 | S6 | inline | done | `3909f52` |
 
 ## Log
 
