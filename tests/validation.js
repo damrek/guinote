@@ -451,6 +451,21 @@ function assertPublicInfoOnly(game, player) {
   assert(restored.lastHand.declarationPoints[0] === game.lastHand.declarationPoints[0],
     "el resumen recuperado usa el nombre de dominio");
   assert(!("cantePoints" in restored.lastHand), "el resumen recuperado no deja la clave congelada");
+
+  assert(Object.keys(state).join(",") === [
+    "v", "seed", "seedFixed", "matchTarget", "variant", "dealer", "handNumber",
+    "stones", "handsWon", "totalPoints", "matchOver", "phase", "stock", "trumpCard",
+    "trumpSuit", "trumpCardDrawn", "trumpCardDrawnBy", "arrastreAnnounced", "trick",
+    "trickWinner", "turn", "tricksPlayed", "handPoints", "cantePoints", "sungCantes",
+    "lastTrickWinner", "lastTrickTeam", "played", "lastPlay", "playSeq", "log",
+    "logSeq", "lastHand", "players", "history"
+  ].join(","), "las claves del guardado están congeladas");
+  assert(Object.keys(state.players[0]).join(",") === "id,hand,voids,aiLevel",
+    "las claves del jugador están congeladas");
+  assert(Game.VARIANTS.standard === "mesa" && Game.VARIANTS.classic === "clasico",
+    "los valores de variante están congelados");
+  assert(state.variant === Game.VARIANTS.classic,
+    "el guardado escribe la variante congelada");
 }
 
 /* --------------------------------------------------------------------------

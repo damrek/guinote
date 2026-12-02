@@ -187,17 +187,17 @@
 
       /* Side score */
       this.el.scoreboard.innerHTML =
-        '<div class="scoreboard-row us">' +
-          '<div class="scoreboard-team">Nosotros <small>Pareja A</small></div>' +
-          '<div class="scoreboard-stones" id="scoreboardStonesUs"></div>' +
-          '<div class="scoreboard-pts"><b id="scoreboardPointsUs">0</b><small>pts mano</small></div>' +
+        '<div class="hand-score-row us">' +
+          '<div class="hand-score-team">Nosotros <small>Pareja A</small></div>' +
+          '<div class="hand-score-stones" id="scoreboardStonesUs"></div>' +
+          '<div class="hand-score-pts"><b id="scoreboardPointsUs">0</b><small>pts mano</small></div>' +
         "</div>" +
-        '<div class="scoreboard-row them">' +
-          '<div class="scoreboard-team">Rivales <small>Pareja B</small></div>' +
-          '<div class="scoreboard-stones" id="scoreboardStonesThem"></div>' +
-          '<div class="scoreboard-pts"><b id="scoreboardPointsThem">0</b><small>pts mano</small></div>' +
+        '<div class="hand-score-row them">' +
+          '<div class="hand-score-team">Rivales <small>Pareja B</small></div>' +
+          '<div class="hand-score-stones" id="scoreboardStonesThem"></div>' +
+          '<div class="hand-score-pts"><b id="scoreboardPointsThem">0</b><small>pts mano</small></div>' +
         "</div>" +
-        '<div class="scoreboard-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
+        '<div class="hand-score-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
         '<span class="target" id="scoreboardTarget">A ' + game.matchTarget + " piedras</span></div>";
 
       this.el.scoreboardStonesUs = byId("scoreboardStonesUs");

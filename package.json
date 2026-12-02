@@ -5,7 +5,7 @@
   "description": "Guiñote aragonés en JavaScript vanilla: mesa local sin dependencias y mesa online autoritativa",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/validation.js",
+    "test": "node tests/layout.js && node tests/validation.js",
     "test:server": "node tests/server.js",
     "bench": "node tests/ai-levels.js"
   },

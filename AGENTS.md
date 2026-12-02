@@ -10,7 +10,8 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
   server needed for the local table).
 - Run online: `npm install` once (the only dependency is `ws`, server-side) and `npm start`
   (defaults to `http://localhost:8787`; `PORT=3000`, `HOST=127.0.0.1` to listen locally only).
-- Check: `npm test` (or `node tests/validation.js`): 80 seeded AI-vs-AI matches; must end with `OK ...`.
+- Check: `npm test`: `tests/layout.js` (cascade order and the two score blocks) and then
+  `tests/validation.js` (80 seeded AI-vs-AI matches); both must end with `OK ...`.
 - Server check: `npm run test:server` (or `node tests/server.js`): rooms, per-seat filtering,
   reconnect, kick, a full hand and one real WebSocket flow.
 - Bench: `npm run bench [pares]` (or `node tests/ai-levels.js`): seeded experto-vs-normal

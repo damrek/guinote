@@ -35,7 +35,7 @@ Tests: `npm test`, `npm run test:server`, `npm run bench`.
 - T3 English identifiers across engine, server, DOM and rule modes — S1 — done — `65dc4f8`
 - T4 Split renderer and ui modules — S4 — done — `b3a02e5`
 - T5 CSS split — S5 — done — `03ade29`
-- T6 Docs + full verification — S6, S7 — done — this commit
+- T7 Independent verification fix: drawer score class — S5, S6 — done — this commit
 
 ## Log
 
@@ -77,3 +77,12 @@ Tests: `npm test`, `npm run test:server`, `npm run bench`.
   online build 404'd every module. `PUBLIC_DIRS` is now `css/src/assets` and `tests/server.js`
   pins six cases: `/`, `/src/ui/ui.js`, `/css/base.css`, a card, and 404 for `server/` and
   `tests/`. Full check: 251472 engine assertions, 162 server checks, bench 75% expert, 21/21 UI.
+
+- **L9 (verifier finding, fixed):** the `.tanteo` → `.scoreboard` rename collided with the
+  top-bar `.scoreboard` that already existed, so the header lost its gap/padding and the drawer
+  gained the header's border, gradient and min-width. The drawer family is now `hand-score-*`
+  (`#scoreboard` id unchanged). `tests/layout.js` pins the stylesheet order, the absence of
+  `@import` and that the two score blocks share no class; it runs first in `npm test`.
+  `tests/validation.js` also pins the exact frozen key list of `toState()`.
+  Re-verified: 19 layout checks, 251476 engine assertions, 162 server checks, 23/23 headless UI
+  checks (including both score boxes at their baseline measurements).

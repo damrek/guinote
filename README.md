@@ -115,7 +115,7 @@ archivos, sin servidor.
 ## Validación
 
 ```bash
-npm test              # motor: 80 partidas sembradas IA vs IA
+npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
 npm run test:server   # salas, filtrado y reconexión (requiere npm install)
 npm run bench         # enfrentamiento sembrado experto vs normal
 ```
