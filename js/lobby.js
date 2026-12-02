@@ -47,7 +47,6 @@
       this.el = {
         overlay: byId("overlayLobby"),
         modal: byId("lobbyModal"),
-        close: byId("lobbyClose"),
         closeTop: byId("lobbyCloseTop"),
         start: byId("lobbyStart"),
         room: byId("lobbyRoom"),
@@ -65,7 +64,8 @@
         ready: byId("lobbyReady"),
         startButton: byId("lobbyStartBtn"),
         leave: byId("lobbyLeave"),
-        hint: byId("lobbyHint")
+        hint: byId("lobbyHint"),
+        empty: byId("lobbyEmpty")
       };
 
       this.bind();
@@ -91,8 +91,12 @@
           }
         });
       }
-      if (this.el.close) this.el.close.addEventListener("click", () => this.hide());
+      if (G.SheetUI) G.SheetUI.init(this.el.modal);
       if (this.el.closeTop) this.el.closeTop.addEventListener("click", () => this.hide());
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        if (this.el.overlay && this.el.overlay.classList.contains("open")) this.hide();
+      });
       if (this.el.overlay) {
         this.el.overlay.addEventListener("click", (event) => {
           if (event.target === this.el.overlay) this.hide();
@@ -128,6 +132,7 @@
       this.setNickDefault();
       this.el.overlay.classList.add("open");
       this.el.overlay.setAttribute("aria-hidden", "false");
+      this.showSection(this.room ? "sala" : "entrar");
       if (!G.Net.canConnect()) {
         this.renderOffline();
         return;
@@ -138,6 +143,11 @@
         const target = this.room ? this.el.modal : this.el.nick;
         if (target) target.focus({ preventScroll: true });
       }, 40);
+    }
+
+    /** Cambia de sección en la ventana de la sala. */
+    showSection(name) {
+      if (G.SheetUI) G.SheetUI.select(this.el.modal, name);
     }
 
     clearOffline() {
@@ -248,6 +258,7 @@
           saveRoomToken(message.code, message.token);
           if (this.el.start) this.el.start.hidden = true;
           if (this.el.room) this.el.room.hidden = false;
+          this.showSection("sala");
           if (message.rejoined) {
             this.app.notify("De vuelta en la mesa", "Sala " + message.code + ".", "us", 2400);
           }
@@ -308,6 +319,7 @@
       }
       if (this.el.start) this.el.start.hidden = true;
       if (this.el.room) this.el.room.hidden = false;
+      if (this.el.empty) this.el.empty.hidden = true;
 
       if (this.el.seats) {
         this.el.seats.innerHTML = room.seats.map((seat) => {
@@ -425,6 +437,8 @@
       }
       if (this.el.room) this.el.room.hidden = true;
       if (this.el.start) this.el.start.hidden = false;
+      if (this.el.empty) this.el.empty.hidden = false;
+      this.showSection("entrar");
       if (this.el.status) this.el.status.textContent = "Sin sala";
       if (!silent) {
         this.app.leaveOnline();

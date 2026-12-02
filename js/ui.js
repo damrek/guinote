@@ -12,17 +12,6 @@
   const NAMES_KEY = "guinote.names";
   const FONT_SIZES = ["pequena", "normal", "grande", "muy-grande"];
   const CARD_SIZES = ["normal", "grande", "muy-grande"];
-  const FONT_LABELS = {
-    pequena: "Pequeña",
-    normal: "Normal",
-    grande: "Grande",
-    "muy-grande": "Muy grande"
-  };
-  const CARD_LABELS = {
-    normal: "Normal",
-    grande: "Grandes",
-    "muy-grande": "Muy grandes"
-  };
   const ANIMATION_SPEEDS = ["lenta", "normal", "rapida", "muy-rapida"];
   const ANIMATION_TIME = {
     lenta: 1.4,
@@ -30,23 +19,8 @@
     rapida: 0.7,
     "muy-rapida": 0.45
   };
-  const ANIMATION_LABELS = {
-    lenta: "Lenta",
-    normal: "Normal",
-    rapida: "Rápida",
-    "muy-rapida": "Muy rápida"
-  };
   const AI_LEVELS = ["facil", "normal", "experto"];
-  const AI_LEVEL_LABELS = {
-    facil: "Fácil",
-    normal: "Normal",
-    experto: "Experto"
-  };
   const VARIANTS = ["mesa", "clasico"];
-  const VARIANT_LABELS = {
-    mesa: "Mesa 130",
-    clasico: "Clásica"
-  };
 
   const TIMING = {
     overlayPoll: 180,
@@ -739,11 +713,6 @@
         button.setAttribute("aria-pressed", String(button.dataset.size === this.options.cardSize));
       });
 
-      const fontValue = document.getElementById("fontSizeValue");
-      if (fontValue) fontValue.textContent = FONT_LABELS[this.options.fontSize];
-      const cardValue = document.getElementById("cardSizeValue");
-      if (cardValue) cardValue.textContent = CARD_LABELS[this.options.cardSize];
-
       const button = document.getElementById("btnOptionsAnimations");
       if (button) {
         button.classList.toggle("off", !this.options.animations);
@@ -757,8 +726,6 @@
         chip.setAttribute("aria-pressed", String(chip.dataset.speed === this.options.animationSpeed));
         chip.disabled = !this.options.animations;
       });
-      const speedValue = document.getElementById("animationSpeedValue");
-      if (speedValue) speedValue.textContent = ANIMATION_LABELS[this.options.animationSpeed];
       const speedHint = document.getElementById("animationSpeedHint");
       if (speedHint) speedHint.hidden = this.options.animations;
 
@@ -766,24 +733,13 @@
       if (seedInput && document.activeElement !== seedInput) {
         seedInput.value = this.options.seed == null ? "" : String(this.options.seed);
       }
-      const seedOptionValue = document.getElementById("seedOptionValue");
-      if (seedOptionValue) {
-        seedOptionValue.textContent = this.options.seed == null
-          ? "Aleatoria"
-          : String(this.options.seed);
-      }
-
       document.querySelectorAll("#aiLevelOptions .option-chip").forEach((chip) => {
         chip.setAttribute("aria-pressed", String(chip.dataset.level === this.options.aiLevel));
       });
-      const aiLevelValue = document.getElementById("aiLevelValue");
-      if (aiLevelValue) aiLevelValue.textContent = AI_LEVEL_LABELS[this.options.aiLevel];
 
       document.querySelectorAll("#variantOptions .option-chip").forEach((chip) => {
         chip.setAttribute("aria-pressed", String(chip.dataset.variant === this.options.variant));
       });
-      const variantValue = document.getElementById("variantValue");
-      if (variantValue) variantValue.textContent = VARIANT_LABELS[this.options.variant];
 
       const soundButton = document.getElementById("btnOptionsSound");
       if (soundButton) {

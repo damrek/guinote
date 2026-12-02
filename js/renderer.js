@@ -18,6 +18,61 @@
   };
 
   /* ------------------------------------------------------------------------
+     Ventanas con barra lateral (reglas, opciones y sala)
+     En escritorio la barra cambia de panel; en pantallas estrechas los paneles
+     se pliegan como acordeón, así que el mismo estado sirve para los dos.
+     ------------------------------------------------------------------------ */
+  const SHEET_MOBILE = "(max-width: 760px)";
+
+  function sheetMobile() {
+    return window.matchMedia(SHEET_MOBILE).matches;
+  }
+
+  function defaultSheetPane(root) {
+    const item = root.querySelector(".sheet-nav-item");
+    return item ? item.dataset.pane : null;
+  }
+
+  function currentSheetPane(root) {
+    const open = root.querySelector(".sheet-pane.is-open");
+    return open ? open.dataset.pane : null;
+  }
+
+  function selectSheetPane(root, name) {
+    if (!root) return null;
+    const mobile = sheetMobile();
+    const target = name || defaultSheetPane(root);
+    root.querySelectorAll(".sheet-nav-item").forEach((item) => {
+      const active = item.dataset.pane === target;
+      item.setAttribute("aria-expanded", String(active));
+      if (active) item.setAttribute("aria-current", "true");
+      else item.removeAttribute("aria-current");
+    });
+    root.querySelectorAll(".sheet-pane").forEach((pane) => {
+      pane.classList.toggle("is-open", pane.dataset.pane === target);
+    });
+    const body = root.querySelector(".sheet-body");
+    if (body && !mobile) body.scrollTop = 0;
+    return target;
+  }
+
+  function initSheet(root) {
+    if (!root) return;
+    selectSheetPane(root, currentSheetPane(root) || defaultSheetPane(root));
+    root.addEventListener("click", (event) => {
+      const item = event.target.closest(".sheet-nav-item");
+      if (!item) return;
+      selectSheetPane(root, item.dataset.pane);
+    });
+    const mq = window.matchMedia(SHEET_MOBILE);
+    const onChange = () => {
+      selectSheetPane(root, currentSheetPane(root) || defaultSheetPane(root));
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  }
+
+  /* ------------------------------------------------------------------------
      Dibujo de naipes
      ------------------------------------------------------------------------ */
 
@@ -164,16 +219,17 @@
         autoNextText: byId("autoNextText"),
         confetti: byId("confetti"),
         overlayRules: byId("overlayRules"),
-        rulesClose: byId("rulesClose"),
+        rulesModal: byId("rulesModal"),
         rulesCloseTop: byId("rulesCloseTop"),
         overlayOptions: byId("overlayOptions"),
         optionsModal: byId("optionsModal"),
-        optionsClose: byId("optionsClose"),
         optionsCloseTop: byId("optionsCloseTop")
       };
 
       this.buildBase();
       this.bindModalEvents();
+      initSheet(this.el.rulesModal);
+      initSheet(this.el.optionsModal);
 
       this.el.humanHand.addEventListener("click", (event) => {
         const button = event.target.closest("[data-card-id]");
@@ -286,13 +342,11 @@
         if (event.target === this.el.overlayConfirm) this.closeConfirm();
       });
 
-      this.el.rulesClose.addEventListener("click", () => this.closeRules());
       this.el.rulesCloseTop.addEventListener("click", () => this.closeRules());
       this.el.overlayRules.addEventListener("click", (event) => {
         if (event.target === this.el.overlayRules) this.closeRules();
       });
 
-      this.el.optionsClose.addEventListener("click", () => this.closeOptions());
       this.el.optionsCloseTop.addEventListener("click", () => this.closeOptions());
       this.el.overlayOptions.addEventListener("click", (event) => {
         if (event.target === this.el.overlayOptions) this.closeOptions();
@@ -1035,8 +1089,12 @@
     }
 
     openRules() {
-      const modal = byId("rulesModal");
-      if (modal) modal.scrollTop = 0;
+      const modal = this.el.rulesModal;
+      if (modal) {
+        selectSheetPane(modal, currentSheetPane(modal) || defaultSheetPane(modal));
+        const body = modal.querySelector(".sheet-body");
+        if (body) body.scrollTop = 0;
+      }
       this.openOverlay(this.el.overlayRules, modal);
     }
 
@@ -1045,8 +1103,13 @@
     }
 
     openOptions() {
-      if (this.el.optionsModal) this.el.optionsModal.scrollTop = 0;
-      this.openOverlay(this.el.overlayOptions, this.el.optionsModal);
+      const modal = this.el.optionsModal;
+      if (modal) {
+        selectSheetPane(modal, currentSheetPane(modal) || defaultSheetPane(modal));
+        const body = modal.querySelector(".sheet-body");
+        if (body) body.scrollTop = 0;
+      }
+      this.openOverlay(this.el.overlayOptions, modal);
     }
 
     closeOptions() {
@@ -1195,7 +1258,7 @@
       if (!overlay) return;
       const focusables = Array.from(overlay.querySelectorAll(
         'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      ));
+      )).filter((element) => element.getClientRects().length > 0);
       if (focusables.length === 0) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -1211,5 +1274,6 @@
   }
 
   G.Renderer = Renderer;
+  G.SheetUI = { init: initSheet, select: selectSheetPane, current: currentSheetPane };
   G.CardArt = { cardFaceHTML, cardHTML, cardBackHTML, chipHTML };
 })(window.Guinote = window.Guinote || {});
