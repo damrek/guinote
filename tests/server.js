@@ -1,6 +1,6 @@
 /* ==========================================================================
-   tests/server.js · Comprobaciones del modo online
-   Uso: node tests/server.js   (o npm run test:server)
+   tests/server.js · Checks for online mode
+   Usage: node tests/server.js   (or npm run test:server)
    ========================================================================== */
 "use strict";
 
@@ -38,7 +38,7 @@ function fakeSocket() {
   };
 }
 
-/** Todas las cartas que aparecen en un JSON (`oros-3`, `copas-10`...). */
+/** Every card that appears in a JSON (`oros-3`, `copas-10`...). */
 function cardsIn(value) {
   const found = new Set();
   const text = JSON.stringify(value);
@@ -68,7 +68,7 @@ function seedGame() {
 }
 
 /* --------------------------------------------------------------------------
-   1. La vista de cada asiento no filtra cartas ajenas
+   1. The view of each seat does not leak foreign cards
    -------------------------------------------------------------------------- */
 {
   const game = seedGame();
@@ -100,7 +100,7 @@ function seedGame() {
 }
 
 /* --------------------------------------------------------------------------
-   2. Equipo y marcador girados para un asiento impar
+   2. Team and scoreboard rotated for an odd seat
    -------------------------------------------------------------------------- */
 {
   const game = seedGame();
@@ -118,7 +118,7 @@ function seedGame() {
 }
 
 /* --------------------------------------------------------------------------
-   3. Sala: asientos, listo, chat, expulsión y arranque
+   3. Room: seats, ready, chat, kick and start
    -------------------------------------------------------------------------- */
 async function roomFlow() {
   const registry = new RoomRegistry({ G });
@@ -165,7 +165,7 @@ async function roomFlow() {
   assert(room.game.players[2].name && room.game.players[2].name.length > 0,
     "los asientos con IA conservan su nombre");
 
-  // Jugar una carta legal: la primera de la mano del asiento que empieza.
+  // Play a legal card: the first one in the leading seat's hand.
   const firstTurn = room.game.turn;
   const seat = firstTurn;
   const cardId = room.game.players[seat].hand[0].id;
@@ -176,18 +176,18 @@ async function roomFlow() {
   assert(room.play(seat, cardId).ok, "la carta legal se acepta");
   assert(a.last("state").view.players[0].hand.length === 5, "la mano se actualiza");
 
-  // El otro humano también tiene que jugar antes de que actúe la IA.
+  // The other human also has to play before the AI acts.
   const second = room.game.turn;
   assert(second === 1, "después del 0 le toca al 1");
   const secondCard = room.game.ai.choose(room.game.players[1]).id;
   assert(room.play(1, secondCard).ok, "el segundo humano juega");
 
-  // La IA cubre los asientos libres hasta cerrar la baza.
+  // The AI covers the free seats until the trick is closed.
   await wait(80);
   assert(room.game.tricksPlayed >= 1, "la IA juega los asientos vacíos");
   assert(room.game.history.length >= 1, "la baza se cierra sola");
 
-  // Expulsión: el asiento queda libre y el socket recibe el aviso.
+  // Kick: the seat is freed and the socket receives the notice.
   assert(!room.kick(1, 0).ok, "solo el anfitrión puede expulsar");
   assert(room.kick(0, 1).ok, "el anfitrión expulsa al asiento 1");
   assert(b.last("kicked") !== null, "el expulsado recibe el aviso");
@@ -197,7 +197,7 @@ async function roomFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   4. Una mano completa y el paso a la siguiente
+   4. A full hand and the move to the next one
    -------------------------------------------------------------------------- */
 async function fullHandFlow() {
   const room = makeRoom({ delays: { ai: 0, trick: 0, hand: 60000 } });
@@ -231,7 +231,7 @@ async function fullHandFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   5. Reconexión con token: mismo asiento y misma mano
+   5. Reconnection with a token: same seat and same hand
    -------------------------------------------------------------------------- */
 {
   const room = makeRoom();
@@ -251,7 +251,7 @@ async function fullHandFlow() {
     "al volver se conserva la mano");
   assert(room.seats[0].socket === second && room.seats[0].connected, "el asiento vuelve a estar conectado");
 
-  // El cierre del socket viejo no debe soltar el nuevo.
+  // Closing the old socket must not release the new one.
   room.leave(0, first);
   assert(room.seats[0].socket === second && room.seats[0].connected,
     "un cierre atrasado no desconecta la reconexión");
@@ -261,7 +261,7 @@ async function fullHandFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   6. Servidor HTTP + WebSocket de verdad
+   6. Real HTTP server + WebSocket
    -------------------------------------------------------------------------- */
 async function websocketFlow() {
   const app = createServer({ engine: G });
@@ -316,7 +316,7 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   7. Sala llena y errores del protocolo
+   7. Full room and protocol errors
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });

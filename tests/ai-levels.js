@@ -1,8 +1,8 @@
 /* ==========================================================================
-   tests/ai-levels.js · Enfrentamiento sembrado entre niveles de la IA
-   Uso: node tests/ai-levels.js [pares]
-   Cada par juega las MISMAS manos dos veces, cambiando el nivel de cada pareja,
-   así el reparto no favorece a nadie.
+   tests/ai-levels.js · Seeded head-to-head between AI levels
+   Usage: node tests/ai-levels.js [pairs]
+   Each pair plays the SAME hands twice, switching each team's level,
+   so the deal never favors a side.
    ========================================================================== */
 "use strict";
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   renderer.js · Dibujo de naipes y actualización de la interfaz
+   renderer.js · Card drawing and interface updates
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -18,9 +18,9 @@
   };
 
   /* ------------------------------------------------------------------------
-     Ventanas con barra lateral (reglas, opciones y sala)
-     En escritorio la barra cambia de panel; en pantallas estrechas los paneles
-     se pliegan como acordeón, así que el mismo estado sirve para los dos.
+     Windows with a side rail (rules, options and room)
+     On desktop the rail switches panes; on narrow screens the panes
+     fold as an accordion, so the same state serves both.
      ------------------------------------------------------------------------ */
   const SHEET_MOBILE = "(max-width: 760px)";
 
@@ -73,7 +73,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Dibujo de naipes
+     Card drawing
      ------------------------------------------------------------------------ */
 
   function suitIcon(suit, extraClass) {
@@ -81,7 +81,7 @@
       '<use href="#sym-' + suit + '"></use></svg>';
   }
 
-  /* Baraja real: cada naipe es un recorte de assets/cards/<palo>-<rango>.png. */
+  /* Real deck: every card is a crop of assets/cards/<suit>-<rank>.png. */
   function cardFaceHTML(card) {
     return '<div class="card-skin">' +
       '<img class="card-img" src="assets/cards/' + card.id + '.png" width="208" height="319"' +
@@ -123,7 +123,7 @@
   }
 
   /**
-   * Pinta las piedras y las anuncia: el color por sí solo no dice el marcador.
+   * Paints the stones and announces them: color alone does not convey the score.
    */
   function setStones(el, count, total) {
     if (!el) return;
@@ -139,7 +139,7 @@
 
   const byId = (id) => document.getElementById(id);
 
-  /** Los nombres los escribe el usuario: se escapan siempre antes de pintar. */
+  /** Names are typed by the user: they are always escaped before painting. */
   function escapeHtml(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
@@ -244,12 +244,12 @@
     }
 
     /* ---------------------------------------------------------------------
-       Construcción inicial
+       Initial construction
        --------------------------------------------------------------------- */
     buildBase() {
       const game = this.game;
 
-      /* Asientos rivales */
+      /* Rival seats */
       for (const player of game.players) {
         if (player.isHuman) continue;
         const isSide = player.seat === "left" || player.seat === "right";
@@ -278,7 +278,7 @@
         if (target) target.appendChild(pod);
       }
 
-      /* Jugador humano */
+      /* Human player */
       const human = game.players[0];
       const partner = game.players[human.partnerId];
       this.el.humanBar.innerHTML =
@@ -300,11 +300,11 @@
       this.el.humanHint = byId("humanHint");
       this.el.humanCountNum = byId("humanCountNum");
 
-      /* Marcador de piedras */
+      /* Stone scoreboard */
       setStones(this.el.stonesUs, 0, game.matchTarget);
       setStones(this.el.stonesThem, 0, game.matchTarget);
 
-      /* Tanteo lateral */
+      /* Side score */
       this.el.tanteo.innerHTML =
         '<div class="tanteo-row us">' +
           '<div class="tanteo-team">Nosotros <small>Pareja A</small></div>' +
@@ -326,7 +326,7 @@
       this.el.totalUs = byId("totalUs");
       this.el.totalThem = byId("totalThem");
 
-      /* Etiqueta central de la baza */
+      /* Central trick label */
       this.el.trickArea.innerHTML = '<div class="trick-center" id="trickCenter">Baza</div>';
       this.trickCenter = byId("trickCenter");
     }
@@ -375,7 +375,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Render principal
+       Main render
        --------------------------------------------------------------------- */
     render(game) {
       this.game = game || this.game;
@@ -393,9 +393,9 @@
     }
 
     /* ---------------------------------------------------------------------
-       Nombres editables
+       Editable names
        --------------------------------------------------------------------- */
-    /** Repinta los nombres y las iniciales sin tocar el resto de la mesa. */
+    /** Repaints the names and initials without touching the rest of the table. */
     renderNames() {
       const game = this.game;
       if (!game || !Array.isArray(game.players)) return;
@@ -420,7 +420,7 @@
       }
     }
 
-    /** Convierte el nombre pulsado en un campo de texto; guarda al confirmar. */
+    /** Turns the clicked name into a text field; saves on confirm. */
     editName(playerId) {
       const player = this.game.players[playerId];
       const button = document.querySelector('[data-name-seat="' + playerId + '"]');
@@ -595,7 +595,7 @@
       const previous = this.prevHandIds;
       const current = new Set(hand.map((card) => card.id));
 
-      // Reemplazar el innerHTML destruye el foco: recuerda dónde estaba para devolverlo.
+      // Replacing the innerHTML destroys focus: remember where it was to restore it.
       const active = document.activeElement;
       const focusedCardId =
         active && active.dataset && this.el.humanHand.contains(active)
@@ -637,8 +637,8 @@
     }
 
     /**
-     * Chips sobre la mano: el lado de los triunfos y los cantes que el humano
-     * puede declarar en este momento. Delegan en ui.js por `data-action`.
+     * Chips above the hand: the trump side and the cantes the human
+     * can declare right now. They delegate to ui.js through `data-action`.
      */
     renderHandTools(game) {
       const player = game.players[0];
@@ -676,7 +676,7 @@
       this.el.handTools.innerHTML = parts.join("");
     }
 
-    /** Preferencia del humano: triunfos a la izquierda o a la derecha. */
+    /** Human preference: trumps on the left or on the right. */
     setHandOrder(order) {
       const next = order === "right" ? "right" : "left";
       if (next === this.handOrder) return;
@@ -685,7 +685,7 @@
       this.toolsSig = "";
     }
 
-    /** Devuelve el foco a la mano tras repintarla, sin saltos de scroll. */
+    /** Returns focus to the hand after repainting it, without scroll jumps. */
     restoreHandFocus(cardId) {
       const same = this.el.humanHand.querySelector('[data-card-id="' + cardId + '"]');
       const target = same ||
@@ -990,7 +990,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Avisos y animaciones
+       Notices and animations
        --------------------------------------------------------------------- */
     showToast(main, sub, tone, duration) {
       if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -1046,7 +1046,7 @@
       this.hideToast();
     }
 
-    /** Fuerza a repintar el registro en la próxima llamada a renderLog. */
+    /** Forces the log to repaint on the next call to renderLog. */
     invalidateLog() {
       this.logSig = "";
     }
@@ -1057,7 +1057,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Modales
+       Modals
        --------------------------------------------------------------------- */
     openOverlay(overlay, focusTarget) {
       this.lastFocus = document.activeElement;
@@ -1223,7 +1223,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Entrenador
+       Coach
        --------------------------------------------------------------------- */
     setCoachVisible(on) {
       if (!this.el.coachPanel) return;
@@ -1252,7 +1252,7 @@
       ].find((overlay) => overlay.classList.contains("open")) || null;
     }
 
-    /** Mantiene Tab y Mayús+Tab dentro del diálogo abierto. */
+    /** Keeps Tab and Shift+Tab inside the open dialog. */
     trapFocus(event) {
       const overlay = this.activeOverlay();
       if (!overlay) return;

@@ -1,9 +1,9 @@
 /* ==========================================================================
-   lobby.js · Sala de espera: crear o entrar, asientos, listo y chat
+   lobby.js · Waiting room: create or join, seats, ready and chat
    ==========================================================================
-   Habla con `Net` y con la UI: cuando llega un estado de partida se lo pasa a
-   `app.onOnlineState`, y cuando la sala cambia repinta la lista de asientos.
-   Los tokens de reconexión viven en localStorage por código de sala.
+   It talks to `Net` and to the UI: when a match state arrives it hands it to
+   `app.onOnlineState`, and when the room changes it repaints the seat list.
+   Reconnection tokens live in localStorage keyed by room code.
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -29,7 +29,7 @@
       else delete tokens[code];
       window.localStorage.setItem(ROOMS_KEY, JSON.stringify(tokens));
     } catch (error) {
-      /* sin almacenamiento la reconexión no sobrevive a la recarga */
+      /* without storage reconnection does not survive a reload */
     }
   }
 
@@ -125,7 +125,7 @@
       }
     }
 
-    /* --------------------------- apertura ---------------------------------- */
+    /* --------------------------- opening ----------------------------------- */
 
     show() {
       if (!this.el.overlay) return;
@@ -145,7 +145,7 @@
       }, 40);
     }
 
-    /** Cambia de sección en la ventana de la sala. */
+    /** Switches section in the room window. */
     showSection(name) {
       if (G.SheetUI) G.SheetUI.select(this.el.modal, name);
     }
@@ -176,7 +176,7 @@
       if (this.el.join) this.el.join.disabled = true;
     }
 
-    /* --------------------------- conexión ---------------------------------- */
+    /* --------------------------- connection -------------------------------- */
 
     connect(code, auto) {
       this.code = String(code || "").toUpperCase();
@@ -244,7 +244,7 @@
       this.connect(code, false);
     }
 
-    /* ---------------------------- mensajes --------------------------------- */
+    /* ---------------------------- messages --------------------------------- */
 
     onMessage(message) {
       if (!message || !message.t) return;
@@ -302,7 +302,7 @@
       }
     }
 
-    /* ----------------------------- pintura --------------------------------- */
+    /* ----------------------------- painting -------------------------------- */
 
     renderRoom() {
       const room = this.room;
@@ -397,7 +397,7 @@
       }
     }
 
-    /* ---------------------------- acciones --------------------------------- */
+    /* ---------------------------- actions ---------------------------------- */
 
     send(message) {
       if (!this.net || !this.net.send(message)) {

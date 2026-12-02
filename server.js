@@ -1,14 +1,14 @@
 /* ==========================================================================
-   server.js · Servidor autoritativo y estático de guiñote
+   server.js · Authoritative and static guiñote server
    ==========================================================================
-   Uso:  npm start            (http://localhost:8787)
-         PORT=3000 npm start
-         HOST=127.0.0.1 npm start   solo esta máquina; por defecto escucha en
-                                    toda la red local para jugar en LAN.
+   Usage:  npm start            (http://localhost:8787)
+           PORT=3000 npm start
+           HOST=127.0.0.1 npm start   this machine only; by default it listens on
+                                      the whole local network to play on a LAN.
 
-   Sirve el juego (index.html, css, js, assets) y el mismo puerto atiende el
-   WebSocket de las salas en /ws. El estado de la partida vive aquí: el
-   navegador solo recibe la vista de su asiento.
+   It serves the game (index.html, css, js, assets) and the same port handles the
+   rooms' WebSocket at /ws. The match state lives here: the
+   browser only receives the view of its seat.
    ========================================================================== */
 "use strict";
 
@@ -38,7 +38,7 @@ const MIME = {
   ".woff2": "font/woff2"
 };
 
-/* Solo se publica lo que el juego necesita; nunca server/, tests/ ni .git. */
+/* Only what the game needs is published; never server/, tests/ or .git. */
 const PUBLIC_DIRS = ["css", "js", "assets"];
 const PUBLIC_FILES = ["index.html", "favicon.ico"];
 
@@ -84,7 +84,7 @@ function sendJson(socket, message) {
   try {
     socket.send(JSON.stringify(message));
   } catch (error) {
-    /* socket roto: se encargará el evento close */
+    /* broken socket: the close event will handle it */
   }
 }
 
@@ -99,14 +99,14 @@ function createServer(options = {}) {
 
   wss.on("connection", (ws) => {
     const session = { room: null, seat: null };
-    /* Adaptador: las salas hablan en objetos y aquí se serializa a JSON. */
+    /* Adapter: rooms speak in objects and here they are serialized to JSON. */
     const link = {
       send: (message) => sendJson(ws, message),
       close: () => {
         try {
           ws.close();
         } catch (error) {
-          /* ya cerrado */
+          /* already closed */
         }
       }
     };
@@ -201,7 +201,7 @@ function createServer(options = {}) {
       }
     });
     ws.on("error", () => {
-      /* un cliente roto no debe tumbar la sala */
+      /* a broken client must not bring the room down */
     });
   });
 
@@ -224,7 +224,7 @@ function createServer(options = {}) {
           try {
             client.terminate();
           } catch (error) {
-            /* nada */
+            /* nothing */
           }
         }
       });

@@ -1,9 +1,9 @@
 /* ==========================================================================
-   coach.js · Modo aprendiz: qué habría jugado el entrenador y por qué
+   coach.js · Apprentice mode: what the coach would have played and why
    ==========================================================================
-   No inventa nada: usa el ranking heurístico de la IA (sin ruido) y explica
-   la diferencia con hechos comprobables de la mesa (quién gana la baza, qué
-   puntos había, si la pareja iba ganando). No toca la partida.
+   It invents nothing: it uses the AI heuristic ranking (noise-free) and explains
+   the difference with checkable facts from the table (who wins the trick, what
+   points were at stake, whether the partner was winning). It never touches the game.
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -11,7 +11,7 @@
   const Rules = G.Rules;
   const Scoring = G.Scoring;
 
-  /* Cómo quedaría la baza si el jugador añadiera `card`, y cuánto valdría. */
+  /* How the trick would look if the player added `card`, and what it would be worth. */
   function projection(game, player, card) {
     const after = game.trick.concat([{ playerId: player.id, card }]);
     const winner = Rules.bestPlay(after, game.trumpSuit);
@@ -26,8 +26,8 @@
 
   class Coach {
     /**
-     * Devuelve { same, played, best, gap, headline, reasons } o null si no
-     * hay jugadas legales. `gap` es cuánto puntuaba más la mejor carta.
+     * Returns { same, played, best, gap, headline, reasons } or null when there
+     * are no legal plays. `gap` is how much more the best card scored.
      */
     static advise(game, player, played) {
       const ranked = game.ai.rankCards(player);

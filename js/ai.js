@@ -1,14 +1,14 @@
 /* ==========================================================================
-   ai.js · Inteligencia artificial de los tres jugadores automáticos
+   ai.js · Artificial intelligence for the three automatic players
    ==========================================================================
-   La IA SOLO utiliza información pública o propia:
-     · sus cartas,
-     · la carta de triunfo descubierta y quién la robó,
-     · todas las cartas jugadas,
-     · el tamaño de las manos y del mazo,
-     · los palos de los que un jugador ha demostrado estar vacío
-       (solo se deduce en la fase de arrastre, donde es obligatorio asistir).
-   Nunca lee las manos de los demás jugadores ni el contenido oculto del mazo.
+   The AI uses ONLY public or its own information:
+     · its cards,
+     · the face-up trump card and who drew it,
+     · every played card,
+     · the hand and stock sizes,
+     · the suits a player has been proven void in
+       (only inferred during arrastre, where following suit is mandatory).
+   It never reads the other players' hands or the hidden stock.
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -16,20 +16,20 @@
   const Rules = G.Rules;
   const LAST_TRICK_BONUS = G.Scoring.LAST_TRICK_BONUS;
 
-  /* Ruido mínimo en la puntuación: evita jugadas idénticas y hace la mesa menos robótica. */
+  /* Minimal scoring noise: it avoids identical plays and makes the table less robotic. */
   const DECISION_NOISE = 0.11;
 
-  /* Con 4 cartas en el mazo se reparte la última baza de la fase libre. */
+  /* With 4 cards left in the stock the last trick of the free phase is dealt. */
   const LAST_FREE_PHASE_DRAW = 4;
 
-  /* Nivel experto: manos muestreadas por decisión y techo de jugadas simuladas. */
+  /* Expert level: hands sampled per decision and a cap on simulated plays. */
   const MC_SAMPLES = 6;
   const MC_ROLLOUT_LIMIT = 120;
 
   /**
-   * Copia profunda mínima de la partida para simular sin tocar la real.
-   * Reutiliza el prototipo de Game, así que las consultas y playCard siguen
-   * funcionando igual que en la mesa.
+   * Minimal deep copy of the match to simulate without touching the real one.
+   * It reuses the Game prototype, so the queries and playCard keep
+   * working just like on the table.
    */
   function cloneGame(source) {
     const copy = Object.create(G.Game.prototype);
@@ -96,9 +96,9 @@
   }
 
   /**
-   * Política rápida para las simulaciones: suelta fuerza y puntos, y evita
-   * salir de triunfo. La misma para todos los candidatos, así que comparar
-   * medias sigue siendo válido aunque no sea óptima.
+   * Fast policy for simulations: sheds strength and points, and avoids
+   * leading trump. It is the same for every candidate, so comparing
+   * averages stays valid even though it is not optimal.
    */
   function fastPolicy(game, player) {
     const legal = Rules.legalCards(game, player);
@@ -118,7 +118,7 @@
     return best;
   }
 
-  /** Termina la mano simulada y devuelve los puntos de cada pareja. */
+  /** Ends the simulated hand and returns each team's points. */
   function rolloutHand(game) {
     let guard = 0;
     while (guard++ < MC_ROLLOUT_LIMIT) {
@@ -137,9 +137,9 @@
   }
 
   /**
-   * Probabilidad de que una mano de `handSize` cartas, extraída de `N` cartas
-   * no vistas, contenga al menos una de las `bad` cartas que nos interesan.
-   * Distribución hipergeométrica.
+   * Probability that a hand of `handSize` cards, drawn from `N` unseen
+   * cards, contains at least one of the `bad` cards we care about.
+   * Hypergeometric distribution.
    */
   function atLeastOne(N, bad, handSize) {
     if (bad <= 0 || handSize <= 0 || N <= 0) return 0;
@@ -160,7 +160,7 @@
       this.rng = game.rng || Math.random;
     }
 
-    /** Elige una carta legal. Es el único punto de entrada. */
+    /** Chooses a legal card. It is the only entry point. */
     choose(player) {
       const legal = Rules.legalCards(this.game, player);
       if (legal.length === 0) {
@@ -177,7 +177,7 @@
       return this.chooseNormal(legal, player);
     }
 
-    /** Cartas legales ordenadas por la evaluación heurística, sin ruido ni azar. */
+    /** Legal cards sorted by the heuristic score, without noise or randomness. */
     rankCards(player) {
       const legal = Rules.legalCards(this.game, player);
       if (legal.length === 0) return [];
@@ -187,7 +187,7 @@
         .sort((a, b) => b.score - a.score);
     }
 
-    /** Nivel normal: evaluación heurística con un poco de ruido. */
+    /** Normal level: heuristic evaluation with a little noise. */
     chooseNormal(legal, player) {
       const ctx = this.makeContext(player);
       let best = legal[0];
@@ -203,7 +203,7 @@
       return best;
     }
 
-    /** Nivel fácil: a veces juega al azar y el resto con mucho ruido. */
+    /** Easy level: sometimes plays at random and otherwise with a lot of noise. */
     chooseEasy(legal, player) {
       if (this.rng() < 0.45) {
         return legal[Math.floor(this.rng() * legal.length)];
@@ -223,10 +223,10 @@
     }
 
     /**
-     * Nivel experto: media de varias manos muestreadas del mazo no visto.
-     * Cada muestra reparte las cartas ocultas respetando tamaños de mano y
-     * palos conocidos como vacíos; después juega la carta candidata y termina
-     * la mano con la política rápida.
+     * Expert level: average of several hands sampled from the unseen stock.
+     * Each sample deals the hidden cards respecting hand sizes and
+     * known-void suits; then it plays the candidate card and finishes
+     * the hand with the fast policy.
      */
     chooseMonteCarlo(legal, player) {
       const worlds = [];
@@ -257,8 +257,8 @@
     }
 
     /**
-     * Reparte las cartas no vistas entre las manos ajenas y el mazo, sin
-     * mirar nunca las manos reales: solo sus tamaños y sus vacíos.
+     * Deals the unseen cards among the foreign hands and the stock, never
+     * looking at the real hands: only their sizes and their voids.
      */
     sampleWorld(player) {
       const world = cloneGame(this.game);
@@ -280,7 +280,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Contexto de la decisión
+       Decision context
        --------------------------------------------------------------------- */
     makeContext(player) {
       const g = this.game;
@@ -319,7 +319,7 @@
       };
     }
 
-    /** Baraja menos las cartas propias, las jugadas y el triunfo aún en el mazo. */
+    /** Shuffles everything except the own cards, the played cards and the trump still in the stock. */
     unseenCards(player) {
       const g = this.game;
       const seen = new Set();
@@ -330,7 +330,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Riesgo: ¿puede algún rival que queda por jugar superar esta carta?
+       Risk: can any rival still to play beat this card?
        --------------------------------------------------------------------- */
     threatAgainst(bestPlay, ctx, includeAll) {
       if (!bestPlay) return 0;
@@ -347,8 +347,8 @@
         if (!includeAll && ctx.playedIds.has(opp.id)) continue;
         if (opp.hand.length <= 0) continue;
 
-        // La carta de triunfo descubierta es información pública: si la robó
-        // este rival, sabemos exactamente que la tiene.
+        // The face-up trump card is public information: if this rival drew
+        // it, we know for certain they hold it.
         if (
           g.trumpCardDrawnBy === opp.id &&
           g.trumpCard &&
@@ -366,13 +366,13 @@
     }
 
     /**
-     * Número de cartas no vistas que este rival podría tener y que superarían
-     * la carta que va ganando, respetando la obligación de asistir en arrastre.
+     * Number of unseen cards this rival could hold that would beat
+     * the winning card, respecting the following-suit obligation in arrastre.
      */
     countBeatersFor(opp, bestCard, ledSuit, trumpSuit, ctx) {
       const unseen = ctx.unseen;
 
-      // En fase libre todo el mundo puede jugar cualquier carta.
+      // In the free phase everyone may play any card.
       if (!ctx.arrastre) {
         return unseen.filter(
           (card) =>
@@ -390,8 +390,8 @@
             (card) => card.suit === trumpSuit && card.power > bestCard.power
           ).length;
         }
-        // Triunfo sobre un palo de salida que no es triunfo: solo puede
-        // superarlo quien no tenga el palo de salida (y esté vacío de verdad).
+        // Trump over a led suit that is not trump: only someone without the
+        // led suit can beat it (and truly void in it).
         if (!opp.voids.has(ledSuit)) return 0;
         return unseen.filter(
           (card) => card.suit === trumpSuit && card.power > bestCard.power
@@ -419,7 +419,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Evaluación de la salida
+       Lead evaluation
        --------------------------------------------------------------------- */
     evaluateLead(card, ctx) {
       const g = ctx.g;
@@ -439,20 +439,20 @@
       let score = 0;
 
       if (!ctx.arrastre) {
-        /* FASE LIBRE: soltar blancas, acortar palos, guardar triunfos. */
+        /* FREE PHASE: dump blanks, shorten suits, save trumps. */
         if (isTrump) {
           score -= 1.05;
           if (trumpsInHand >= 4 && card.power <= 3) score += 0.25;
         } else {
-          score += (9 - card.power) * 0.11;                  // bajas primero
-          score += (5 - Math.min(5, suitCount)) * 0.16;      // palos cortos
+          score += (9 - card.power) * 0.11;                  // low cards first
+          score += (5 - Math.min(5, suitCount)) * 0.16;      // short suits
           score += card.value === 0 ? 0.22 : -0.06 * card.value;
-          if (boss && card.power >= 8) score += 0.45;        // As/Tres del palo
+          if (boss && card.power >= 8) score += 0.45;        // Ace/Three of the suit
         }
         score += safety * 0.45;
         if (ctx.isLastTrick) score += safety * 3.6 + card.value * 0.08;
       } else {
-        /* ARRASTRE: cobrar ganadores y arrastrar triunfos. */
+        /* ARRASTRE: cash winners and drag trumps. */
         score += safety * 2.7;
         score += boss ? 0.85 : -0.15;
         if (card.value > 0) score += card.value * 0.055 * safety;
@@ -463,7 +463,7 @@
           if (card.power >= 8) score += 0.25;
         }
 
-        // No salir de un palo del que un rival ya ha demostrado estar vacío.
+        // Do not lead a suit a rival has already been proven void in.
         for (const opp of ctx.opponents) {
           if (opp.voids.has(card.suit) && opp.hand.length > 0) {
             score -= 0.95;
@@ -473,19 +473,19 @@
         if (ctx.isLastTrick) score += safety * 3.4 + card.value * 0.08;
       }
 
-      // No regalar un guiñote si la salida tiene pocas probabilidades.
+      // Do not give away a guiñote when the lead has little chance of winning.
       if (card.value >= 10 && safety < 0.3 && !ctx.isLastTrick) {
         score -= 0.85;
       }
 
-      // Si va por delante en el tanteo, cuida algo más las cartas de puntos.
+      // If ahead on the scoreboard, take a little more care of point cards.
       if (ctx.myStones > ctx.oppStones && card.value >= 10) score -= 0.15;
 
       return score;
     }
 
     /* ---------------------------------------------------------------------
-       Evaluación de una carta cuando ya hay baza
+       Evaluation of a card when a trick is already open
        --------------------------------------------------------------------- */
     evaluateFollow(card, ctx) {
       const g = ctx.g;
@@ -516,20 +516,20 @@
         }
       }
 
-      /* Cargar al compañero: si va ganando, soltar puntos es bueno. */
+      /* Loading the partner: if they are winning, shedding points is good. */
       if (ctx.partnerWinning && weWin) {
         const load = card.value * (ctx.lastToPlay ? 0.24 : 0.12);
         score += load * (ctx.lastToPlay ? 1 : 0.55 + 0.7 * secure);
         if (card.power < ctx.best.card.power) score += 0.14;
       }
 
-      /* Pisar al compañero no aporta la baza a la pareja y gasta fuerza. */
+      /* Overtaking the partner does not give the trick to the team and spends strength. */
       if (ctx.partnerWinning && iWin) {
         score -= 1.25 + card.power * 0.075;
         if (ctx.isLastTrick) score += 0.55;
       }
 
-      /* Coste de gastar un triunfo. */
+      /* Cost of spending a trump. */
       if (card.suit === g.trumpSuit) {
         const trumps = p.hand.filter((c) => c.suit === g.trumpSuit).length;
         let cost = 0.52 + 0.09 * card.power;
@@ -541,7 +541,7 @@
         score -= cost;
       }
 
-      /* Gastar un guiñote sin ganar es especialmente malo. */
+      /* Spending a guiñote without winning is especially bad. */
       if (card.value >= 10) {
         if (!weWin) score -= 0.85;
         else score -= 0.12;
@@ -549,10 +549,10 @@
 
       if (!weWin) score += (9 - card.power) * 0.055;
 
-      /* No regalar puntos si se pierde y se es el último en jugar. */
+      /* Do not give away points when losing and playing last. */
       if (!weWin && ctx.lastToPlay) score -= card.value * 0.055;
 
-      /* La última baza vale 10 puntos extra. */
+      /* The last trick is worth 10 extra points. */
       if (ctx.isLastTrick) {
         if (iWin) score += 3.2;
         else if (weWin) score += 1.3;
@@ -560,20 +560,20 @@
       }
 
       /*
-       * La última baza de la fase libre: ganarla obliga a robar primero y
-       * deja el triunfo descubierto para el último que roba. Suele interesar
-       * no matar salvo que la baza tenga muchos puntos.
+       * The last trick of the free phase: winning it forces you to draw first and
+       * leaves the trump exposed for the last one to draw. It is usually better
+       * not to take it unless the trick is worth many points.
        */
       if (g.stockRemaining === LAST_FREE_PHASE_DRAW && weWin && !ctx.isLastTrick) {
         score -= 1.15;
       }
 
-      /* Si soy el último y mi pareja gana, cargar el máximo de puntos. */
+      /* If I am last and my partner is winning, load the maximum points. */
       if (ctx.lastToPlay && ctx.partnerWinning) {
         score += card.value * 0.16;
       }
 
-      /* En arrastre, si vamos por detrás, arriesgar un poco más. */
+      /* In arrastre, if we are behind, take a little more risk. */
       if (ctx.arrastre && ctx.myPoints - ctx.oppPoints < -15 && weWin) {
         score += 0.25;
       }

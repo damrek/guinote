@@ -1,8 +1,8 @@
 /* ==========================================================================
-   net.js · Transporte WebSocket del modo online
+   net.js · WebSocket transport for online mode
    ==========================================================================
-   Solo habla con el servidor: manda acciones y reparte los mensajes que llegan.
-   Si el servidor no está (file://), `available()` es false y el lobby lo dice.
+   It only talks to the server: it sends actions and dispatches incoming messages.
+   If the server is not there (file://), `available()` is false and the lobby says so.
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -65,7 +65,7 @@
         this.timer = setTimeout(() => this.open(), RETRY_MS);
       });
       this.socket.addEventListener("error", () => {
-        /* el cierre programa el reintento */
+        /* the close event schedules the retry */
       });
       return true;
     }
@@ -90,7 +90,7 @@
         try {
           this.socket.close();
         } catch (error) {
-          /* ya cerrado */
+          /* already closed */
         }
       }
       this.socket = null;

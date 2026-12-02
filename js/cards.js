@@ -1,10 +1,10 @@
 /* ==========================================================================
-   cartas.js · Baraja española de 40 cartas, cartas y jugadores
+   cards.js · Spanish 40-card deck, cards and players
    ========================================================================== */
 (function (G) {
   "use strict";
 
-  /* Los cuatro palos. El color se usa tanto en la mesa como en los naipes. */
+  /* The four suits. The color is used both on the table and on the cards. */
   const SUITS = {
     oros:    { name: "Oros",    color: "#a97a12", dark: "#7c5708" },
     copas:   { name: "Copas",   color: "#a9292f", dark: "#7a171c" },
@@ -12,10 +12,10 @@
     bastos:  { name: "Bastos",  color: "#3f6d35", dark: "#2b4d23" }
   };
 
-  /* Orden visual de los palos en la mano. */
+  /* Visual order of the suits in the hand. */
   const SUIT_ORDER = ["oros", "copas", "espadas", "bastos"];
 
-  /* Diez cartas por palo. La fuerza va de 9 (As) a 0 (Dos). */
+  /* Ten cards per suit. Strength runs from 9 (Ace) to 0 (Two). */
   const RANKS = [
     { rank: 1,  label: "1",  name: "As",      value: 11, power: 9 },
     { rank: 2,  label: "2",  name: "Dos",     value: 0,  power: 0 },
@@ -29,7 +29,7 @@
     { rank: 12, label: "12", name: "Rey",     value: 4,  power: 7 }
   ];
 
-  /* Índice por número de carta (1, 2, 3 … 12) para reconstruir naipes por id. */
+  /* Index by card number (1, 2, 3 … 12) to rebuild cards from an id. */
   const RANK_BY_NUMBER = RANKS.reduce((acc, rank) => {
     acc[rank.rank] = rank;
     return acc;
@@ -67,7 +67,7 @@
     }
   }
 
-  /* Generador determinista (mulberry32): la misma semilla da la misma secuencia. */
+  /* Deterministic generator (mulberry32): the same seed gives the same sequence. */
   function mulberry32(seed) {
     let state = seed >>> 0;
     return function () {
@@ -78,12 +78,12 @@
     };
   }
 
-  /* Mezcla una semilla con el número de mano: cada mano tiene su propio reparto. */
+  /* Mixes a seed with the hand number: every hand gets its own deal. */
   function mixSeed(seed, handNumber) {
     return (seed ^ Math.imul(handNumber, 0x9E3779B1)) >>> 0;
   }
 
-  /* Baraja completa. Cada llamada crea instancias nuevas (40 cartas únicas). */
+  /* Full deck. Every call creates fresh instances (40 unique cards). */
   class Deck {
     static create() {
       const cards = [];
@@ -112,7 +112,7 @@
     }
   }
 
-  /* Una baraja de referencia, inmutable, útil para contar cartas no vistas. */
+  /* An immutable reference deck, useful for counting unseen cards. */
   const FULL_DECK = Deck.create();
 
   class Player {
@@ -120,14 +120,14 @@
       this.id = config.id;
       this.name = config.name;
       this.seat = config.seat;          // bottom | left | top | right
-      this.team = config.team;          // 0 = nosotros, 1 = rivales
+      this.team = config.team;          // 0 = our team, 1 = rivals
       this.isHuman = !!config.isHuman;
       this.initial = config.initial;
       this.aiLevel = config.aiLevel || "normal";   // facil | normal | experto
       this.partnerId = (this.id + 2) % PLAYER_COUNT;
 
       this.hand = [];
-      this.voids = new Set();           // palos de los que se sabe que está vacío
+      this.voids = new Set();           // suits the player is known to be out of
     }
 
     get teamName() {

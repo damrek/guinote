@@ -1,10 +1,10 @@
 /* ==========================================================================
-   scoring.js · Valores, puntos de baza y resolución de la mano
+   scoring.js · Values, trick points and hand resolution
    ========================================================================== */
 (function (G) {
   "use strict";
 
-  /* Las «diez de últimas»: se suman al ganador de la décima baza. */
+  /* The "last-trick ten": added to the winner of the tenth trick. */
   const LAST_TRICK_BONUS = 10;
 
   class Scoring {
@@ -17,7 +17,7 @@
     }
 
     /**
-     * Puntos de una mano completa: 120 de cartas + 10 de la última baza.
+     * Points for a whole hand: 120 from cards + 10 for the last trick.
      * @param {Array<{cards:Card[], winnerTeam:number, last:boolean}>} tricks
      */
     static handPoints(tricks) {
@@ -30,8 +30,8 @@
     }
 
     /**
-     * Devuelve la pareja ganadora de la mano.
-     * Empate a 65: se la lleva quien hizo la última baza.
+     * Returns the winning team of the hand.
+     * On a 65–65 tie it goes to the team that won the last trick.
      */
     static handWinner(points, lastTrickTeam) {
       if (points[0] === points[1]) {

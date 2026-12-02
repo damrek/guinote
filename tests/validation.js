@@ -1,6 +1,6 @@
 /* ==========================================================================
-   tests/validation.js · Comprobaciones automáticas del motor de guiñote
-   Uso: node tests/validation.js
+   tests/validation.js · Automatic checks for the guiñote engine
+   Usage: node tests/validation.js
    ========================================================================== */
 "use strict";
 
@@ -40,7 +40,7 @@ function mulberry32(seed) {
 const card = (suit, rank) => G.FULL_DECK.find((c) => c.suit === suit && c.rank === rank);
 
 /* --------------------------------------------------------------------------
-   1. Baraja, valores y orden
+   1. Deck, values and order
    -------------------------------------------------------------------------- */
 const deck = Deck.create();
 assert(deck.length === 40, "la baraja debe tener 40 cartas");
@@ -76,7 +76,7 @@ assert(powers[1] > powers[3] && powers[3] > powers[12] && powers[12] > powers[11
   powers[11] > powers[10] && powers[10] > powers[7], "orden de fuerza correcto");
 
 /* --------------------------------------------------------------------------
-   2. Reglas de comparación
+   2. Comparison rules
    -------------------------------------------------------------------------- */
 assert(Rules.beats(card("espadas", 2), card("oros", 1), "oros", "espadas") === true,
   "cualquier triunfo supera a un palo normal");
@@ -97,7 +97,7 @@ assert(tie.team === 1 && tie.tie === true, "empate a 65: gana quien hizo la últ
 assert(Scoring.handWinner([70, 60], 0).team === 0, "gana quien más puntos tiene");
 
 /* --------------------------------------------------------------------------
-   3. Legalidad en casos concretos
+   3. Legality in concrete cases
    -------------------------------------------------------------------------- */
 function arrastreGame() {
   const game = new Game({ rng: mulberry32(1) });
@@ -177,7 +177,7 @@ function arrastreGame() {
 }
 
 /* --------------------------------------------------------------------------
-   4. Abandonar una mano no deja puntos parciales
+   4. Abandoning a hand leaves no partial points
    -------------------------------------------------------------------------- */
 {
   const game = new Game({ rng: mulberry32(77) });
@@ -199,10 +199,10 @@ function arrastreGame() {
 }
 
 /* --------------------------------------------------------------------------
-   4b. Invariantes de legalidad y de información pública
+   4b. Legality and public-information invariants
    -------------------------------------------------------------------------- */
 
-/* Propiedades que se deducen de las reglas, no de la implementación. */
+/* Properties derived from the rules, not from the implementation. */
 function assertLegalProperties(game, player, info) {
   const handIds = new Set(player.hand.map((c) => c.id));
   assert(info.cards.every((c) => handIds.has(c.id)), "las cartas legales salen de la mano");
@@ -257,11 +257,11 @@ function assertLegalProperties(game, player, info) {
 let probes = 0;
 
 /*
- * La IA solo puede decidir con información pública. Si permutamos una carta
- * entre dos manos ajenas, la proyección pública no cambia (misma unión de
- * cartas no vistas, mismos tamaños, mismos vacíos), así que la jugada elegida
- * debe seguir siendo la misma. Es una prueba canaria: pilla una fuga real,
- * no demuestra la ausencia de todas.
+ * The AI may only decide with public information. If we swap one card
+ * between two foreign hands, the public projection does not change (same union
+ * of unseen cards, same sizes, same voids), so the chosen play
+ * must still be the same. It is a canary test: it catches a real leak,
+ * it does not prove the absence of all of them.
  */
 function assertPublicInfoOnly(game, player) {
   if (Rules.legalCards(game, player).length < 2) return;
@@ -293,7 +293,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4c. Semilla y repetición de mano
+   4c. Seed and hand replay
    -------------------------------------------------------------------------- */
 {
   const layout = (g) =>
@@ -338,7 +338,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4d. Nivel experto: legalidad, información pública y una mano completa
+   4d. Expert level: legality, public information and a full hand
    -------------------------------------------------------------------------- */
 {
   for (const seed of [3, 4]) {
@@ -371,7 +371,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4e. Guardado y recuperación de la partida
+   4e. Saving and restoring the match
    -------------------------------------------------------------------------- */
 {
   const game = new Game({ seed: 4242 });
@@ -414,7 +414,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4f. Variante clásica: cantes y siete de triunfo
+   4f. Classic variant: cantes and the trump seven
    -------------------------------------------------------------------------- */
 {
   const mesa = new Game({ seed: 11 });
@@ -425,7 +425,7 @@ function assertPublicInfoOnly(game, player) {
   clasico.newMatch({ seed: 11 });
   assert(clasico.variant === "clasico", "la variante clásica se conserva");
 
-  /* Busca un reparto clásico en el que el jugador 0 tenga el 40 de triunfo. */
+  /* Looks for a classic deal where player 0 holds the 40 of trump. */
   let canteGame = null;
   let canteSeed = 0;
   for (let seed = 1; seed <= 1200 && !canteGame; seed++) {
@@ -464,7 +464,7 @@ function assertPublicInfoOnly(game, player) {
     assert(canteGame.handPoints[0] === afterCante, "jugar la pareja no vuelve a cantar");
   }
 
-  /* Si el humano juega la pareja sin cantar, el cante se pierde. */
+  /* If the human plays the pair without singing, the cante is lost. */
   {
     const lost = new Game({ seed: canteSeed, variant: "clasico" });
     lost.newMatch({ seed: canteSeed });
@@ -478,7 +478,7 @@ function assertPublicInfoOnly(game, player) {
     assert(!lost.availableCantes(0).includes(40), "sin la pareja el cante se pierde");
   }
 
-  /* El 20 con Rey y Caballo, también a mano. */
+  /* The 20 with King and Knight, also by hand. */
   let veinte = null;
   for (let seed = 1; seed <= 1200 && !veinte; seed++) {
     const game = new Game({ seed, variant: "clasico" });
@@ -495,7 +495,7 @@ function assertPublicInfoOnly(game, player) {
     assert(veinte.handPoints[0] === before + 20, "el cante de 20 suma 20 a la mano");
   }
 
-  /* Los jugadores automáticos siguen cantando solos al jugar la primera carta. */
+  /* The automatic players still sing on their own when playing the first card. */
   let aiCante = null;
   for (let seed = 1; seed <= 1200 && !aiCante; seed++) {
     const game = new Game({ seed, variant: "clasico" });
@@ -517,7 +517,7 @@ function assertPublicInfoOnly(game, player) {
       "la IA canta sola al jugar la pareja");
   }
 
-  /* El cante cantado viaja en el guardado y no se repite al recargar. */
+  /* A sung cante travels in the save and is not repeated on reload. */
   {
     const fresh = new Game({ seed: canteSeed, variant: "clasico" });
     fresh.newMatch({ seed: canteSeed });
@@ -536,7 +536,7 @@ function assertPublicInfoOnly(game, player) {
     assert(!old.singCante(0, 40).ok, "un guardado antiguo no permite doble cante");
   }
 
-  /* La mesa de siempre no canta: mismo reparto, sin puntos extra. */
+  /* The usual table never sings: same deal, no extra points. */
   for (let seed = 1; seed <= 1200; seed++) {
     const game = new Game({ seed });
     game.newMatch({ seed });
@@ -553,7 +553,7 @@ function assertPublicInfoOnly(game, player) {
     break;
   }
 
-  /* El siete de triunfo cambia de dueño en la variante clásica. */
+  /* The trump seven changes hands in the classic variant. */
   let exchanged = false;
   for (let seed = 1; seed <= 1200 && !exchanged; seed++) {
     const mesaGame = new Game({ seed });
@@ -578,7 +578,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4h. Orden de la mano: el triunfo a la izquierda o a la derecha
+   4h. Hand order: trumps on the left or on the right
    -------------------------------------------------------------------------- */
 {
   const sample = [
@@ -602,7 +602,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4i. Cantes manuales: límites, mano cerrada y guardado antiguo
+   4i. Manual cantes: limits, closed hand and old save
    -------------------------------------------------------------------------- */
 {
   const findSeed = (need) => {
@@ -677,7 +677,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4g. La variante clásica completa partidas sin romper los invariantes
+   4g. The classic variant plays full matches without breaking the invariants
    -------------------------------------------------------------------------- */
 {
   for (const seed of [1, 2, 3]) {
@@ -711,7 +711,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   4h. Entrenador: ranking sin azar y explicación coherente
+   4h. Coach: ranking without randomness and a coherent explanation
    -------------------------------------------------------------------------- */
 {
   const game = new Game({ seed: 31 });
@@ -753,7 +753,7 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
-   5. Partidas completas IA contra IA
+   5. Full AI-vs-AI matches
    -------------------------------------------------------------------------- */
 let matches = 0;
 let hands = 0;
@@ -826,7 +826,7 @@ for (let seed = 1; seed <= 80; seed++) {
 }
 
 /* --------------------------------------------------------------------------
-   6. Nombres editables de la mesa
+   6. Editable table names
    -------------------------------------------------------------------------- */
 const Names = G.Names;
 

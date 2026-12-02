@@ -1,5 +1,5 @@
 /* ==========================================================================
-   sound.js · Sonidos sintetizados con WebAudio (sin archivos ni dependencias)
+   sound.js · Sounds synthesized with WebAudio (no files, no dependencies)
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -11,8 +11,8 @@
     }
 
     /**
-     * El AudioContext solo se crea con un gesto del usuario (el interruptor),
-     * que es lo que exigen los navegadores para poder sonar.
+     * The AudioContext is created only from a user gesture (the toggle),
+     * which is what browsers require before audio can play.
      */
     setEnabled(on) {
       this.enabled = !!on;
@@ -33,13 +33,13 @@
         try {
           this.ctx.resume();
         } catch (error) {
-          /* Sin audio disponible: la mesa sigue igual. */
+          /* No audio available: the table carries on as usual. */
         }
       }
       return this.ctx;
     }
 
-    /** Una nota corta con envolvente para evitar chasquidos. */
+    /** A short note with an envelope to avoid clicks. */
     note(frequency, duration, type, volume, delay) {
       const ctx = this.ensure();
       if (!ctx) return;
@@ -57,7 +57,7 @@
         osc.start(start);
         osc.stop(start + duration + 0.03);
       } catch (error) {
-        /* Nunca romper la partida por un sonido. */
+        /* Never let a sound break the game. */
       }
     }
 

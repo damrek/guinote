@@ -1,7 +1,7 @@
 /* ==========================================================================
-   GUIÑOTE · Hoja de estilos
-   Mesa, naipes, paneles, animaciones y diseño adaptable.
-   Paleta: fieltro verde, madera, oro viejo y naipes de marfil.
+   GUIÑOTE · Style sheet
+   Table, cards, panels, animations and responsive design.
+   Palette: green felt, wood, old gold and ivory cards.
    ========================================================================== */
 
 :root{
@@ -40,9 +40,9 @@
   --card-radius:7px;
   --trick-w:calc(clamp(64px,6.6vw,96px) * var(--card-scale));
   --drawer-w:400px;
-  /* Multiplicador de duración de las animaciones; lo ajustan las opciones. */
+  /* Animation duration multiplier; the options adjust it. */
   --anim-time:1;
-  /* Accesibilidad: las opciones de la mesa ajustan estos multiplicadores. */
+  /* Accessibility: the table options adjust these multipliers. */
   --text-scale:1;
   --card-scale:1;
 }
@@ -94,7 +94,7 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Barra superior
+   Top bar
    -------------------------------------------------------------------------- */
 .topbar{
   position:sticky;
@@ -216,7 +216,7 @@ button,input{outline:none}
 .top-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 
 /* --------------------------------------------------------------------------
-   Botones
+   Buttons
    -------------------------------------------------------------------------- */
 .btn{
   --btn-bg:rgba(255,255,255,.045);
@@ -289,7 +289,7 @@ button,input{outline:none}
 .tiny-link:disabled{opacity:.4;cursor:not-allowed}
 .table-tools .tiny-link{flex:0 0 auto}
 
-/* Entrenador (modo aprendiz) */
+/* Coach (apprentice mode) */
 .coach-body{padding:10px 13px 12px}
 .coach-headline{margin:0;font-size:calc(12px * var(--text-scale));line-height:1.4;color:var(--text)}
 .coach-reasons{margin:6px 0 0;font-size:calc(10.5px * var(--text-scale));line-height:1.5;color:var(--muted)}
@@ -322,7 +322,7 @@ button,input{outline:none}
 .text-input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 /* --------------------------------------------------------------------------
-   Estructura general
+   General structure
    -------------------------------------------------------------------------- */
 .layout{
   display:flex;
@@ -430,7 +430,7 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Asientos y jugadores
+   Seats and players
    -------------------------------------------------------------------------- */
 .seat{position:absolute;z-index:6}
 .seat-top{top:13px;left:50%;transform:translateX(-50%)}
@@ -518,7 +518,7 @@ button,input{outline:none}
 .pod[data-team="0"] .pod-name small{color:#9fe8d2;border-color:rgba(111,222,192,.28)}
 .pod[data-team="1"] .pod-name small{color:#ffc2bc;border-color:rgba(255,156,150,.25)}
 
-/* Nombre editable: se pulsa y se convierte en un campo de texto. */
+/* Editable name: click it and it becomes a text field. */
 .name-btn{
   appearance:none;margin:0;padding:0 2px;border:0;border-radius:4px;background:none;
   font:inherit;color:inherit;letter-spacing:inherit;text-align:left;
@@ -615,7 +615,7 @@ button,input{outline:none}
 .mini-fan.empty{opacity:.35}
 
 /* --------------------------------------------------------------------------
-   Zona central, baza y mazo
+   Central area, trick and stock
    -------------------------------------------------------------------------- */
 .status-banner{
   position:absolute;
@@ -812,7 +812,7 @@ button,input{outline:none}
 .table-toast small{display:block;margin-top:2px;font-family:var(--font-ui);font-size:calc(9px * var(--text-scale));letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
 
 /* --------------------------------------------------------------------------
-   Mano del jugador humano
+   Human player's hand
    -------------------------------------------------------------------------- */
 .human-bar{
   display:flex;
@@ -914,7 +914,7 @@ button,input{outline:none}
 .hand .card{
   --lift:0px;
   position:relative;
-  /* La base manda, pero la carta puede encogerse si no cabe: nunca desborda la mano. */
+  /* The base size rules, but the card can shrink when it does not fit: it never overflows the hand. */
   flex:0 1 var(--card-w);
   min-width:0;
   border:0;padding:0;background:transparent;
@@ -949,7 +949,7 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Naipes
+   Cards
    -------------------------------------------------------------------------- */
 .card{
   position:relative;
@@ -989,9 +989,9 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Barra lateral
+   Sidebar
    -------------------------------------------------------------------------- */
-/* Cajón lateral: la información de la partida, fuera de la mesa. */
+/* Side drawer: the match information, off the table. */
 .drawer-scrim{
   position:fixed;inset:0;z-index:65;
   background:rgba(2,10,6,.55);
@@ -1065,7 +1065,7 @@ button,input{outline:none}
   letter-spacing:.11em;text-transform:uppercase;color:var(--muted-2);
 }
 
-/* Entrenador flotante sobre el tapete */
+/* Coach floating over the felt */
 .panel{
   border:1px solid var(--line);
   border-radius:var(--radius);
@@ -1256,7 +1256,7 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Entrenador flotante sobre el tapete
+   Coach floating over the felt
    -------------------------------------------------------------------------- */
 .coach-panel{
   position:absolute;
@@ -1268,7 +1268,7 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Modales
+   Modals
    -------------------------------------------------------------------------- */
 .overlay{
   position:fixed;inset:0;
@@ -1334,7 +1334,7 @@ button,input{outline:none}
   background:rgba(232,197,106,.08);
 }
 
-/* Resultado de mano / partida */
+/* Hand / match result */
 .result-modal{text-align:center;overflow:hidden}
 .result-modal > *:not(.confetti){position:relative;z-index:1}
 .result-eyebrow{
@@ -1429,7 +1429,7 @@ button,input{outline:none}
 .modal-close:hover{background:rgba(232,197,106,.14);border-color:rgba(232,197,106,.6);color:#ffe9b1}
 .modal-close:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
-/* Ventana con barra lateral: reglas, opciones y sala */
+/* Window with a side rail: rules, options and room */
 .sheet{
   position:relative;
   display:flex;
@@ -1460,7 +1460,7 @@ button,input{outline:none}
 }
 #lobbyModal{width:min(860px,100%)}
 
-/* Barra superior de la ventana */
+/* Window top bar */
 .sheet-bar{
   position:relative;z-index:3;
   display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
@@ -1480,7 +1480,7 @@ button,input{outline:none}
 }
 .sheet-bar .modal-close{position:static;flex:0 0 auto;margin-top:2px}
 
-/* Cuerpo: barra lateral y panel */
+/* Body: side rail and pane */
 .sheet-main{
   position:relative;z-index:2;
   display:grid;
@@ -1551,7 +1551,7 @@ button,input{outline:none}
 .sheet-body::-webkit-scrollbar,.sheet-nav::-webkit-scrollbar{width:7px}
 .sheet-body::-webkit-scrollbar-thumb,.sheet-nav::-webkit-scrollbar-thumb{background:rgba(232,197,106,.25);border-radius:4px}
 
-/* Secciones */
+/* Sections */
 .sheet-pane{display:none}
 .sheet-pane.is-open{display:block;animation:sheetPane calc(.18s * var(--anim-time)) ease-out both}
 @keyframes sheetPane{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -1594,7 +1594,7 @@ button,input{outline:none}
 .value-table th{font-size:calc(8px * var(--text-scale));letter-spacing:.1em;text-transform:uppercase;color:var(--muted-2);font-weight:600}
 .value-table td:nth-child(2){color:var(--gold);font-weight:600}
 
-/* Filas de ajuste (opciones) */
+/* Setting rows (options) */
 .option-row{
   display:flex;align-items:flex-start;justify-content:space-between;gap:18px;
   padding:14px 16px;
@@ -1620,7 +1620,7 @@ button,input{outline:none}
 .option-row .option-chip{flex:0 0 auto;min-height:calc(31px * var(--text-scale));padding:calc(5px * var(--text-scale)) calc(10px * var(--text-scale))}
 .option-row .seed-row{margin-top:0}
 
-/* En pantallas estrechas la barra lateral se convierte en acordeón */
+/* On narrow screens the side rail turns into an accordion */
 @media (max-width:760px){
   #overlayRules,#overlayOptions,#overlayLobby{padding:0;place-items:stretch}
   .sheet{
@@ -1695,7 +1695,7 @@ button,input{outline:none}
   .sheet-pane>p,.sheet-pane ul,.value-table{max-width:none}
 }
 
-/* ---------------------------- sala de espera ---------------------------- */
+/* ---------------------------- waiting room ------------------------------ */
 .lobby-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 .lobby-field>span{font-size:calc(10px * var(--text-scale));letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .lobby-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1800,7 +1800,7 @@ button,input{outline:none}
 }
 .option-hint[hidden]{display:none}
 
-/* Confeti de victoria */
+/* Victory confetti */
 .confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .confetti i{
   position:absolute;
@@ -1818,7 +1818,7 @@ button,input{outline:none}
 }
 
 /* --------------------------------------------------------------------------
-   Adaptación
+   Adaptation
    -------------------------------------------------------------------------- */
 @media (max-width:1340px){
   .scoreboard{min-width:min(370px,34vw)}
@@ -1831,7 +1831,7 @@ button,input{outline:none}
   .status-banner{max-width:min(540px,calc(100% - 48px))}
 }
 @media (max-width:1100px){
-  /* El entrenador asoma sobre la mano, entre los dos asientos laterales. */
+  /* The coach peeks over the hand, between the two side seats. */
   .coach-panel{
     left:50%;right:auto;top:auto;
     transform:translateX(-50%);

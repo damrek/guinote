@@ -1,9 +1,9 @@
 /* ==========================================================================
-   server/engine.js · Carga el motor del navegador dentro de Node
+   server/engine.js · Loads the browser engine inside Node
    ==========================================================================
-   Los seis módulos del juego son IIFE que cuelgan de window.Guinote. El
-   servidor los evalúa en un contexto `vm` (igual que tests/validation.js) para
-   reutilizar exactamente las mismas reglas, la IA y el reparto que el cliente.
+   The six game modules are IIFEs hanging off window.Guinote. The
+   server evaluates them in a `vm` context (same as tests/validation.js) to
+   reuse exactly the same rules, AI and dealing as the client.
    ========================================================================== */
 "use strict";
 
@@ -16,7 +16,7 @@ const FILES = ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js", "coach.
 
 let cached = null;
 
-/** Devuelve `Guinote` listo para usarse en el servidor. */
+/** Returns `Guinote` ready to be used on the server. */
 function loadEngine() {
   if (cached) return cached;
   const ctx = { console };

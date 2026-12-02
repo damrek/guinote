@@ -1,11 +1,11 @@
 /* ==========================================================================
-   ui.js · Controles, turnos, pausas y experiencia de usuario
+   ui.js · Controls, turns, pauses and user experience
    ========================================================================== */
 (function (G) {
   "use strict";
 
   /* ---------------------------------------------------------------------
-     Opciones de accesibilidad (tamaño de texto, naipes y animaciones)
+     Accessibility options (text size, cards and animations)
      --------------------------------------------------------------------- */
   const OPTIONS_KEY = "guinote.options";
   const MATCH_KEY = "guinote.match";
@@ -86,13 +86,13 @@
         options.coach = saved.coach;
       }
     } catch (error) {
-      /* localStorage puede no estar disponible (por ejemplo, en algunos file://). */
+      /* localStorage may be unavailable (for example, in some file:// contexts). */
     }
     return options;
   }
 
-  /** Partida guardada, o null si no hay o no es válida. */
-  /** Nombres guardados de la mesa: { "0": "Ana", ... }. Nunca se confía en ellos. */
+  /** Saved match, or null when there is none or it is invalid. */
+  /** Saved table names: { "0": "Ana", ... }. They are never trusted. */
   function readSavedNames() {
     try {
       const raw = window.localStorage.getItem(NAMES_KEY);
@@ -140,7 +140,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Arranque y botones
+       Boot and buttons
        --------------------------------------------------------------------- */
     boot() {
       const code = new URLSearchParams(location.search).get("sala");
@@ -163,13 +163,13 @@
       this.startMatch();
     }
 
-    /** Guarda la partida para poder recuperarla al recargar. */
+    /** Saves the match so it can be restored on reload. */
     persist() {
       if (this.mode !== "local") return;
       try {
         window.localStorage.setItem(MATCH_KEY, JSON.stringify(this.game.toState()));
       } catch (error) {
-        /* Sin almacenamiento: la mesa dura lo que la pestaña. */
+        /* Without storage the table lasts as long as the tab. */
       }
     }
 
@@ -236,7 +236,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Panel de la partida (cajón lateral)
+       Match panel (side drawer)
        --------------------------------------------------------------------- */
     bindDrawer() {
       this.drawer = document.getElementById("sidebar");
@@ -258,8 +258,8 @@
         this.setDrawer(false);
       });
 
-      /* Las acciones de la partida cierran el panel antes de abrir su diálogo:
-         así el foco que guarda el modal no queda dentro del cajón oculto. */
+      /* Match actions close the panel before opening their dialog:
+         this way the focus the modal keeps does not stay inside the hidden drawer. */
       this.drawer.addEventListener("click", (event) => {
         const action = event.target.closest(
           "#btnNewHand, #btnReset, #btnReplayHand"
@@ -273,14 +273,14 @@
     }
 
     /**
-     * Abre o cierra el panel. Al cerrarlo devuelve el foco al botón que lo abrió
-     * y lo saca del árbol accesible y del tabulador.
+     * Opens or closes the panel. On close it returns focus to the button that opened it
+     * and removes it from the accessibility tree and the tab order.
      */
     setDrawer(open) {
       if (!this.drawer) return;
       const next = !!open;
       const focusInside = this.drawer.contains(document.activeElement);
-      /* Sacar el foco antes de ocultar: si no, el navegador bloquea aria-hidden. */
+      /* Move focus out before hiding: otherwise the browser blocks aria-hidden. */
       if (!next && focusInside) {
         this.panelButton.focus({ preventScroll: true });
       }
@@ -346,7 +346,7 @@
       this.advance();
     }
 
-    /** Reparte otra vez la misma mano, sin tocar el tanteo. */
+    /** Deals the same hand again, without touching the score. */
     replayHand() {
       this.beginRound();
       if (!this.game.replayHand()) {
@@ -359,7 +359,7 @@
       this.advance();
     }
 
-    /** Cancela el bucle en curso y deja la interfaz lista para otra mano. */
+    /** Cancels the running loop and leaves the interface ready for another hand. */
     beginRound() {
       this.stopCountdown();
       this.runToken += 1;
@@ -470,7 +470,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Modo online
+       Online mode
        --------------------------------------------------------------------- */
     defaultNick() {
       const own = this.names && this.names["0"];
@@ -495,7 +495,7 @@
       this.lobby.send({ t: "nick", name });
     }
 
-    /** El servidor manda la vista de mi asiento; aquí se reconstruye la partida. */
+    /** The server sends my seat's view; here the match is rebuilt from it. */
     onOnlineState(view) {
       const next = G.Game.fromView(view);
       if (!next) return;
@@ -538,7 +538,7 @@
 
 
     /* ---------------------------------------------------------------------
-       Opciones y accesibilidad
+       Options and accessibility
        --------------------------------------------------------------------- */
     applyOptions() {
       const root = document.documentElement;
@@ -563,7 +563,7 @@
       try {
         window.localStorage.setItem(OPTIONS_KEY, JSON.stringify(this.options));
       } catch (error) {
-        /* Sin almacenamiento: los ajustes duran lo que la pestaña. */
+        /* Without storage the settings last as long as the tab. */
       }
     }
 
@@ -602,7 +602,7 @@
       this.saveOptions();
     }
 
-    /** La variante se aplica al empezar una partida nueva, no a mitad de mano. */
+    /** The variant applies when a new match starts, not mid-hand. */
     setVariant(value) {
       if (!VARIANTS.includes(value) || value === this.options.variant) return;
       this.options.variant = value;
@@ -622,7 +622,7 @@
       this.saveOptions();
     }
 
-    /** Cambia de lado los triunfos de la mano, al momento y para siempre. */
+    /** Flips the hand's trumps, immediately and permanently. */
     setHandOrder(value) {
       const next = value === "right" ? "right" : "left";
       if (next === this.options.handOrder) return;
@@ -632,7 +632,7 @@
       this.renderer.render(this.game);
     }
 
-    /** Cante manual del humano: 40 o 20 mientras conserve la pareja de triunfo. */
+    /** Manual cante from the human: 40 or 20 while holding the trump pair. */
     cantar(points) {
       const result = this.game.singCante(0, points);
       if (!result.ok) {
@@ -658,7 +658,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Nombres de la mesa
+       Table names
        --------------------------------------------------------------------- */
     renameSeat(playerId, name) {
       const player = this.game.players[playerId];
@@ -670,7 +670,7 @@
       try {
         window.localStorage.setItem(NAMES_KEY, JSON.stringify(this.names));
       } catch (error) {
-        /* Sin almacenamiento: el nombre dura lo que la pestaña. */
+        /* Without storage the name lasts as long as the tab. */
       }
       this.renderer.renderNames();
     }
@@ -681,7 +681,7 @@
       try {
         window.localStorage.removeItem(NAMES_KEY);
       } catch (error) {
-        /* Sin almacenamiento no hay nada que borrar. */
+        /* Without storage there is nothing to delete. */
       }
       this.renderer.renderNames();
       this.renderer.showToast(
@@ -692,7 +692,7 @@
       );
     }
 
-    /** La semilla acepta dígitos; vacía o sin números significa aleatoria. */
+    /** The seed accepts digits; empty or with no numbers means random. */
     setSeed(value) {
       const digits = String(value == null ? "" : value).replace(/\D/g, "").slice(0, 10);
       const next = digits ? Number(digits) : null;
@@ -786,7 +786,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Jugar una carta del humano
+       Playing a card of the human
        --------------------------------------------------------------------- */
     onCardClick(cardId, button) {
       if (this.renderer.overlayOpen()) return;
@@ -842,7 +842,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       Bucle de la partida: IA, pausas y cierre de bazas
+       Match loop: AI, pauses and trick closing
        --------------------------------------------------------------------- */
     async advance() {
       if (this.mode !== "local") return;

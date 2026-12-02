@@ -1,5 +1,5 @@
 /* ==========================================================================
-   game.js · Estado general de la partida y desarrollo de la mano
+   game.js · Overall match state and hand flow
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -12,13 +12,13 @@
   const LOG_LIMIT = 320;
   const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
 
-  /* Cantes clásicos: 40 con As y Tres de triunfo, 20 con Rey y Caballo. */
+  /* Classic cantes: 40 with the Ace and Three of trump, 20 with the King and Knight. */
   const CANTES = [
     { points: 40, ranks: [1, 3] },
     { points: 20, ranks: [12, 11] }
   ];
 
-  /* Semilla aleatoria para una partida nueva. */
+  /* Random seed for a new match. */
   function randomSeed() {
     return Math.floor(Math.random() * 0xFFFFFFFF) >>> 0;
   }
@@ -31,7 +31,7 @@
   ];
   const PLAYER_COUNT = PLAYER_SEATS.length;
 
-  /* Nombres editables: cambian lo que se ve, nunca las reglas ni la IA. */
+  /* Editable names: they change what is shown, never the rules or the AI. */
   const NAME_MAX = 14;
   const DEFAULT_NAMES = PLAYER_SEATS.map((seat) => seat.name);
 
@@ -42,14 +42,14 @@
       return DEFAULT_NAMES.slice();
     },
 
-    /** Deja un nombre apto para pintar: plano, corto y sin marcas de HTML. */
+    /** Makes a name safe to paint: flat, short and without HTML markup. */
     clean(raw) {
       if (typeof raw !== "string") return "";
       const flat = raw.replace(/[<>]/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ");
       return flat.replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
     },
 
-    /** Inicial del avatar; cae en "?" si el nombre no tiene letras ni cifras. */
+    /** Avatar initial; falls back to "?" when the name has no letters or digits. */
     initial(name) {
       const text = String(name == null ? "" : name).replace(/[^\p{L}\p{N}]+/gu, "");
       if (!text) return "?";
@@ -57,8 +57,8 @@
     },
 
     /**
-     * Aplica un mapa {id: nombre} a los asientos de la partida. Un valor vacío
-     * o inválido devuelve ese asiento a su nombre original.
+     * Applies a {id: name} map to the match seats. An empty or invalid value
+     * resets that seat to its original name.
      */
     apply(game, map) {
       if (!game || !Array.isArray(game.players)) return;
@@ -70,7 +70,7 @@
       });
     },
 
-    /** Mapa serializable de los nombres que hay ahora mismo en la mesa. */
+    /** Serializable map of the names currently on the table. */
     read(game) {
       const map = {};
       if (!game || !Array.isArray(game.players)) return map;
@@ -84,14 +84,14 @@
   class Game {
     constructor(options = {}) {
       this.rng = options.rng || Math.random;
-      // Con un rng externo (tests) se reparte desde él; si no, mandan las semillas.
+      // With an external rng (tests) the deal comes from it; otherwise seeds rule.
       this.seedMode = options.rng ? "rng" : "seed";
       this.seedFixed = options.seed != null;
       this.seed = options.seed != null
         ? options.seed >>> 0
         : (this.seedMode === "seed" ? randomSeed() : null);
       this.matchTarget = options.matchTarget || 5;
-      // "mesa" = 130 puntos sin cantes; "clasico" añade cantes y cambio del siete.
+      // "mesa" = 130 points without cantes; "clasico" adds cantes and the seven exchange.
       this.variant = options.variant === "clasico" ? "clasico" : "mesa";
 
       this.players = PLAYER_SEATS.map((config) => new G.Player(config));
@@ -132,7 +132,7 @@
       this.lastHand = null;
     }
 
-    /* ------------------------------ consultas ------------------------------ */
+    /* ------------------------------ queries -------------------------------- */
 
     get currentPlayer() {
       return this.players[this.turn];
@@ -162,17 +162,17 @@
       return this.players.find((p) => p.id === id) || null;
     }
 
-    /** Generador del reparto: la semilla y el número de mano lo determinan. */
+    /** Deal generator: determined by the seed and the hand number. */
     dealRng(handNumber) {
       if (this.seedMode === "rng" || this.seed == null) return this.rng;
       return G.mulberry32(G.mixSeed(this.seed, handNumber));
     }
 
-    /* ------------------------------ variante clásica ----------------------- */
+    /* ------------------------------ classic variant ------------------------ */
 
     /**
-     * El siete de triunfo se cambia por la carta descubierta. Es automático:
-     * el siete pasa a la mesa y su dueño recibe la carta que estaba a la vista.
+     * The seven of trump is swapped for the face-up card. It is automatic:
+     * the seven goes to the table and its owner receives the card that was visible.
      */
     exchangeSeven() {
       if (this.variant !== "clasico" || !this.trumpCard) return;
@@ -193,8 +193,8 @@
     }
 
     /**
-     * Pares de cante que el jugador puede cantar en este momento.
-     * Solo existen en la variante clásica y con la mano viva.
+     * Cante pairs the player can sing right now.
+     * They exist only in the classic variant and while the hand is live.
      */
     availableCantes(playerId) {
       if (this.variant !== "clasico") return [];
@@ -215,8 +215,8 @@
     }
 
     /**
-     * Cante manual: el humano declara 40 o 20 mientras tiene la pareja entera.
-     * Devuelve {ok, error?, points?}.
+     * Manual cante: the human declares 40 or 20 while holding the full pair.
+     * Returns {ok, error?, points?}.
      */
     singCante(playerId, points) {
       const player = this.players[playerId];
@@ -237,8 +237,8 @@
     }
 
     /**
-     * Cantes de los jugadores automáticos: se declaran al jugar la primera de
-     * las dos cartas. El humano los canta a mano con singCante().
+     * Cantes of the automatic players: declared when the first of the two
+     * cards is played. The human sings them by hand with singCante().
      */
     autoSingCante(player, card) {
       if (this.variant !== "clasico" || !this.trumpSuit) return;
@@ -264,11 +264,11 @@
       }
     }
 
-    /* ------------------------------ partida -------------------------------- */
+    /* ------------------------------ match ---------------------------------- */
 
     /**
-     * Empieza una partida. `seed` numérica la fija; `seed: null` sortea una
-     * nueva; sin la clave se conserva la semilla fijada al construir.
+     * Starts a match. A numeric `seed` pins it; `seed: null` draws a
+     * new one; without the key the seed set at construction is kept.
      */
     newMatch(options = {}) {
       if ("seed" in options) {
@@ -283,7 +283,7 @@
       }
 
       this.handNumber = 0;
-      this.dealer = 3;               // Así el jugador humano es mano en la primera mano.
+      this.dealer = 3;               // This way the human leads the first hand.
       this.stones = [0, 0];
       this.handsWon = [0, 0];
       this.totalPoints = [0, 0];
@@ -306,9 +306,9 @@
       return true;
     }
 
-    /** Abandona la mano actual y reparte otra sin puntuarla. */
+    /** Abandons the current hand and deals another without scoring it. */
     dealNewHand() {
-      // La mano abandonada no debe dejar puntos parciales en el acumulado.
+      // The abandoned hand must not leave partial points in the running total.
       this.totalPoints[0] -= this.handPoints[0];
       this.totalPoints[1] -= this.handPoints[1];
       this.addLog("Mano abandonada: se reparte de nuevo.", "sys");
@@ -317,7 +317,7 @@
       return this;
     }
 
-    /** Vuelve a repartir la mano actual con la misma semilla, sin tocar el tanteo. */
+    /** Re-deals the current hand with the same seed, without touching the score. */
     replayHand() {
       if (this.seed == null) return false;
       if (this.phase !== "playing" && this.phase !== "trickEnd") return false;
@@ -339,16 +339,16 @@
       const deck = G.Deck.shuffle(G.Deck.create(), this.dealRng(this.handNumber));
       const first = (this.dealer + 1) % PLAYER_COUNT;
 
-      // Reparto de una en una, empezando por el jugador a la derecha del repartidor.
+      // One card at a time, starting with the player to the dealer's right.
       for (let round = 0; round < HAND_SIZE; round++) {
         for (let i = 0; i < PLAYER_COUNT; i++) {
           this.players[(first + i) % PLAYER_COUNT].hand.push(deck.pop());
         }
       }
 
-      // Quedan 16 cartas. La última se gira y será la última en robarse.
-      this.stock = deck;                       // 15 cartas ocultas
-      this.trumpCard = this.stock.pop();       // carta visible de triunfo
+      // 16 cards remain. The last one is turned up and will be the last drawn.
+      this.stock = deck;                       // 15 hidden cards
+      this.trumpCard = this.stock.pop();       // face-up trump card
       this.trumpSuit = this.trumpCard.suit;
 
       this.turn = first;
@@ -367,7 +367,7 @@
       return { first, trumpSuit: this.trumpSuit };
     }
 
-    /** Deja la partida y los jugadores limpios para empezar una mano. */
+    /** Clears the match and the players to start a hand. */
     resetHandState() {
       this.phase = "playing";
       this.stock = [];
@@ -394,11 +394,11 @@
       }
     }
 
-    /* ------------------------------ jugadas -------------------------------- */
+    /* ------------------------------ plays ---------------------------------- */
 
     /**
-     * Juega una carta. Devuelve {ok, error?, complete?}.
-     * Toda la validación de legalidad pasa por Rules.
+     * Plays a card. Returns {ok, error?, complete?}.
+     * All legality validation goes through Rules.
      */
     playCard(playerId, cardId) {
       if (this.phase !== "playing") {
@@ -425,7 +425,7 @@
         };
       }
 
-      // En arrastre, jugar fuera del palo de salida demuestra que se está vacío.
+      // During arrastre, playing off the led suit proves the player is void in it.
       if (this.trick.length > 0 && this.arrastre) {
         const ledSuit = this.trick[0].card.suit;
         if (card.suit !== ledSuit) player.voids.add(ledSuit);
@@ -456,8 +456,8 @@
     }
 
     /**
-     * Cierra la baza: suma puntos, roba cartas, limpia la mesa y decide
-     * si se termina la mano.
+     * Closes the trick: adds points, draws cards, clears the table and decides
+     * whether the hand is over.
      */
     completeTrick() {
       if (this.phase !== "trickEnd" || !this.trickWinner) return null;
@@ -496,7 +496,7 @@
       return result;
     }
 
-    /** Suma los puntos de la baza al ganador y deja constancia en el historial. */
+    /** Adds the trick points to the winner and records them in the history. */
     recordTrick(winningPlayer, { cardPoints, points, last }) {
       const team = winningPlayer.team;
 
@@ -528,7 +528,7 @@
       return entry;
     }
 
-    /** Robo: empieza el ganador y sigue el sentido horario. */
+    /** Draw: starts with the winner and continues clockwise. */
     drawAfterTrick(winningPlayer, entry) {
       if (this.stockRemaining <= 0) return;
 
@@ -606,9 +606,9 @@
       return summary;
     }
 
-    /* ------------------------------ guardado ------------------------------- */
+    /* ------------------------------ save ----------------------------------- */
 
-    /** Estado serializable de la partida: solo datos planos. */
+    /** Serializable match state: plain data only. */
     toState() {
       const cardIds = (cards) => cards.map((card) => card.id);
       return {
@@ -671,8 +671,8 @@
     }
 
     /**
-     * Reconstruye una partida guardada. Devuelve null si el estado está
-     * incompleto o no cuadra con las 40 cartas: nunca se confía en él.
+     * Rebuilds a saved match. Returns null when the state is incomplete
+     * or does not account for the 40 cards: it is never trusted.
      */
     static fromState(state) {
       if (!state || state.v !== 1) return null;
@@ -705,8 +705,8 @@
     }
 
     /**
-     * Vuelca un estado plano ya leído sobre una partida nueva. Lo comparten el
-     * guardado (`fromState`, estricto) y la vista de red (`fromView`, parcial).
+     * Pours an already-read plain state into a fresh match. It is shared by the
+     * save (`fromState`, strict) and the network view (`fromView`, partial).
      */
     static hydrate(state, parts) {
       const { hands, stock, played, trump } = parts;
@@ -719,8 +719,8 @@
         player.hand = hands[index];
         player.voids = new Set(saved.voids || []);
         if (saved.aiLevel) player.aiLevel = saved.aiLevel;
-        // El guardado local no lleva nombres (viven en guinote.names), pero la
-        // vista de red sí: cada asiento juega con su apodo.
+        // The local save carries no names (they live in guinote.names), but the
+        // network view does: every seat plays with its nickname.
         if (typeof saved.name === "string" && saved.name) {
           player.name = saved.name;
           player.initial = saved.initial || Names.initial(saved.name);
@@ -755,7 +755,7 @@
         if (Array.isArray(list)) {
           return list.filter((points) => points === 20 || points === 40);
         }
-        // Guardados anteriores: los cantes se deducen de los puntos cantados.
+        // Older saves: cantes are derived from the sung points.
         const total = (state.cantePoints || [0, 0])[team] || 0;
         const derived = [];
         if (total >= 40) derived.push(40);
@@ -788,10 +788,10 @@
     }
 
     /**
-     * Reconstruye la partida desde la vista que manda el servidor. Solo la mano
-     * propia llega con cartas: las ajenas y el mazo llegan como huecos (null) y
-     * por eso aquí no se valida el reparto de 40. Basta para que el dibujo,
-     * `Rules.legalInfo` y los getters (`stockRemaining`, `arrastre`) funcionen.
+     * Rebuilds the match from the view the server sends. Only the own hand
+     * arrives with cards: foreign hands and the stock arrive as gaps (null), which
+     * is why the 40-card deal is not validated here. It is enough for the drawing,
+     * `Rules.legalInfo` and the getters (`stockRemaining`, `arrastre`) to work.
      */
     static fromView(state) {
       if (!state || typeof state.seed !== "number") return null;
@@ -809,16 +809,16 @@
       return Game.hydrate(state, { hands, stock, played, trump: rebuild(state.trumpCard) });
     }
 
-    /* ------------------------------ utilidades ----------------------------- */
+    /* ------------------------------ utilities ------------------------------ */
 
     sortHand(player) {
       player.hand.sort(Game.compareCards(this.trumpSuit, "left"));
     }
 
     /**
-     * Comparador de una mano: el triunfo a un lado (izquierda o derecha) y,
-     * dentro de cada palo, la carta más fuerte primero. Lo comparten el motor,
-     * que ordena las manos, y el dibujo, que respeta la preferencia del humano.
+     * Hand comparator: trump to one side (left or right) and,
+     * within each suit, the strongest card first. It is shared by the engine,
+     * which sorts the hands, and the drawing, which honors the human preference.
      */
     static compareCards(trumpSuit, order) {
       const trumpRank = order === "right" ? 100 : -1;
@@ -848,8 +848,8 @@
     }
 
     /**
-     * Número de cartas contabilizadas. Debe ser 40 durante toda la mano:
-     * manos + mazo oculto + triunfo visible + cartas jugadas.
+     * Number of accounted cards. It must be 40 throughout the hand:
+     * hands + hidden stock + face-up trump + played cards.
      */
     accountedCards() {
       const hands = this.players.reduce((sum, p) => sum + p.hand.length, 0);

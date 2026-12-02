@@ -1,25 +1,25 @@
 /* ==========================================================================
-   server/view.js · Vista de una partida para un asiento concreto
+   server/view.js · View of a match for a specific seat
    ==========================================================================
-   El servidor es la única autoridad y guarda las cuatro manos. A cada cliente
-   se le manda el estado girado a su asiento: el suyo pasa a ser el 0 (abajo),
-   su pareja el 2 y su equipo el 0, igual que en el modo local. Así el dibujo
-   del navegador no necesita saber quién mira y las manos ajenas nunca salen
-   del servidor (solo su número de cartas).
+   The server is the only authority and holds the four hands. Each client
+   receives the state rotated to its seat: its own becomes 0 (bottom),
+   its partner 2 and its team 0, just like in local mode. This way the browser
+   drawing does not need to know who is watching and foreign hands never leave
+   the server (only their card count).
    ========================================================================== */
 "use strict";
 
 const SEATS = ["bottom", "left", "top", "right"];
 
-/** Cambia "Nosotros" y "Rivales" de sitio en los textos del registro. */
+/** Swaps "Nosotros" and "Rivales" in the log texts. */
 function swapTeamsInText(text, swap) {
   if (!swap || typeof text !== "string") return text;
   return text.replace(/Nosotros|Rivales/g, (word) => (word === "Nosotros" ? "Rivales" : "Nosotros"));
 }
 
 /**
- * Construye la vista del asiento `viewerId` (0..3) a partir de la partida real.
- * Devuelve un objeto plano, listo para `Game.fromView` en el navegador.
+ * Builds the view of seat `viewerId` (0..3) from the real match.
+ * Returns a plain object, ready for `Game.fromView` in the browser.
  */
 function buildView(game, viewerId) {
   const map = (id) => (id == null ? null : ((id - viewerId + 4) % 4));

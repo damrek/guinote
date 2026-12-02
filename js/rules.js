@@ -1,16 +1,16 @@
 /* ==========================================================================
-   rules.js · Reglas del guiñote: fases, asistencia, montar y fallar
+   rules.js · Guiñote rules: phases, following suit, overtaking and trumping
    ==========================================================================
-   Variante implementada (documentada también en la pantalla de reglas):
+   Implemented variant (also documented in the rules screen):
 
-   · FASE LIBRE (quedan cartas en el mazo): cualquier carta es legal.
-   · ARRASTRE (mazo agotado):
-       - Si tienes el palo de salida, debes asistir.
-       - Si además puedes superar la baza, debes montar.
-       - Si no tienes el palo, debes fallar con triunfo si superas la baza.
-       - Si tu pareja va ganando, solo estás obligado a asistir; no hay
-         obligación de montar ni de fallar.
-       - Si no puedes cumplir ninguna obligación, puedes jugar cualquier carta.
+   · FREE PHASE (cards remain in the stock): any card is legal.
+   · ARRASTRE (stock exhausted):
+       - If you hold the led suit, you must follow suit.
+       - If you can also beat the trick, you must overtake.
+       - If you lack the led suit, you must trump when you can beat the trick.
+       - If your partner is winning, you are only forced to follow suit; there is
+         no obligation to overtake or to trump.
+       - If you cannot meet any obligation, you may play any card.
    ========================================================================== */
 (function (G) {
   "use strict";
@@ -21,11 +21,11 @@
 
   class Rules {
     /**
-     * ¿La carta `a` supera a la carta `b` en la baza?
+     * Does card `a` beat card `b` in the trick?
      * @param {Card} a
      * @param {Card} b
-     * @param {string} ledSuit palo de salida
-     * @param {string} trumpSuit palo de triunfo
+     * @param {string} ledSuit led suit
+     * @param {string} trumpSuit trump suit
      */
     static beats(a, b, ledSuit, trumpSuit) {
       if (!b) return true;
@@ -37,18 +37,18 @@
       if (!aTrump && bTrump) return false;
       if (aTrump && bTrump) return a.power > b.power;
 
-      // Ninguna es triunfo.
+      // Neither card is trump.
       if (a.suit === b.suit) return a.power > b.power;
 
-      // Si la carta que va ganando no es del palo de salida (descarte),
-      // cualquier carta del palo de salida la supera.
+      // If the winning card is not of the led suit (a discard),
+      // any card of the led suit beats it.
       if (b.suit !== ledSuit) return a.suit === ledSuit;
 
-      // `b` es del palo de salida y `a` de otro palo: no la supera.
+      // `b` is of the led suit and `a` is of another suit: it does not beat it.
       return false;
     }
 
-    /** Devuelve la jugada que va ganando la baza (parcial o completa). */
+    /** Returns the play currently winning the trick (partial or complete). */
     static bestPlay(trick, trumpSuit) {
       if (!trick || trick.length === 0) return null;
       const ledSuit = trick[0].card.suit;
@@ -66,7 +66,7 @@
     }
 
     /**
-     * Información completa de las cartas legales para un jugador.
+     * Complete information about the legal cards for a player.
      * @returns {{cards:Card[], mode:string, must:string|null}}
      */
     static legalInfo(game, player) {
@@ -77,7 +77,7 @@
         return legalResult(hand.slice(), "free", null);
       }
 
-      // Fase libre: no hay obligación alguna.
+      // Free phase: there is no obligation at all.
       if (!game.arrastre) {
         return legalResult(
           hand.slice(),
@@ -91,7 +91,7 @@
       const partnerWinning = best && best.playerId === player.partnerId;
       const suitCards = hand.filter((card) => card.suit === ledSuit);
 
-      /* La pareja va ganando: solo se exige asistir si se tiene el palo. */
+      /* The partner is winning: following suit is required only when you have it. */
       if (partnerWinning) {
         return suitCards.length > 0
           ? legalResult(
@@ -106,7 +106,7 @@
           );
       }
 
-      /* La baza va ganando la pareja rival. */
+      /* The rival team is winning the trick. */
       if (suitCards.length > 0) {
         const beating = suitCards.filter((card) =>
           Rules.beats(card, best.card, ledSuit, game.trumpSuit)
@@ -117,7 +117,7 @@
           : legalResult(suitCards, "assist", "Debes asistir al palo de salida.");
       }
 
-      /* No hay palo de salida: obligación de fallar si se puede superar. */
+      /* No card of the led suit: trumping is required when you can beat the trick. */
       const trumps = hand.filter((card) => card.suit === game.trumpSuit);
       const beatingTrumps = trumps.filter((card) =>
         Rules.beats(card, best.card, ledSuit, game.trumpSuit)

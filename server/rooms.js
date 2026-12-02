@@ -1,10 +1,10 @@
 /* ==========================================================================
-   server/rooms.js · Salas, asientos, reconexión y partida autoritativa
+   server/rooms.js · Rooms, seats, reconnection and authoritative match
    ==========================================================================
-   Sin dependencias del transporte: un "socket" es cualquier objeto con
-   send(msg) y close(), de modo que el servidor real y los tests comparten la
-   misma lógica. El servidor reparte, valida y decide; a cada cliente solo le
-   llega la vista de su asiento (server/view.js).
+   Without transport dependencies: a "socket" is any object with
+   send(msg) and close(), so the real server and the tests share the
+   same logic. The server deals, validates and decides; each client only
+   receives the view of its seat (server/view.js).
    ========================================================================== */
 "use strict";
 
@@ -48,7 +48,7 @@ class Room {
     this.emptySince = null;
   }
 
-  /* ----------------------------- consultas ------------------------------- */
+  /* ----------------------------- queries --------------------------------- */
 
   humans() {
     return this.seats.filter(Boolean);
@@ -71,7 +71,7 @@ class Room {
     return this.hostSeat() === seat;
   }
 
-  /** Vista pública de la sala, sin tokens. */
+  /** Public view of the room, without tokens. */
   snapshot(viewerSeat) {
     const host = this.hostSeat();
     return {
@@ -99,7 +99,7 @@ class Room {
     return this.seats.filter(Boolean).length;
   }
 
-  /* ------------------------------ envío ---------------------------------- */
+  /* ------------------------------ sending -------------------------------- */
 
   send(seatIndex, message) {
     const seat = this.seats[seatIndex];
@@ -107,7 +107,7 @@ class Room {
     try {
       seat.socket.send(message);
     } catch (error) {
-      /* el socket ya no está: la reconexión hará el resto */
+      /* the socket is gone: reconnection will handle the rest */
     }
   }
 
@@ -143,7 +143,7 @@ class Room {
     }
   }
 
-  /* ------------------------------ asientos -------------------------------- */
+  /* ------------------------------ seats ---------------------------------- */
 
   join(options) {
     const token = options.token;
@@ -178,7 +178,7 @@ class Room {
   leave(seatIndex, socket) {
     const seat = this.seats[seatIndex];
     if (!seat) return;
-    // Una reconexión ya pudo poner otro socket: el cierre del viejo no manda.
+    // A reconnection may already have placed another socket: the old close does not win.
     if (socket && seat.socket && seat.socket !== socket) return;
     seat.socket = null;
     seat.connected = false;
@@ -189,7 +189,7 @@ class Room {
     else this.pump();
   }
 
-  /* ------------------------------ acciones -------------------------------- */
+  /* ------------------------------ actions -------------------------------- */
 
   setNick(seatIndex, raw) {
     const seat = this.seats[seatIndex];
@@ -251,7 +251,7 @@ class Room {
         seat.socket.send({ t: "kicked" });
         seat.socket.close();
       } catch (error) {
-        /* da igual: el asiento queda libre de todas formas */
+        /* never mind: the seat is freed anyway */
       }
     }
     this.seats[target] = null;
@@ -324,7 +324,7 @@ class Room {
     return { ok: true };
   }
 
-  /* ------------------------------- motor ---------------------------------- */
+  /* ------------------------------- engine -------------------------------- */
 
   cancelTimer() {
     if (this.timer) {
@@ -343,7 +343,7 @@ class Room {
     if (this.timer.unref) this.timer.unref();
   }
 
-  /** La IA cubre cualquier asiento sin humano conectado y cierra las bazas. */
+  /** The AI covers any seat without a connected human and closes the tricks. */
   pump() {
     if (!this.game || this.status !== "playing" || this.timer) return;
     const game = this.game;
@@ -423,7 +423,7 @@ class RoomRegistry {
     return { ok: true, room, seat: result.seat, token: result.token, rejoined: result.rejoined };
   }
 
-  /** Borra salas vacías y sin partida en curso. */
+  /** Deletes empty rooms with no match in progress. */
   sweep(now = Date.now()) {
     for (const [code, room] of this.rooms) {
       if (room.connectedSeats().length > 0) {
