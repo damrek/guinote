@@ -40,6 +40,15 @@
     }
   }
 
+  /* Below this width the coach is docked over the felt, so it starts folded. */
+  function coachStartsCollapsed() {
+    try {
+      return window.matchMedia("(max-width: 1100px)").matches;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function defaultOptions() {
     return {
       fontSize: "normal",
@@ -136,6 +145,7 @@
       this.countdownValue = TIMING.countdownSeconds;
       this.resultShown = false;
       this.options = readSavedOptions();
+      this.coachCollapsed = coachStartsCollapsed();
       this.sound = new G.Sound();
 
       this.applyOptions();
@@ -233,6 +243,8 @@
       document.getElementById("btnOptionsCoach").addEventListener("click", () => {
         this.setCoach(!this.options.coach);
       });
+      const coachToggle = document.getElementById("coachToggle");
+      if (coachToggle) coachToggle.addEventListener("click", () => this.toggleCoach());
       document.getElementById("handTools").addEventListener("click", (event) => {
         const button = event.target.closest("[data-action]");
         if (!button) return;
@@ -565,6 +577,7 @@
       }
       this.renderer.setAnimations(this.options.animations, this.animationTime());
       this.renderer.setCoachVisible(this.options.coach);
+      this.renderer.setCoachCollapsed(this.coachCollapsed);
       this.renderer.setHandOrder(this.options.handOrder);
       this.sound.setEnabled(this.options.sound);
       this.syncOptions();
@@ -647,6 +660,12 @@
       this.options.coach = !!value;
       this.applyOptions();
       this.saveOptions();
+    }
+
+    /** Folds or unfolds the coach bar; only lives as long as the session. */
+    toggleCoach() {
+      this.coachCollapsed = !this.coachCollapsed;
+      this.renderer.setCoachCollapsed(this.coachCollapsed);
     }
 
     /** Flips the hand's trumps, immediately and permanently. */

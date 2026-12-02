@@ -1289,6 +1289,28 @@ button,input{outline:none}
   border-color:rgba(111,222,192,.32);
   box-shadow:0 22px 48px -18px rgba(0,0,0,.8);
 }
+/* Folded, the coach is a single bar: it never covers the trick on small screens. */
+.coach-panel.collapsed{width:auto;max-width:min(480px,calc(100% - 32px))}
+.coach-panel.collapsed .coach-body{display:none}
+.coach-panel .panel-head-tools{display:flex;align-items:center;gap:8px;min-width:0}
+.coach-toggle{
+  flex:0 0 auto;
+  width:calc(26px * var(--text-scale));height:calc(26px * var(--text-scale));
+  display:grid;place-items:center;
+  border-radius:50%;
+  border:1px solid rgba(111,222,192,.32);
+  background:rgba(111,222,192,.07);
+  color:var(--us);
+  cursor:pointer;
+  transition:background-color .18s ease,border-color .18s ease;
+}
+.coach-toggle svg{
+  width:calc(14px * var(--text-scale));height:calc(14px * var(--text-scale));
+  transition:transform calc(.2s * var(--anim-time));
+}
+.coach-toggle:hover{background:rgba(111,222,192,.16)}
+.coach-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.coach-panel.collapsed .coach-toggle svg{transform:rotate(180deg)}
 
 /* --------------------------------------------------------------------------
    Modals
@@ -1932,7 +1954,11 @@ button,input{outline:none}
   .pod.side .avatar{width:30px;height:30px;font-size:calc(14px * var(--text-scale))}
   .pod.side .pod-name{font-size:calc(9.5px * var(--text-scale));line-height:1.1}
   .pod.side .pod-name small{display:none}
-  .pod.side .pod-meta{font-size:calc(8px * var(--text-scale))}
+  .pod.side .pod-meta{
+    font-size:calc(8px * var(--text-scale));
+    flex-wrap:wrap;justify-content:center;row-gap:1px;white-space:normal;
+  }
+  .pod.side .pod-status{max-width:100%}
   .pod.side .mini-fan{display:none}
   .turn-badge{right:5px;top:-7px;font-size:calc(7px * var(--text-scale));padding:1px 5px}
   .status-banner{
@@ -1954,6 +1980,8 @@ button,input{outline:none}
   .stock-medallion{width:38px;height:38px}
   .stock-medallion svg{width:20px;height:20px}
   .trick-area{top:44%;width:clamp(196px,52vw,220px);height:clamp(188px,50vw,212px)}
+  .felt.coach-on .trick-area{top:38%}
+  .felt.coach-on.coach-open .trick-area{top:33%}
   .trick-center{font-size:calc(8px * var(--text-scale));padding:3px 7px;min-width:62px}
   .trick-slot[data-seat="0"]{bottom:0}
   .human-bar{padding:4px 10px 4px 5px;gap:6px}

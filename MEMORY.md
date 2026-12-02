@@ -149,6 +149,17 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   in headless Chrome with animations off — 1440×900 desktop and 414×896 at dpr 2,
   JPEG q92 so the repository stays light. No capture tooling is committed; regenerate
   them by hand when the table's look changes.
+- Under 700 px `.pod.side` is only 62 px wide (56 under 380), so `.pod-meta` must wrap
+  there: it sets `flex-wrap:wrap`, `white-space:normal` and `.pod-status{max-width:100%}`.
+  Without that the side seats clip "En espera" / "Gana la baza" mid-word.
+- El entrenador se pliega: `#coachToggle` en su cabecera pone `.collapsed` en
+  `#coachPanel` (oculta `.coach-body`) y arranca plegado por debajo de 1100 px
+  (`coachStartsCollapsed`, sin persistirse). `renderer.syncCoachClasses()` mantiene
+  `coach-on` / `coach-open` en `#felt`, y con el entrenador visible el bloque ≤700 px
+  sube la baza a `top:38%` (33% desplegado) para que la barra no tape la carta inferior.
+- Límite conocido: en ventanas de escritorio anchas y bajas (701-1100 px de ancho y menos
+  de ~780 px de alto) el entrenador acoplado sigue solapando la baza, porque el felt mide
+  520-565 px y no cabe todo. No lo introduce el plegado: es el dock original.
 - Headless Chrome checks: launch with a throwaway `--user-data-dir` under
   `/tmp/opencode`, kill the real `/opt/google/chrome/chrome` process (killing the
   `google-chrome` wrapper leaves the browser alive) and delete the profile; never

@@ -200,6 +200,8 @@
         log: byId("log"),
         seedValue: byId("seedValue"),
         coachPanel: byId("coachPanel"),
+        felt: byId("felt"),
+        coachToggle: byId("coachToggle"),
         coachHeadline: byId("coachHeadline"),
         coachReasons: byId("coachReasons"),
         overlayConfirm: byId("overlayConfirm"),
@@ -1233,6 +1235,29 @@
       if (!this.el.coachPanel) return;
       this.el.coachPanel.hidden = !on;
       if (!on) this.clearCoach();
+      this.syncCoachClasses();
+    }
+
+    /* The coach folds into a single bar so it never covers the trick. */
+    setCoachCollapsed(collapsed) {
+      if (!this.el.coachPanel || !this.el.coachToggle) return;
+      this.el.coachPanel.classList.toggle("collapsed", collapsed);
+      this.el.coachToggle.setAttribute("aria-expanded", String(!collapsed));
+      this.el.coachToggle.setAttribute(
+        "aria-label",
+        collapsed ? "Desplegar el entrenador" : "Plegar el entrenador"
+      );
+      this.syncCoachClasses();
+    }
+
+    /* The felt moves the trick up only while the coach takes its space. */
+    syncCoachClasses() {
+      const panel = this.el.coachPanel;
+      const felt = this.el.felt;
+      if (!panel || !felt) return;
+      const visible = !panel.hidden;
+      felt.classList.toggle("coach-on", visible);
+      felt.classList.toggle("coach-open", visible && !panel.classList.contains("collapsed"));
     }
 
     showCoach(advice) {
