@@ -86,3 +86,8 @@ Tests: `npm test`, `npm run test:server`, `npm run bench`.
   `tests/validation.js` also pins the exact frozen key list of `toState()`.
   Re-verified: 19 layout checks, 251476 engine assertions, 162 server checks, 23/23 headless UI
   checks (including both score boxes at their baseline measurements).
+
+- **L10 (delivery):** merged into `main` with a fast-forward (`git merge --ff-only
+  refactor/architecture`), so the six work-unit commits stay as written. Suites re-run on
+  `main`: 19 layout + 251476 engine + 162 server, all green. No remote is configured, so
+  nothing was pushed.
