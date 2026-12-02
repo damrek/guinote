@@ -126,7 +126,7 @@
 <!-- ============================ TOP BAR ============================ -->
 <header class="topbar">
   <div class="brand">
-    <div class="brand-seal" aria-hidden="true">G</div>
+    <div class="brand-seal" aria-hidden="true"><span>G</span></div>
     <div class="brand-text">
       <h1>GUIÑOTE</h1>
       <p>Mesa aragonesa · 4 jugadores</p>
@@ -320,7 +320,7 @@
       <div class="sheet-body">
         <section class="sheet-pane is-open" id="rule-mesa" data-pane="mesa" aria-labelledby="ruleMesaTitle">
           <div class="pane-head"><h3 id="ruleMesaTitle">La mesa</h3></div>
-          <p class="pane-lead">Cuatro jugadores, dos parejas y 40 cartas. Tú juegas al sur con <span data-rule-seat="2">Nuria</span> al norte; <span data-rule-seat="1">Bruno</span> y <span data-rule-seat="3">Carla</span> son la pareja rival. Se juega en sentido horario y gana la pareja que antes reúne <strong>5 piedras</strong> (manos ganadas).</p>
+          <p class="pane-lead">Cuatro jugadores, dos parejas y 40 cartas. Tú juegas al sur con <span data-rule-seat="2">Nuria</span> al norte; <span data-rule-seat="1">Bruno</span> y <span data-rule-seat="3">Carla</span> son la pareja rival. Se juega en sentido horario y gana la pareja que antes reúne las piedras de la partida (<strong>5 por defecto</strong>, ajustables en Opciones, mínimo 3).</p>
           <p class="pane-note"><b>Controles:</b> haz clic en una carta legal para jugarla. Las cartas atenuadas no se pueden jugar en ese momento; pasa el cursor por encima para ver el motivo. Puedes ajustar el tamaño del texto, el de los naipes y las animaciones desde el botón de opciones de la barra superior.</p>
         </section>
 
@@ -373,7 +373,7 @@
 
         <section class="sheet-pane" id="rule-variantes" data-pane="variantes" aria-labelledby="ruleVariantesTitle">
           <div class="pane-head"><h3 id="ruleVariantesTitle">Partida y variantes de esta mesa</h3></div>
-          <p>La partida se juega a <strong>5 piedras</strong>: cada mano ganada suma una piedra. El repartidor rota en cada mano.</p>
+          <p>La partida se juega a las <strong>piedras que fije la mesa</strong> (5 por defecto, mínimo 3): cada mano ganada suma una piedra. El repartidor rota en cada mano.</p>
           <p>Esta mesa no usa cantes de 20/40 ni el cambio del siete de triunfo, para que el tanteo sea exactamente el indicado: 120 puntos de cartas + 10 de últimas. La jerarquía y los valores son los de estas reglas (Caballo por encima de Sota).</p>
           <p>La <strong>variante clásica</strong> (Opciones) sí los añade: 40 con As y Tres de triunfo, 20 con Rey y Caballo. El cante lo declara el jugador con el botón <strong>«Cantar 40»</strong> o <strong>«Cantar 20»</strong> que aparece sobre su mano mientras conserva la pareja; si juega una de las dos cartas sin cantar, el cante se pierde. La IA los canta sola al jugar la primera carta. La variante añade también el cambio automático del siete de triunfo por la carta descubierta, y la mano puede pasar de 130 puntos.</p>
         </section>
@@ -456,6 +456,16 @@
                 <button class="option-chip" type="button" data-variant="mesa" aria-pressed="true">Mesa 130</button>
                 <button class="option-chip" type="button" data-variant="clasico" aria-pressed="false">Clásica</button>
               </div>
+            </div>
+          </section>
+
+          <section class="option-row" aria-labelledby="matchTargetTitle">
+            <div class="option-copy">
+              <h4 id="matchTargetTitle">Piedras para ganar</h4>
+              <p>Manos que hay que ganar para llevarse la partida. Mínimo 3. Se aplica al empezar una partida nueva.</p>
+            </div>
+            <div class="option-control">
+              <input class="text-input stones-input" id="matchTargetInput" type="number" min="3" max="20" step="1" inputmode="numeric" value="5" aria-label="Piedras para ganar la partida">
             </div>
           </section>
 
@@ -588,6 +598,10 @@
               <span>Tu nombre en la mesa</span>
               <input class="text-input" id="lobbyNick" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Tu nombre">
             </label>
+            <label class="lobby-field">
+              <span>Piedras para ganar (mínimo 3)</span>
+              <input class="text-input lobby-stones-input" id="lobbyStones" type="number" min="3" max="20" step="1" inputmode="numeric" value="5">
+            </label>
             <div class="lobby-row">
               <button class="btn primary" id="lobbyCreate" type="button">Crear sala</button>
               <span class="lobby-or">o entra con un código</span>
@@ -604,7 +618,15 @@
             <div class="lobby-head">
               <span class="lobby-code" id="lobbyCodeLabel">—</span>
               <span class="lobby-status" id="lobbyStatus">Sin sala</span>
+              <span class="lobby-target" id="lobbyTargetLabel">A 5 piedras</span>
               <button class="tiny-link" id="lobbyCopy" type="button">Copiar enlace</button>
+            </div>
+            <div class="lobby-config" id="lobbyTargetRow" hidden>
+              <label class="lobby-config-field">
+                <span>Piedras para ganar</span>
+                <input class="text-input lobby-stones-input" id="lobbyTargetInput" type="number" min="3" max="20" step="1" inputmode="numeric" aria-describedby="lobbyTargetHint">
+              </label>
+              <span class="lobby-config-hint" id="lobbyTargetHint">Mínimo 3. Se aplica al empezar la partida.</span>
             </div>
             <ul class="lobby-seats" id="lobbySeats"></ul>
             <div class="lobby-chat">

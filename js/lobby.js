@@ -51,11 +51,15 @@
         start: byId("lobbyStart"),
         room: byId("lobbyRoom"),
         nick: byId("lobbyNick"),
+        stones: byId("lobbyStones"),
         code: byId("lobbyCode"),
         create: byId("lobbyCreate"),
         join: byId("lobbyJoin"),
         codeLabel: byId("lobbyCodeLabel"),
         status: byId("lobbyStatus"),
+        targetLabel: byId("lobbyTargetLabel"),
+        targetRow: byId("lobbyTargetRow"),
+        targetInput: byId("lobbyTargetInput"),
         copy: byId("lobbyCopy"),
         seats: byId("lobbySeats"),
         log: byId("lobbyLog"),
@@ -103,6 +107,9 @@
         });
       }
       if (this.el.copy) this.el.copy.addEventListener("click", () => this.copyLink());
+      if (this.el.targetInput) {
+        this.el.targetInput.addEventListener("change", () => this.setTarget());
+      }
       if (this.el.ready) this.el.ready.addEventListener("click", () => this.toggleReady());
       if (this.el.startButton) this.el.startButton.addEventListener("click", () => this.startMatch());
       if (this.el.leave) this.el.leave.addEventListener("click", () => this.leave());
@@ -201,7 +208,7 @@
     onOpen() {
       if (this.pendingCreate) {
         this.pendingCreate = false;
-        this.net.send({ t: "create", nick: this.nickValue() });
+        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue() });
         return;
       }
       this.hello();
@@ -224,11 +231,24 @@
       return value.slice(0, 14) || this.app.defaultNick();
     }
 
+    /** Stones typed in the create form, clamped to the engine's range. */
+    stonesValue() {
+      const raw = this.el.stones ? String(this.el.stones.value).trim() : "";
+      return raw ? G.Game.matchTargetOf(raw) : 5;
+    }
+
+    /** The host changes the target while the room is still waiting. */
+    setTarget() {
+      const room = this.room;
+      if (!room || !this.el.targetInput || room.you !== room.hostSeat) return;
+      this.send({ t: "config", matchTarget: G.Game.matchTargetOf(this.el.targetInput.value) });
+    }
+
     create() {
       const ready = !!(this.net && this.net.socket && this.net.socket.readyState === 1);
       this.pendingCreate = !ready;
       if (ready) {
-        this.net.send({ t: "create", nick: this.nickValue() });
+        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue() });
         return;
       }
       if (!this.net || !this.net.available()) this.connect("", false);
@@ -320,6 +340,16 @@
       if (this.el.start) this.el.start.hidden = true;
       if (this.el.room) this.el.room.hidden = false;
       if (this.el.empty) this.el.empty.hidden = true;
+
+      const target = G.Game.matchTargetOf(room.matchTarget);
+      if (this.el.targetLabel) {
+        this.el.targetLabel.innerHTML = "A <b>" + target + "</b> piedras";
+      }
+      const canConfig = room.status === "waiting" && room.you === room.hostSeat;
+      if (this.el.targetRow) this.el.targetRow.hidden = !canConfig;
+      if (this.el.targetInput && document.activeElement !== this.el.targetInput) {
+        this.el.targetInput.value = String(target);
+      }
 
       if (this.el.seats) {
         this.el.seats.innerHTML = room.seats.map((seat) => {

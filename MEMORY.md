@@ -6,7 +6,10 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 ## Product decisions
 
 - One human (id 0, bottom) plus three AI players, in 2v2 teams: 0 = human + Nuria,
-  1 = Bruno + Carla. A match is first to 5 stones; each hand win is one stone.
+  1 = Bruno + Carla. Each hand win is one stone; the match target is configurable
+  (default 5, minimum 3, maximum 20) through `Game.matchTargetOf`, the local
+  Options pane and the online room config. The UI applies it only when a new
+  match starts.
 - The rules variant is chosen so a hand is exactly 120 card points + 10 for the
   last trick: As 11, Tres 10, Rey 4, Caballo 3, Sota 2; strength
   As > Tres > Rey > Caballo > Sota > 7 > 6 > 5 > 4 > 2.
@@ -137,6 +140,14 @@ recurring fixes here, not task state. Update it when the code contradicts it.
 - The piedras are announced: `stonesHTML` only draws dots, so `renderer.setStones`
   writes `role="img"` and `aria-label="N de M piedras"` on every container it
   paints. A new stone container must go through `setStones`, never raw HTML.
+  The side panel (`.tanteo-foot .target`, `#tanteoTarget`) and `#stonesTarget` are
+  built once with the boot match, so `renderScore` refreshes both from
+  `game.matchTarget` on every render; never leave the target readable only from
+  the initial HTML, because a new match can change it.
+- Headless Chrome checks: launch with a throwaway `--user-data-dir` under
+  `/tmp/opencode`, kill the real `/opt/google/chrome/chrome` process (killing the
+  `google-chrome` wrapper leaves the browser alive) and delete the profile; never
+  leave Chrome or `node server.js` running after a check.
 - The coach panel floats over the felt (`position:absolute`), top-left on wide
   screens and docked above the hand below 1100 px; it must not cover the trick.
   Its `.coach-panel` rules live after `.panel` in the stylesheet so they win the

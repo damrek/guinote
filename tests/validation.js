@@ -399,6 +399,7 @@ function assertPublicInfoOnly(game, player) {
     "se recuperan los palos vacíos");
   assert(restored.history.length === game.history.length, "se recupera el historial");
   assert(restored.history[0].cards[0].suit, "el historial recupera cartas de verdad");
+  assert(restored.matchTarget === game.matchTarget, "se recuperan las piedras de la partida");
 
   const player = restored.currentPlayer;
   const result = restored.playCard(player.id, restored.ai.choose(player).id);
@@ -411,6 +412,29 @@ function assertPublicInfoOnly(game, player) {
     "un estado con cartas duplicadas se descarta");
   assert(Game.fromState({ ...state, phase: "inventada" }) === null,
     "una fase desconocida se descarta");
+}
+
+/* --------------------------------------------------------------------------
+   4e-bis. Stones to win: configurable, never below three
+   -------------------------------------------------------------------------- */
+{
+  assert(Game.MIN_STONES === 3, "el mínimo de piedras es 3");
+  assert(new Game().matchTarget === 5, "por defecto se juega a 5 piedras");
+  assert(new Game({ matchTarget: 3 }).matchTarget === 3, "se puede jugar a 3 piedras");
+  assert(new Game({ matchTarget: 1 }).matchTarget === 3, "por debajo de 3 se sube a 3");
+  assert(new Game({ matchTarget: 99 }).matchTarget === Game.MAX_STONES,
+    "por encima del máximo se recorta");
+
+  const game = new Game({ seed: 7, matchTarget: 4 });
+  game.newMatch({ seed: 7 });
+  assert(game.matchTarget === 4, "una partida nueva conserva el objetivo de la mesa");
+  game.newMatch({ seed: 7, matchTarget: 6 });
+  assert(game.matchTarget === 6, "una partida nueva puede cambiar el objetivo");
+
+  const saved = Game.fromState(JSON.parse(JSON.stringify(game.toState())));
+  assert(saved && saved.matchTarget === 6, "las piedras se guardan y se recuperan");
+  assert(Game.matchTargetOf(0) === 3 && Game.matchTargetOf("x") === 5,
+    "un objetivo inválido cae en un valor jugable");
 }
 
 /* --------------------------------------------------------------------------
@@ -760,7 +784,9 @@ let hands = 0;
 let tricks = 0;
 
 for (let seed = 1; seed <= 80; seed++) {
-  const game = new Game({ rng: mulberry32(seed * 7919) });
+  // Seed 1 plays a short match: the target is configurable down to 3 stones.
+  const target = seed === 1 ? 3 : 5;
+  const game = new Game({ rng: mulberry32(seed * 7919), matchTarget: target });
   game.newMatch();
 
   assert(game.players.every((p) => p.hand.length === 6), "reparto de 6 cartas");
@@ -822,6 +848,7 @@ for (let seed = 1; seed <= 80; seed++) {
 
   assert(game.matchOver, "la partida termina");
   assert(Math.max(...game.stones) === game.matchTarget, "una pareja alcanza el objetivo");
+  assert(game.matchTarget === target, "la partida respeta las piedras pedidas");
   matches += 1;
 }
 

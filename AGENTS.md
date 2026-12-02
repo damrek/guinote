@@ -44,7 +44,7 @@ gotchas live in `MEMORY.md`.
 - Add focused rule cases as assertions in `tests/validation.js` (no test filter);
   card IDs look like `"oros-1"`.
 - Product rules: 120 card points + 10 for the last trick, 65–65 decided by the last
-  trick, first to 5 stones. No cantes or seven-of-trumps exchange (see `README.md`).
+  trick, first to the configured stones (default 5, minimum 3). No cantes or seven-of-trumps exchange (see `README.md`).
 - The AI may use only its own hand plus public info: played cards, visible trump,
   hand/stock counts, and revealed voids. Never read opponents' hands or hidden stock.
 - The online server is the only authority: it deals, validates and decides. `server/view.js`
@@ -55,6 +55,8 @@ gotchas live in `MEMORY.md`.
 
 ## Conventions
 
+- Commits use Conventional Commits in English, with no AI attribution or
+  `Co-Authored-By`; keep tests and docs in the same commit as the behavior.
 - 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section banners.
 - Keep Spanish domain terms/UI copy (`oros`, `arrastre`, `montar`, `fallar`, `baza`, `piedra`);
   rule-mode strings such as `assist-partner`/`free-void` are consumed by UI and AI.

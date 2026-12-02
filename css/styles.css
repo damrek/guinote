@@ -128,6 +128,13 @@ button,input{outline:none}
   border:1px solid #f5dda1;
   box-shadow:0 0 0 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.45),inset 0 1px 2px rgba(255,255,255,.6);
 }
+/* The seal centres the glyph, not its line box: each font's ascent/descent
+   shifts the ink, so the capital G drifts off-centre (up to 4px on
+   Times-metric serifs). Trim the span to cap height to keep it optical. */
+.brand-seal > span{display:block}
+@supports (text-box:trim-both cap alphabetic){
+  .brand-seal > span{line-height:1;text-box:trim-both cap alphabetic}
+}
 .brand-seal::after{
   content:"";
   position:absolute;inset:4px;
@@ -327,6 +334,7 @@ button,input{outline:none}
 }
 .text-input::placeholder{color:var(--muted-2)}
 .text-input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.stones-input{flex:0 0 auto;width:9ch;text-align:center}
 
 /* --------------------------------------------------------------------------
    General structure
@@ -1707,6 +1715,7 @@ button,input{outline:none}
   .option-row .option-segmented{width:100%;justify-content:flex-start}
   .option-row .option-chip{flex:1 1 auto}
   .option-control .btn{width:100%}
+  .option-control .stones-input{flex:1 1 auto;width:auto}
   .sheet-pane>p,.sheet-pane ul,.value-table{max-width:none}
 }
 
@@ -1716,6 +1725,18 @@ button,input{outline:none}
 .lobby-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lobby-or{font-size:calc(10.5px * var(--text-scale));color:var(--muted);letter-spacing:.04em}
 .lobby-code-input{width:8ch;text-transform:uppercase;letter-spacing:.18em;text-align:center}
+.lobby-stones-input{flex:0 0 auto;width:9ch;text-align:center}
+.lobby-target{font-size:calc(10.5px * var(--text-scale));letter-spacing:.06em;color:#ffe9b1}
+.lobby-config{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;
+  border-radius:10px;border:1px solid rgba(232,197,106,.24);background:rgba(232,197,106,.06);
+}
+.lobby-config[hidden]{display:none}
+.lobby-config-field{
+  display:flex;align-items:center;gap:8px;
+  font-size:calc(10px * var(--text-scale));letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+}
+.lobby-config-hint{font-size:calc(10px * var(--text-scale));color:var(--muted)}
 .lobby-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
 .lobby-code{
   font-family:var(--font-mono,monospace);font-size:calc(15px * var(--text-scale));

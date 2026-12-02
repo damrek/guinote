@@ -18,6 +18,19 @@
     { points: 20, ranks: [12, 11] }
   ];
 
+  /* Stones needed to win: the table configures them, never below three. */
+  const MIN_STONES = 3;
+  const MAX_STONES = 20;
+  const DEFAULT_STONES = 5;
+
+  /** Clamps a requested match target; anything unusable falls back to five. */
+  function matchTargetOf(value) {
+    if (value == null || String(value).trim() === "") return DEFAULT_STONES;
+    const stones = Math.floor(Number(value));
+    if (!Number.isFinite(stones)) return DEFAULT_STONES;
+    return Math.min(MAX_STONES, Math.max(MIN_STONES, stones));
+  }
+
   /* Random seed for a new match. */
   function randomSeed() {
     return Math.floor(Math.random() * 0xFFFFFFFF) >>> 0;
@@ -90,7 +103,7 @@
       this.seed = options.seed != null
         ? options.seed >>> 0
         : (this.seedMode === "seed" ? randomSeed() : null);
-      this.matchTarget = options.matchTarget || 5;
+      this.matchTarget = matchTargetOf(options.matchTarget);
       // "mesa" = 130 points without cantes; "clasico" adds cantes and the seven exchange.
       this.variant = options.variant === "clasico" ? "clasico" : "mesa";
 
@@ -280,6 +293,10 @@
 
       if (options.variant) {
         this.variant = options.variant === "clasico" ? "clasico" : "mesa";
+      }
+
+      if ("matchTarget" in options) {
+        this.matchTarget = matchTargetOf(options.matchTarget);
       }
 
       this.handNumber = 0;
@@ -857,6 +874,10 @@
       return hands + this.stock.length + trump + this.played.length;
     }
   }
+
+  Game.MIN_STONES = MIN_STONES;
+  Game.MAX_STONES = MAX_STONES;
+  Game.matchTargetOf = matchTargetOf;
 
   G.Names = Names;
   G.Game = Game;

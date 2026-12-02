@@ -21,7 +21,8 @@ opcional.
 - La IA juega sola, con una pequeña pausa entre cartas.
 - Al terminar una mano, el resultado aparece durante 5 segundos y después se reparte la
   siguiente.
-- La partida se gana al reunir **5 piedras** (manos ganadas).
+- La partida se gana al reunir las **piedras** acordadas (5 por defecto, mínimo 3; se ajustan en
+  **Opciones → Partida** y se aplican al empezar una partida nueva).
 - La partida se guarda en el navegador: si recargas o cierras la pestaña, vuelves a la mesa
   donde lo dejaste.
 
@@ -29,7 +30,9 @@ opcional.
 
 Con el servidor levantado (`npm start`), abre el juego desde el servidor y pulsa **Online**:
 
-1. **Crear sala** te da un código de cinco letras y un enlace (`/?sala=ABC12`).
+1. **Crear sala** te da un código de cinco letras y un enlace (`/?sala=ABC12`). Antes de crearla
+   eliges a cuántas **piedras** se juega (mínimo 3); el anfitrión puede cambiarlo en la sala
+   mientras la partida no haya empezado.
 2. Comparte el enlace o el código. Quien entre elige asiento y equipo.
 3. **Estoy listo** avisa a la mesa; **Empezar la partida** es cosa del anfitrión, que también
    puede expulsar a alguien. Hay un chat rápido para la espera.
@@ -75,7 +78,7 @@ Se sigue el guiñote aragonés de dos fases:
 | **Fase libre** | Mientras quedan cartas en el mazo se puede jugar cualquier carta. |
 | **Bazas** | Gana la carta más alta del palo de salida, salvo que haya triunfo, en cuyo caso gana el triunfo más alto. El ganador roba primero y sale en la baza siguiente. |
 | **Puntuación** | Puntos de las cartas ganadas + 10 de la última baza. Cada mano suma 130 puntos; gana la mano quien más puntos tiene y un empate a 65 se decide por la última baza. |
-| **Tanteo** | Cada mano ganada vale una piedra; la partida termina a 5 piedras. |
+| **Tanteo** | Cada mano ganada vale una piedra; la partida termina al llegar a las piedras acordadas (5 por defecto, mínimo 3). |
 | **Reparto** | El repartidor rota cada mano y sale el jugador situado a su derecha. |
 
 **Arrastre.** Cuando el mazo se agota, es obligatorio asistir al palo de salida y montar si se
@@ -137,7 +140,7 @@ barra. En pantallas estrechas la barra se convierte en un acordeón de una secci
 | **Texto** | pequeña, normal, grande o muy grande |
 | **Naipes** | tres tamaños, independientes del texto |
 | **Animaciones** | interruptor y cuatro velocidades (lenta, normal, rápida, muy rápida) |
-| **Mesa** | variante, dificultad de la IA y semilla de la partida |
+| **Mesa** | variante, piedras para ganar (mínimo 3), dificultad de la IA y semilla de la partida |
 | **Sonido** | interruptor |
 
 Los ajustes se aplican al momento y se guardan en el navegador (`localStorage`); si el

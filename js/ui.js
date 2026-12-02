@@ -48,6 +48,7 @@
       animationSpeed: "normal",
       aiLevel: "normal",
       variant: "mesa",
+      matchTarget: 5,
       handOrder: "left",
       sound: false,
       coach: false,
@@ -75,6 +76,9 @@
       }
       if (VARIANTS.includes(saved.variant)) {
         options.variant = saved.variant;
+      }
+      if (saved.matchTarget != null) {
+        options.matchTarget = G.Game.matchTargetOf(saved.matchTarget);
       }
       if (saved.handOrder === "left" || saved.handOrder === "right") {
         options.handOrder = saved.handOrder;
@@ -220,6 +224,9 @@
         const button = event.target.closest("[data-variant]");
         if (button) this.setVariant(button.dataset.variant);
       });
+      document.getElementById("matchTargetInput").addEventListener("change", (event) => {
+        this.setMatchTarget(event.target.value);
+      });
       document.getElementById("btnOptionsSound").addEventListener("click", () => {
         this.setSound(!this.options.sound);
       });
@@ -312,7 +319,11 @@
       }
       this.beginRound();
       this.renderer.reset();
-      this.game.newMatch({ seed: this.options.seed, variant: this.options.variant });
+      this.game.newMatch({
+        seed: this.options.seed,
+        variant: this.options.variant,
+        matchTarget: this.options.matchTarget
+      });
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -614,6 +625,18 @@
       this.saveOptions();
     }
 
+    /** Stones to win: applies when a new match starts, never mid-match. */
+    setMatchTarget(value) {
+      const text = String(value == null ? "" : value).trim();
+      if (!text) {
+        this.syncOptions();
+        return;
+      }
+      this.options.matchTarget = G.Game.matchTargetOf(text);
+      this.syncOptions();
+      this.saveOptions();
+    }
+
     setSound(value) {
       this.options.sound = !!value;
       this.applyOptions();
@@ -757,6 +780,11 @@
       document.querySelectorAll("#variantOptions .option-chip").forEach((chip) => {
         chip.setAttribute("aria-pressed", String(chip.dataset.variant === this.options.variant));
       });
+
+      const targetInput = document.getElementById("matchTargetInput");
+      if (targetInput && document.activeElement !== targetInput) {
+        targetInput.value = String(this.options.matchTarget);
+      }
 
       const soundButton = document.getElementById("btnOptionsSound");
       if (soundButton) {

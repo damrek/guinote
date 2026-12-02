@@ -317,7 +317,7 @@
           '<div class="tanteo-pts"><b id="tanteoPtsThem">0</b><small>pts mano</small></div>' +
         "</div>" +
         '<div class="tanteo-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
-        '<span class="target">A ' + game.matchTarget + " piedras</span></div>";
+        '<span class="target" id="tanteoTarget">A ' + game.matchTarget + " piedras</span></div>";
 
       this.el.tanteoStonesUs = byId("tanteoStonesUs");
       this.el.tanteoStonesThem = byId("tanteoStonesThem");
@@ -325,6 +325,7 @@
       this.el.tanteoPtsThem = byId("tanteoPtsThem");
       this.el.totalUs = byId("totalUs");
       this.el.totalThem = byId("totalThem");
+      this.el.tanteoTarget = byId("tanteoTarget");
 
       /* Central trick label */
       this.el.trickArea.innerHTML = '<div class="trick-center" id="trickCenter">Baza</div>';
@@ -822,6 +823,9 @@
 
       setStones(this.el.tanteoStonesUs, game.stones[0], game.matchTarget);
       setStones(this.el.tanteoStonesThem, game.stones[1], game.matchTarget);
+      if (this.el.tanteoTarget) {
+        this.el.tanteoTarget.textContent = "A " + game.matchTarget + " piedras";
+      }
       this.el.tanteoPtsUs.textContent = String(game.handPoints[0]);
       this.el.tanteoPtsThem.textContent = String(game.handPoints[1]);
       this.el.totalUs.textContent = String(game.totalPoints[0]);

@@ -38,7 +38,7 @@ class Room {
     this.code = options.code;
     this.G = options.G;
     this.variant = options.variant === "clasico" ? "clasico" : "mesa";
-    this.matchTarget = options.matchTarget || 5;
+    this.matchTarget = this.G.Game.matchTargetOf(options.matchTarget);
     this.delays = Object.assign({ ai: 900, trick: 1400, hand: 8000 }, options.delays || {});
     this.seats = [null, null, null, null];
     this.status = "waiting";
@@ -273,7 +273,7 @@ class Room {
       player.initial = this.G.Names.initial(seat.nick);
       player.isHuman = true;
     }
-    game.newMatch({ variant: this.variant });
+    game.newMatch({ variant: this.variant, matchTarget: this.matchTarget });
     this.game = game;
     this.status = "playing";
     for (const seat of this.seats) if (seat) seat.ready = false;
@@ -317,10 +317,21 @@ class Room {
     if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede empezar otra partida." };
     if (!this.game) return { ok: false, error: "La partida no está en marcha." };
     this.cancelTimer();
-    this.game.newMatch({ variant: this.variant });
+    this.game.newMatch({ variant: this.variant, matchTarget: this.matchTarget });
     this.status = "playing";
     this.broadcast();
     this.pump();
+    return { ok: true };
+  }
+
+  /** Host only, while the room waits: stones needed to win the match. */
+  setConfig(seatIndex, matchTarget) {
+    if (this.status !== "waiting") return { ok: false, error: "La partida ya ha empezado." };
+    if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede cambiar la partida." };
+    const target = this.G.Game.matchTargetOf(matchTarget);
+    if (target === this.matchTarget) return { ok: true };
+    this.matchTarget = target;
+    this.broadcastRoom();
     return { ok: true };
   }
 

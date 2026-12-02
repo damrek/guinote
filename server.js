@@ -185,6 +185,7 @@ function createServer(options = {}) {
         case "cante": result = room.cante(seat, msg.points); break;
         case "nextHand": result = room.nextHand(seat); break;
         case "newMatch": result = room.newMatch(seat); break;
+        case "config": result = room.setConfig(seat, msg.matchTarget); break;
         case "ping":
           sendJson(ws, { t: "pong" });
           return;

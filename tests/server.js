@@ -118,6 +118,33 @@ function seedGame() {
 }
 
 /* --------------------------------------------------------------------------
+   2b. Stones to win: room config, host only and never below three
+   -------------------------------------------------------------------------- */
+{
+  const registry = new RoomRegistry({ G });
+  const created = registry.create({ matchTarget: 2, delays: { ai: 5, trick: 5, hand: 30 } });
+  assert(created.ok && created.room.matchTarget === 3, "una sala no baja de 3 piedras");
+  assert(created.room.snapshot(0).matchTarget === 3, "la sala anuncia sus piedras");
+
+  const room = makeRoom({ matchTarget: 7 });
+  assert(room.snapshot(0).matchTarget === 7, "la sala conserva las piedras elegidas");
+  const a = fakeSocket();
+  const b = fakeSocket();
+  room.join({ nick: "Ana", socket: a });
+  room.join({ nick: "Beto", socket: b });
+  assert(!room.setConfig(1, 4).ok, "solo el anfitrión cambia las piedras");
+  assert(room.setConfig(0, 4).ok, "el anfitrión cambia las piedras");
+  assert(room.matchTarget === 4 && a.last("room").room.matchTarget === 4,
+    "el cambio llega a la sala");
+  room.setConfig(0, 1);
+  assert(room.matchTarget === 3, "el cambio no baja de 3");
+  assert(room.start(0).ok, "la partida arranca con las piedras elegidas");
+  assert(room.game.matchTarget === 3, "el motor juega a las piedras de la sala");
+  assert(!room.setConfig(0, 5).ok, "con la partida en marcha no se cambian las piedras");
+  room.cancelTimer();
+}
+
+/* --------------------------------------------------------------------------
    3. Room: seats, ready, chat, kick and start
    -------------------------------------------------------------------------- */
 async function roomFlow() {
@@ -279,12 +306,13 @@ async function websocketFlow() {
   const inboxA = [];
   clientA.on("message", (raw) => inboxA.push(JSON.parse(String(raw))));
 
-  clientA.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  clientA.send(JSON.stringify({ t: "create", nick: "Ana", matchTarget: 3 }));
   await wait(120);
   const joined = inboxA.find((message) => message.t === "joined");
   assert(joined && joined.code && joined.token, "crear sala devuelve código y token");
   const lobby = inboxA.find((message) => message.t === "room");
   assert(lobby && lobby.room.seats[0].nick === "Ana", "el creador recibe la sala");
+  assert(lobby && lobby.room.matchTarget === 3, "la sala anuncia las piedras pedidas");
 
   const clientB = await open(base);
   const inboxB = [];
@@ -301,6 +329,7 @@ async function websocketFlow() {
   const stateA = inboxA.filter((message) => message.t === "state").pop();
   const stateB = inboxB.filter((message) => message.t === "state").pop();
   assert(stateA && stateB, "los dos reciben el estado de la partida");
+  assert(stateA.view.matchTarget === 3, "el estado viaja con las piedras de la sala");
   assert(stateA.view.players[0].hand.length === 6 && stateB.view.players[0].hand.length === 6,
     "cada uno recibe su mano");
   const cardsA = cardsIn(stateA.view);
