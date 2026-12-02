@@ -31,8 +31,8 @@ local. El modo online con amigos usa un servidor opcional.
 
 ## Capturas
 
-| Reglamento | Panel de la mesa | Sala de espera |
-|---|---|---|
+| Reglamento                                                    | Panel de la mesa                                                            | Sala de espera                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | ![Reglamento dentro del juego](assets/screenshots/reglas.jpg) | ![Panel: triunfo, tanteo, semilla y registro](assets/screenshots/panel.jpg) | ![Sala de espera para jugar online](assets/screenshots/online.jpg) |
 
 ## Reglas
@@ -40,9 +40,6 @@ local. El modo online con amigos usa un servidor opcional.
 Guiñote aragonés de dos fases: 40 cartas, 6 por jugador y 16 en el mazo, y cada mano suma 130
 puntos (120 de las cartas + 10 de la última baza) y vale una piedra. Con el mazo agotado llega el
 **arrastre**: hay que asistir al palo, montar y fallar si se puede.
-
-La **variante clásica** (opcional) añade los cantes de Rey y Sota —40 con la pareja de triunfo y
-20 con cada pareja de otro palo— y el cambio opcional del siete de triunfo.
 
 Valores, fuerza, arrastre, reparto y las dos variantes, en
 **[`docs/manual.md`](docs/manual.md#reglas)** — lo mismo que encontrarás dentro del juego en
