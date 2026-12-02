@@ -56,38 +56,12 @@ Cómo entrar, asientos, reconexión y red local, en
 
 ## Inteligencia artificial
 
-La IA usa solo información pública: sus cartas, la carta de triunfo descubierta y quién la robó,
-las cartas jugadas, cuántas quedan en cada mano y en el mazo, y los palos de los que un rival se
-ha demostrado vacío. Nunca lee las manos ocultas de los demás. Puntúa cada jugada legal por el
-valor de la baza, el riesgo de que la superen, el coste del triunfo y la conservación de ases y
-treses.
+Tres jugadores automáticos que solo usan información pública —sus cartas, el triunfo descubierto,
+las cartas jugadas, las cuentas del mazo y los palos de los que un rival se ha demostrado vacío—,
+con tres niveles de dificultad y un entrenador que explica cada jugada.
 
-La dificultad (fácil, normal o experto) se elige en **Opciones**. El nivel experto simula varias
-veces las cartas no vistas y juega cada candidata hasta el final de la mano para quedarse con la
-de mejor media.
-
-Con el **modo aprendiz** activado, el panel «Entrenador» dice tras cada carta qué habría jugado
-la IA y por qué, con hechos de la mesa: quién gana la baza con cada carta, cuántos puntos había y
-si la pareja iba ganando. La flecha de su cabecera lo pliega a una sola barra y, en pantallas
-estrechas, arranca plegado para no tapar la baza.
-
-## Accesibilidad
-
-El botón de opciones (⚙) abre una ventana con barra lateral; en pantallas estrechas la barra se
-convierte en un acordeón de una sección a la vez. «Valores por defecto» vive al pie de la barra.
-
-| Ajuste | Opciones |
-|---|---|
-| **Texto** | pequeña, normal, grande o muy grande |
-| **Naipes** | tres tamaños, independientes del texto |
-| **Animaciones** | interruptor y cuatro velocidades (lenta, normal, rápida, muy rápida) |
-| **Mesa** | variante, piedras para ganar (mínimo 3), dificultad de la IA y semilla de la partida |
-| **Sonido** | interruptor |
-
-Los ajustes se aplican al momento y se guardan en el navegador (`localStorage`). La **semilla**
-fija el reparto: con un número se repite el mismo reparto en cada mano; vacía, se sortea. Los
-**nombres de la mesa** se cambian pulsando el nombre de cualquier asiento, se guardan en el
-navegador y sobreviven a la recarga.
+Cómo decide, cómo simula el nivel experto y qué explica el aprendiz, en
+**[`docs/ia.md`](docs/ia.md)**.
 
 ## Estructura
 
@@ -115,6 +89,7 @@ server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online
+docs/ia.md            Cómo juega la IA y qué explica el entrenador
 tests/validation.js   Comprobaciones automáticas del motor
 tests/server.js       Comprobaciones de salas, filtrado y reconexión
 tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
