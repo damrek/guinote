@@ -4,34 +4,15 @@
 (function (G) {
   "use strict";
 
-  /* ---------------------------------------------------------------------
-     Accessibility options (text size, cards and animations)
-     --------------------------------------------------------------------- */
-  const OPTIONS_KEY = "guinote.options";
+  const Options = G.Options;
+
+  /* Storage keys. They are frozen: a rename loses the saved match and names. */
   const MATCH_KEY = "guinote.match";
   const NAMES_KEY = "guinote.names";
 
-  /*
-   * Accessibility and game options. The string values are frozen: they are
-   * stored in `guinote.options` and mirrored in the `data-*` attributes that
-   * styles.css targets, so renaming one would drop every saved setting.
-   * The identifiers on the left are the English names used by the code.
-   */
-  const FONT_SIZES = { small: "pequena", normal: "normal", large: "grande", huge: "muy-grande" };
-  const CARD_SIZES = { normal: "normal", large: "grande", huge: "muy-grande" };
-  const ANIMATION_SPEEDS = { slow: "lenta", normal: "normal", fast: "rapida", veryFast: "muy-rapida" };
-  const ANIMATION_TIME = {
-    [ANIMATION_SPEEDS.slow]: 1.4,
-    [ANIMATION_SPEEDS.normal]: 1,
-    [ANIMATION_SPEEDS.fast]: 0.7,
-    [ANIMATION_SPEEDS.veryFast]: 0.45
-  };
-  const AI_LEVELS = { easy: "facil", normal: "normal", expert: "experto" };
-  const VARIANTS = G.Game.VARIANTS;
-
-  /* Validity check for a frozen persisted value. */
-  const isOneOf = (values, value) => Object.keys(values).some((key) => values[key] === value);
-
+  /* ---------------------------------------------------------------------
+     Pacing of the automatic turns
+     --------------------------------------------------------------------- */
   const TIMING = {
     overlayPoll: 180,
     aiDelayMin: 680,
@@ -42,14 +23,6 @@
     countdownSeconds: 5
   };
 
-  function prefersReducedMotion() {
-    try {
-      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch (error) {
-      return false;
-    }
-  }
-
   /* Below this width the coach is docked over the felt, so it starts folded. */
   function coachStartsCollapsed() {
     try {
@@ -59,62 +32,6 @@
     }
   }
 
-  function defaultOptions() {
-    return {
-      fontSize: FONT_SIZES.normal,
-      cardSize: CARD_SIZES.normal,
-      animations: !prefersReducedMotion(),
-      animationSpeed: ANIMATION_SPEEDS.normal,
-      aiLevel: AI_LEVELS.normal,
-      variant: VARIANTS.standard,
-      matchTarget: 5,
-      handOrder: "left",
-      sound: false,
-      coach: false,
-      seed: null
-    };
-  }
-
-  function readSavedOptions() {
-    const options = defaultOptions();
-    try {
-      const raw = window.localStorage.getItem(OPTIONS_KEY);
-      if (!raw) return options;
-      const saved = JSON.parse(raw) || {};
-      if (isOneOf(FONT_SIZES, saved.fontSize)) options.fontSize = saved.fontSize;
-      if (isOneOf(CARD_SIZES, saved.cardSize)) options.cardSize = saved.cardSize;
-      if (typeof saved.animations === "boolean") options.animations = saved.animations;
-      if (isOneOf(ANIMATION_SPEEDS, saved.animationSpeed)) {
-        options.animationSpeed = saved.animationSpeed;
-      }
-      if (Number.isInteger(saved.seed) && saved.seed >= 0) {
-        options.seed = saved.seed;
-      }
-      if (isOneOf(AI_LEVELS, saved.aiLevel)) {
-        options.aiLevel = saved.aiLevel;
-      }
-      if (isOneOf(VARIANTS, saved.variant)) {
-        options.variant = saved.variant;
-      }
-      if (saved.matchTarget != null) {
-        options.matchTarget = G.Game.matchTargetOf(saved.matchTarget);
-      }
-      if (saved.handOrder === "left" || saved.handOrder === "right") {
-        options.handOrder = saved.handOrder;
-      }
-      if (typeof saved.sound === "boolean") {
-        options.sound = saved.sound;
-      }
-      if (typeof saved.coach === "boolean") {
-        options.coach = saved.coach;
-      }
-    } catch (error) {
-      /* localStorage may be unavailable (for example, in some file:// contexts). */
-    }
-    return options;
-  }
-
-  /** Saved match, or null when there is none or it is invalid. */
   /** Saved table names: { "0": "Ana", ... }. They are never trusted. */
   function readSavedNames() {
     try {
@@ -154,7 +71,7 @@
       this.countdownTimer = null;
       this.countdownValue = TIMING.countdownSeconds;
       this.resultShown = false;
-      this.options = readSavedOptions();
+      this.options = Options.read();
       this.coachCollapsed = coachStartsCollapsed();
       this.sound = new G.Sound();
 
@@ -573,15 +490,11 @@
       }
     }
 
-
     /* ---------------------------------------------------------------------
        Options and accessibility
        --------------------------------------------------------------------- */
     applyOptions() {
-      const root = document.documentElement;
-      root.dataset.fontSize = this.options.fontSize;
-      root.dataset.cardSize = this.options.cardSize;
-      root.dataset.animSpeed = this.options.animationSpeed;
+      Options.applyDocument(this.options);
       for (const player of this.game.players) {
         if (!player.isHuman) player.aiLevel = this.options.aiLevel;
       }
@@ -594,26 +507,22 @@
     }
 
     animationTime() {
-      return ANIMATION_TIME[this.options.animationSpeed] || 1;
+      return Options.animationTime(this.options);
     }
 
     saveOptions() {
-      try {
-        window.localStorage.setItem(OPTIONS_KEY, JSON.stringify(this.options));
-      } catch (error) {
-        /* Without storage the settings last as long as the tab. */
-      }
+      Options.save(this.options);
     }
 
     setFontSize(value) {
-      if (!isOneOf(FONT_SIZES, value) || value === this.options.fontSize) return;
+      if (!Options.accepts("fontSize", value) || value === this.options.fontSize) return;
       this.options.fontSize = value;
       this.applyOptions();
       this.saveOptions();
     }
 
     setCardSize(value) {
-      if (!isOneOf(CARD_SIZES, value) || value === this.options.cardSize) return;
+      if (!Options.accepts("cardSize", value) || value === this.options.cardSize) return;
       this.options.cardSize = value;
       this.applyOptions();
       this.saveOptions();
@@ -626,7 +535,7 @@
     }
 
     setAnimationSpeed(value) {
-      if (!isOneOf(ANIMATION_SPEEDS, value) || value === this.options.animationSpeed) return;
+      if (!Options.accepts("animationSpeed", value) || value === this.options.animationSpeed) return;
       if (!this.options.animations) return;
       this.options.animationSpeed = value;
       this.applyOptions();
@@ -634,7 +543,7 @@
     }
 
     setAiLevel(value) {
-      if (!isOneOf(AI_LEVELS, value) || value === this.options.aiLevel) return;
+      if (!Options.accepts("aiLevel", value) || value === this.options.aiLevel) return;
       this.options.aiLevel = value;
       this.applyOptions();
       this.saveOptions();
@@ -642,7 +551,7 @@
 
     /** The variant applies when a new match starts, not mid-hand. */
     setVariant(value) {
-      if (!isOneOf(VARIANTS, value) || value === this.options.variant) return;
+      if (!Options.accepts("variant", value) || value === this.options.variant) return;
       this.options.variant = value;
       this.syncOptions();
       this.saveOptions();
@@ -707,7 +616,7 @@
     }
 
     resetOptions() {
-      this.options = defaultOptions();
+      this.options = Options.defaults();
       this.applyOptions();
       this.saveOptions();
       this.renderer.render(this.game);

@@ -1,0 +1,492 @@
+/* ==========================================================================
+   ui/renderer-table.js · Table part of Renderer: seats, hand, trick, stock and score
+   ==========================================================================
+   Each prototype part keeps one drawing concern in its own file. The class lives in
+   ui/renderer.js, which loads first; the parts only add methods to it.
+   ========================================================================== */
+(function (G) {
+  "use strict";
+
+  const SUITS = G.SUITS;
+  const byId = G.byId;
+  const SEAT_INDEX = { bottom: 0, left: 1, top: 2, right: 3 };
+  const TIMING = G.Renderer.TIMING;
+  const suitIcon = G.CardArt.suitIcon;
+  const setStones = G.CardArt.setStones;
+  const cardFaceHTML = G.CardArt.cardFaceHTML;
+  const cardHTML = G.CardArt.cardHTML;
+  const cardBackHTML = G.CardArt.cardBackHTML;
+
+  Object.assign(G.Renderer.prototype, {
+  /** Repaints the names and initials without touching the rest of the table. */
+  renderNames() {
+    const game = this.game;
+    if (!game || !Array.isArray(game.players)) return;
+    for (const player of game.players) {
+      const button = document.querySelector('[data-name-seat="' + player.id + '"]');
+      if (button) {
+        button.textContent = player.name;
+        button.setAttribute("title", "Cambiar el nombre de " + player.name);
+        button.setAttribute("aria-label", "Cambiar el nombre de " + player.name);
+      }
+      const pod = byId("pod-" + player.id);
+      const avatar = pod ? pod.querySelector(".avatar") : null;
+      if (avatar) avatar.textContent = player.initial;
+    }
+    const human = game.players.find((player) => player.isHuman) || game.players[0];
+    const humanAvatar = byId("humanAvatar");
+    if (humanAvatar) humanAvatar.textContent = human.initial;
+    const humanPartner = byId("humanPartner");
+    if (humanPartner) {
+      const partner = game.players[human.partnerId];
+      humanPartner.textContent = "Pareja A · con " + (partner ? partner.name : "—");
+    }
+  },
+  /** Turns the clicked name into a text field; saves on confirm. */
+  editName(playerId) {
+    const player = this.game.players[playerId];
+    const button = document.querySelector('[data-name-seat="' + playerId + '"]');
+    if (!player || !button || button.hidden) return;
+
+    const container = button.parentElement;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "name-input";
+    input.maxLength = G.Names.MAX;
+    input.value = player.name;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", "Nombre del asiento " + (player.seat || player.id));
+    button.hidden = true;
+    container.insertBefore(input, button);
+    input.focus();
+    input.select();
+
+    let settled = false;
+    const finish = (commit) => {
+      if (settled) return;
+      settled = true;
+      const value = G.Names.clean(input.value);
+      input.remove();
+      button.hidden = false;
+      if (commit && value && this.onRename) this.onRename(playerId, value);
+      button.focus({ preventScroll: true });
+    };
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener("blur", () => finish(true));
+  },
+  isActive(player) {
+    return this.game.phase === "playing" && this.game.turn === player.id;
+  },
+  renderSeats(game) {
+    for (const player of game.players) {
+      const active = this.isActive(player);
+      const pod = player.isHuman
+        ? this.el.humanBar
+        : byId("pod-" + player.id);
+      if (!pod) continue;
+
+      pod.classList.toggle("active", active);
+      pod.dataset.team = String(player.team);
+      this.updateSeatCount(player, pod);
+
+      if (player.isHuman) {
+        this.renderHumanHint(player, game, active);
+      } else {
+        this.renderOpponentStatus(player, game, active);
+      }
+    }
+  },
+  updateSeatCount(player, pod) {
+    if (player.isHuman) {
+      if (this.el.humanCountNum) this.el.humanCountNum.textContent = String(player.hand.length);
+      return;
+    }
+    const count = pod.querySelector(".cc-num");
+    if (count) count.textContent = String(player.hand.length);
+  },
+  renderOpponentStatus(player, game, active) {
+    this.updateFan(player);
+    const status = byId("status-" + player.id);
+    if (!status) return;
+    status.classList.toggle("thinking", active);
+    status.textContent = this.opponentStatusText(player, game, active);
+  },
+  opponentStatusText(player, game, active) {
+    if (active) return "Pensando";
+    if (
+      game.phase === "trickEnd" &&
+      game.trickWinner &&
+      game.trickWinner.playerId === player.id
+    ) {
+      return "Gana la baza";
+    }
+    if (game.phase === "handEnd" || game.phase === "matchEnd") return "Mano cerrada";
+    if (
+      game.phase === "playing" &&
+      game.lastPlay &&
+      game.lastPlay.playerId === player.id
+    ) {
+      return "Ha jugado";
+    }
+    return "En espera";
+  },
+  renderHumanHint(player, game, active) {
+    if (this.el.humanHint) {
+      this.el.humanHint.innerHTML = this.humanHintHTML(player, game, active);
+    }
+  },
+  humanHintHTML(player, game, active) {
+    if (active) {
+      const info = G.Rules.legalInfo(game, player);
+      return info.must ? "<strong>" + info.must + "</strong>" : "Elige una carta.";
+    }
+    if (game.phase === "trickEnd" && game.trickWinner) {
+      const winner = game.players[game.trickWinner.playerId];
+      return "Baza para <strong>" +
+        (winner.team === 0 ? "nosotros" : "los rivales") + "</strong>.";
+    }
+    if (game.phase === "handEnd" || game.phase === "matchEnd") {
+      return game.lastHand
+        ? (game.lastHand.winnerTeam === 0 ? "Mano ganada." : "Mano perdida.")
+        : "Mano cerrada.";
+    }
+    return "Esperando tu turno…";
+  },
+  updateFan(player) {
+    const fan = byId("fan-" + player.id);
+    if (!fan) return;
+    const n = player.hand.length;
+    if (fan.dataset.count === String(n)) return;
+    fan.dataset.count = String(n);
+    fan.innerHTML = "";
+    if (n === 0) {
+      fan.classList.add("empty");
+      return;
+    }
+    fan.classList.remove("empty");
+    fan.style.setProperty("--n", String(n));
+    for (let i = 0; i < n; i++) {
+      const back = document.createElement("span");
+      back.className = "mini-back";
+      back.style.setProperty("--i", String(i));
+      back.style.setProperty("--n", String(n));
+      fan.appendChild(back);
+    }
+  },
+  renderHand(game) {
+    const player = game.players[0];
+    const hand = player.hand
+      .slice()
+      .sort(G.Game.compareCards(game.trumpSuit, this.handOrder));
+    const humanTurn = game.phase === "playing" && game.turn === 0;
+
+    const sig = hand.map((card) => card.id).join("|") +
+      ":" + game.turn + ":" + game.phase + ":" + (humanTurn ? "1" : "0") +
+      ":" + game.trumpSuit + ":" + game.stockRemaining + ":" + this.handOrder;
+
+    if (sig === this.handSig) return;
+    this.handSig = sig;
+
+    if (hand.length === 0) {
+      this.el.humanHand.innerHTML = '<div class="hand-empty">Sin cartas</div>';
+      this.prevHandIds = new Set();
+      return;
+    }
+
+    const legalInfo = humanTurn ? G.Rules.legalInfo(game, player) : null;
+    const legalIds = new Set(legalInfo ? legalInfo.cards.map((card) => card.id) : []);
+    const previous = this.prevHandIds;
+    const current = new Set(hand.map((card) => card.id));
+
+    // Replacing the innerHTML destroys focus: remember where it was to restore it.
+    const active = document.activeElement;
+    const focusedCardId =
+      active && active.dataset && this.el.humanHand.contains(active)
+        ? active.dataset.cardId
+        : null;
+
+    const html = hand.map((card, index) => {
+      const classes = ["card", "suit-" + card.suit, "card-btn"];
+      const isNew = !previous.has(card.id);
+      if (isNew && this.animations) classes.push("enter");
+
+      let title = card.fullName + (card.value ? " · " + card.value + " puntos" : "");
+      let label = card.fullName + (card.value ? ", " + card.value + " puntos" : "");
+      let disabledAttr = "";
+      if (legalInfo) {
+        if (legalIds.has(card.id)) {
+          classes.push("playable", "legal-glow");
+        } else {
+          classes.push("illegal");
+          title += " — " + (legalInfo.must || "No es legal ahora mismo.");
+          label += ". No es legal ahora mismo: " +
+            (legalInfo.must || "no puedes jugar esta carta.");
+        }
+      } else {
+        classes.push("inactive");
+        label += ". Espera tu turno.";
+        disabledAttr = ' aria-disabled="true"';
+      }
+
+      return '<button type="button" class="' + classes.join(" ") +
+        '" data-card-id="' + card.id + '" aria-label="' + label +
+        '"' + disabledAttr + ' title="' + title + '" style="--i:' + index + '">' +
+        cardFaceHTML(card) + "</button>";
+    }).join("");
+
+    this.el.humanHand.innerHTML = html;
+    this.prevHandIds = current;
+    if (focusedCardId) this.restoreHandFocus(focusedCardId);
+  },
+  renderHandTools(game) {
+    const player = game.players[0];
+    const available = game.availableDeclarations ? game.availableDeclarations(0) : [];
+    const showOrder = player.hand.length > 0;
+    const sig = [
+      this.handOrder,
+      showOrder ? "1" : "0",
+      game.handNumber,
+      available.join(",")
+    ].join(":");
+    if (sig === this.toolsSig) return;
+    this.toolsSig = sig;
+
+    const parts = [];
+    if (showOrder) {
+      const side = this.handOrder === "left" ? "izquierda" : "derecha";
+      const other = this.handOrder === "left" ? "derecha" : "izquierda";
+      parts.push(
+        '<button class="hand-chip" type="button" data-action="hand-order" ' +
+        'title="Poner los triunfos a la ' + other + '">Triunfo a la ' + side +
+        "</button>"
+      );
+    }
+    for (const points of available) {
+      const pair = points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo";
+      parts.push(
+        '<button class="hand-chip declaration" type="button" data-action="declare" ' +
+        'data-points="' + points + '" title="Cantar ' + points + " con " + pair +
+        '">Cantar ' + points + "</button>"
+      );
+    }
+
+    this.el.handTools.hidden = parts.length === 0;
+    this.el.handTools.innerHTML = parts.join("");
+  },
+  /** Human preference: trumps on the left or on the right. */
+  setHandOrder(order) {
+    const next = order === "right" ? "right" : "left";
+    if (next === this.handOrder) return;
+    this.handOrder = next;
+    this.handSig = "";
+    this.toolsSig = "";
+  },
+  /** Returns focus to the hand after repainting it, without scroll jumps. */
+  restoreHandFocus(cardId) {
+    const same = this.el.humanHand.querySelector('[data-card-id="' + cardId + '"]');
+    const target = same ||
+      this.el.humanHand.querySelector(".playable") ||
+      this.el.humanHand;
+    target.focus({ preventScroll: true });
+  },
+  clearTrickEls() {
+    for (const slot of this.trickEls.values()) {
+      if (slot.parentNode) slot.parentNode.removeChild(slot);
+    }
+    this.trickEls.clear();
+  },
+  renderTrick(game) {
+    const trick = game.trick;
+
+    if (!trick || trick.length === 0) {
+      this.clearTrickEls();
+      if (this.trickCenter) {
+        if (game.phase === "idle") {
+          this.trickCenter.innerHTML = "Baza";
+        } else if (game.phase === "handEnd" || game.phase === "matchEnd") {
+          this.trickCenter.innerHTML = "Mano cerrada";
+        } else {
+          this.trickCenter.innerHTML = "Baza <b>" + game.currentTrickNumber + "</b>";
+        }
+      }
+      return;
+    }
+
+    for (let i = 0; i < trick.length; i++) {
+      const play = trick[i];
+      const existing = this.trickEls.get(play.playerId);
+      if (existing && existing.dataset.cardId === play.card.id) continue;
+      if (existing) {
+        existing.remove();
+        this.trickEls.delete(play.playerId);
+      }
+
+      const player = game.players[play.playerId];
+      const direction = player.seat;
+
+      const slot = document.createElement("div");
+      slot.className = "trick-slot";
+      slot.dataset.seat = String(SEAT_INDEX[direction]);
+      slot.dataset.playerId = String(play.playerId);
+      slot.dataset.cardId = play.card.id;
+
+      const card = document.createElement("div");
+      card.className = "card suit-" + play.card.suit +
+        (this.animations ? " enter-" + direction : "");
+      card.dataset.cardId = play.card.id;
+      card.setAttribute("aria-label", play.card.fullName);
+      card.innerHTML = cardFaceHTML(play.card);
+
+      slot.appendChild(card);
+      this.el.trickArea.appendChild(slot);
+      this.trickEls.set(play.playerId, slot);
+    }
+
+    const winnerId = game.phase === "trickEnd" && game.trickWinner
+      ? game.trickWinner.playerId
+      : null;
+
+    for (const [playerId, slot] of this.trickEls) {
+      slot.classList.toggle("winner", winnerId !== null && playerId === winnerId);
+      slot.classList.toggle("loser", winnerId !== null && playerId !== winnerId);
+    }
+
+    if (this.trickCenter) {
+      const points = trick.reduce((sum, play) => sum + play.card.value, 0);
+      this.trickCenter.innerHTML = "Baza <b>" + game.currentTrickNumber + "</b> · " +
+        points + " pts";
+    }
+  },
+  renderStock(game) {
+    const sig = [game.stockRemaining, game.stock.length, game.trumpCardDrawn,
+      game.trumpSuit, game.trumpCard ? game.trumpCard.id : "", game.handNumber].join(":");
+    if (sig === this.stockSig) return;
+    this.stockSig = sig;
+
+    const remaining = game.stockRemaining;
+
+    if (!game.trumpCard) {
+      this.el.stockArea.className = "stock-area";
+      this.el.stockArea.innerHTML =
+        '<div class="stock-deck"><div class="back-stack">' +
+          cardBackHTML() + cardBackHTML() + cardBackHTML() +
+        "</div></div>" +
+        '<div class="stock-trump"><div class="stock-medallion">' +
+          '<svg viewBox="0 0 16 20" aria-hidden="true"><use href="#ico-card"></use></svg>' +
+        '</div><span class="stock-label">Mazo</span></div>';
+      this.el.stockArea.setAttribute("aria-label", "Mazo sin repartir");
+      return;
+    }
+
+    if (remaining === 0) {
+      this.el.stockArea.className = "stock-area empty";
+      this.el.stockArea.innerHTML =
+        '<div class="stock-medallion">' + suitIcon(game.trumpSuit) + "</div>" +
+        '<span class="stock-label">Arrastre</span>';
+      this.el.stockArea.setAttribute("aria-label",
+        "Mazo agotado. Triunfo: " + SUITS[game.trumpSuit].name);
+      return;
+    }
+
+    this.el.stockArea.className = "stock-area";
+    this.el.stockArea.innerHTML =
+      '<div class="stock-deck"><div class="back-stack">' +
+        cardBackHTML() + cardBackHTML() + cardBackHTML() +
+      '</div><span class="stock-count">' + remaining + "</span></div>" +
+      '<div class="stock-trump">' +
+        (game.trumpCardDrawn
+          ? '<div class="stock-medallion">' + suitIcon(game.trumpSuit) + "</div>"
+          : cardHTML(game.trumpCard, { mini: true })) +
+        '<span class="stock-label">Triunfo · ' + SUITS[game.trumpSuit].name + "</span>" +
+      "</div>";
+
+    this.el.stockArea.setAttribute("aria-label",
+      "Quedan " + remaining + " cartas. Triunfo: " + SUITS[game.trumpSuit].name);
+  },
+  renderScore(game) {
+    this.el.ptsUs.textContent = String(game.handPoints[0]);
+    this.el.ptsThem.textContent = String(game.handPoints[1]);
+    setStones(this.el.stonesUs, game.stones[0], game.matchTarget);
+    setStones(this.el.stonesThem, game.stones[1], game.matchTarget);
+    if (this.el.stonesTarget) {
+      this.el.stonesTarget.innerHTML = "Primero a <b>" + game.matchTarget + "</b> piedras";
+    }
+
+    setStones(this.el.scoreboardStonesUs, game.stones[0], game.matchTarget);
+    setStones(this.el.scoreboardStonesThem, game.stones[1], game.matchTarget);
+    if (this.el.scoreboardTarget) {
+      this.el.scoreboardTarget.textContent = "A " + game.matchTarget + " piedras";
+    }
+    this.el.scoreboardPointsUs.textContent = String(game.handPoints[0]);
+    this.el.scoreboardPointsThem.textContent = String(game.handPoints[1]);
+    this.el.totalUs.textContent = String(game.totalPoints[0]);
+    this.el.totalThem.textContent = String(game.totalPoints[1]);
+  },
+  renderStatus(game) {
+    let main = "La mesa está lista";
+    let sub = "Pulsa «Nueva partida»";
+    let tone = "";
+
+    if (game.phase === "idle") {
+      main = "La mesa está lista";
+      sub = "Pulsa «Nueva partida»";
+    } else if (game.phase === "playing") {
+      const player = game.players[game.turn];
+      if (player.isHuman) {
+        main = "Tu turno";
+        sub = "Mano " + game.handNumber + " · Baza " + game.currentTrickNumber +
+          " de " + game.totalTricks;
+        tone = "warn";
+      } else {
+        main = "Turno de " + player.name;
+        sub = game.stockExhausted ? "Arrastre · pensando carta" : "Fase libre · pensando carta";
+      }
+    } else if (game.phase === "trickEnd" && game.trickWinner) {
+      const winner = game.players[game.trickWinner.playerId];
+      const points = G.Scoring.trickPoints(game.trick) +
+        (game.isLastTrick ? G.Scoring.LAST_TRICK_BONUS : 0);
+      main = "Baza para " + (winner.team === 0 ? "nosotros" : "los rivales");
+      sub = "+" + points + " puntos · " + winner.name;
+      tone = winner.team === 0 ? "us" : "them";
+    } else if (game.phase === "handEnd") {
+      main = "Mano terminada";
+      sub = game.lastHand
+        ? game.lastHand.points[0] + " – " + game.lastHand.points[1]
+        : "";
+    } else if (game.phase === "matchEnd") {
+      main = "Partida terminada";
+      sub = "Tanteo final " + game.stones[0] + " – " + game.stones[1];
+    }
+
+    this.el.statusMain.textContent = main;
+    this.el.statusSub.textContent = sub;
+    this.el.statusBanner.dataset.tone = tone;
+  },
+  flashSeat(playerId) {
+    const pod = playerId === 0 ? this.el.humanBar : byId("pod-" + playerId);
+    if (!pod) return;
+    pod.classList.remove("played");
+    void pod.offsetWidth;
+    pod.classList.add("played");
+    setTimeout(() => pod.classList.remove("played"), Math.round(TIMING.playedFlash * this.animTime));
+  },
+  shakeCard(cardId) {
+    const button = this.el.humanHand.querySelector('[data-card-id="' + cardId + '"]');
+    if (!button) return;
+    button.classList.remove("hint-wrong");
+    void button.offsetWidth;
+    button.classList.add("hint-wrong");
+    setTimeout(() => button.classList.remove("hint-wrong"), Math.round(TIMING.cardShake * this.animTime));
+  },
+  });
+})(window.Guinote = window.Guinote || {});

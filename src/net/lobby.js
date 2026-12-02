@@ -140,7 +140,7 @@
       this.setNickDefault();
       this.el.overlay.classList.add("open");
       this.el.overlay.setAttribute("aria-hidden", "false");
-      this.showSection(this.room ? "sala" : "entrar");
+      this.showSection(this.room ? "room" : "join");
       if (!G.Net.canConnect()) {
         this.renderOffline();
         return;
