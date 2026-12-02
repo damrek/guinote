@@ -145,10 +145,9 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   `game.matchTarget` on every render; never leave the target readable only from
   the initial HTML, because a new match can change it.
 - The README screenshots live in `assets/screenshots/`: `mesa.jpg` (hero), `reglas.jpg`,
-  `panel.jpg`, `online.jpg` and `movil.jpg`. They are real captures of the served app
-  in headless Chrome with animations off — 1440×900 desktop and 414×896 at dpr 2,
-  JPEG q92 so the repository stays light. No capture tooling is committed; regenerate
-  them by hand when the table's look changes.
+  `panel.jpg` and `online.jpg`. They are real captures of the served app in headless
+  Chrome with animations off, 1440×900 and JPEG q92 so the repository stays light. No
+  capture tooling is committed; regenerate them by hand when the table's look changes.
 - Under 700 px `.pod.side` is only 62 px wide (56 under 380), so `.pod-meta` must wrap
   there: it sets `flex-wrap:wrap`, `white-space:normal` and `.pod-status{max-width:100%}`.
   Without that the side seats clip "En espera" / "Gana la baza" mid-word.

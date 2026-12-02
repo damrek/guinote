@@ -35,12 +35,6 @@ local. El modo online con amigos usa un servidor opcional.
 |---|---|---|
 | ![Reglamento dentro del juego](assets/screenshots/reglas.jpg) | ![Panel: triunfo, tanteo, semilla y registro](assets/screenshots/panel.jpg) | ![Sala de espera para jugar online](assets/screenshots/online.jpg) |
 
-<p align="center">
-  <img src="assets/screenshots/movil.jpg" alt="La mesa en un móvil" width="290">
-</p>
-
-<p align="center"><em>La mesa en el móvil.</em></p>
-
 ## Reglas
 
 Se sigue el guiñote aragonés de dos fases:
