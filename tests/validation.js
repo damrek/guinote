@@ -88,7 +88,7 @@ assert(Scoring.handWinner([70, 60], 0).team === 0, "gana quien más puntos tiene
 /* --------------------------------------------------------------------------
    3. Legality in concrete cases
    -------------------------------------------------------------------------- */
-function arrastreGame() {
+function endgameGame() {
   const game = new Game({ rng: mulberry32(1) });
   game.newMatch();
   game.handNumber = 1;
@@ -107,15 +107,15 @@ function arrastreGame() {
 }
 
 {
-  const game = arrastreGame();
+  const game = endgameGame();
   game.players[0].hand = [card("copas", 1), card("copas", 2), card("espadas", 3)];
   game.trick = [{ playerId: 3, card: card("copas", 3) }];
   const info = Rules.legalInfo(game, game.players[0]);
-  assert(info.mode === "montar", "con el palo de salida y pudiendo superar, debe montar");
+  assert(info.mode === "overtake", "con el palo de salida y pudiendo superar, debe montar");
   assert(info.cards.length === 1 && info.cards[0].id === "copas-1", "solo el As de copas monta");
 }
 {
-  const game = arrastreGame();
+  const game = endgameGame();
   game.players[2].hand = [card("copas", 4), card("copas", 5), card("oros", 2)];
   game.trick = [{ playerId: 0, card: card("copas", 3) }];
   const info = Rules.legalInfo(game, game.players[2]);
@@ -123,34 +123,34 @@ function arrastreGame() {
   assert(info.cards.every((c) => c.suit === "copas"), "asistencia con el palo de salida");
 }
 {
-  const game = arrastreGame();
+  const game = endgameGame();
   game.players[1].hand = [card("oros", 5), card("oros", 2), card("bastos", 4)];
   game.trick = [{ playerId: 0, card: card("copas", 3) }];
   const info = Rules.legalInfo(game, game.players[1]);
-  assert(info.mode === "fallar", "vacío y sin ganar la baza: debe fallar si puede");
+  assert(info.mode === "trump", "vacío y sin ganar la baza: debe fallar si puede");
   assert(info.cards.every((c) => c.suit === "oros"), "solo puede fallar con triunfos");
 }
 {
-  const game = arrastreGame();
+  const game = endgameGame();
   game.players[1].hand = [card("bastos", 4), card("espadas", 5)];
   game.trick = [{ playerId: 0, card: card("copas", 3) }];
   const info = Rules.legalInfo(game, game.players[1]);
   assert(info.mode === "free-void", "sin palo y sin triunfo puede descartar cualquiera");
 }
 {
-  const game = arrastreGame();
+  const game = endgameGame();
   game.players[1].hand = [card("oros", 3), card("oros", 2), card("bastos", 4)];
   game.trick = [
     { playerId: 3, card: card("copas", 4) },
     { playerId: 0, card: card("oros", 5) }
   ];
   const info = Rules.legalInfo(game, game.players[1]);
-  assert(info.mode === "fallar", "pisar: hay que superar el triunfo que va ganando");
+  assert(info.mode === "trump", "pisar: hay que superar el triunfo que va ganando");
   assert(info.cards.length === 1 && info.cards[0].id === "oros-3",
     "pisar: solo el triunfo de mayor fuerza es legal");
 }
 {
-  const game = arrastreGame();
+  const game = endgameGame();
   game.players[2].hand = [card("bastos", 4), card("espadas", 5)];
   game.trick = [{ playerId: 0, card: card("copas", 3) }];
   const info = Rules.legalInfo(game, game.players[2]);
@@ -200,7 +200,7 @@ function assertLegalProperties(game, player, info) {
     assert(info.cards.length === player.hand.length, "salir de mano: cualquier carta es legal");
     return;
   }
-  if (!game.arrastre) {
+  if (!game.stockExhausted) {
     assert(info.cards.length === player.hand.length, "fase libre: cualquier carta es legal");
     return;
   }
@@ -404,6 +404,56 @@ function assertPublicInfoOnly(game, player) {
 }
 
 /* --------------------------------------------------------------------------
+   4d. clone(): a simulation copy must be complete and independent
+   -------------------------------------------------------------------------- */
+{
+  const game = new Game({ seed: 77 });
+  game.newMatch({ seed: 77 });
+  game.players[0].voids.add("oros");
+  const copy = game.clone();
+
+  for (const key of Object.keys(game)) {
+    assert(Object.prototype.hasOwnProperty.call(copy, key), "clone copia el campo " + key);
+  }
+  assert(copy.players.length === game.players.length, "clone copia todos los asientos");
+  assert(copy.players[0] !== game.players[0], "clone crea asientos nuevos");
+  assert(copy.players[0].hand !== game.players[0].hand, "clone no comparte la mano");
+  assert(copy.players[0].voids !== game.players[0].voids, "clone no comparte los palos vacíos");
+  assert(copy.declaredCalls[0] !== game.declaredCalls[0], "clone no comparte los cantes");
+
+  copy.players[0].voids.add("copas");
+  copy.stones[0] = 99;
+  assert(game.players[0].voids.size === 1 && game.stones[0] === 0,
+    "mutar el clon no toca la partida original");
+}
+
+/* --------------------------------------------------------------------------
+   4e. The saved shape keeps its frozen keys
+   -------------------------------------------------------------------------- */
+{
+  const game = new Game({ seed: 321, variant: "clasico" });
+  game.newMatch({ seed: 321 });
+  while (game.phase === "playing" || game.phase === "trickEnd") {
+    if (game.phase === "trickEnd") {
+      game.completeTrick();
+    } else {
+      const player = game.currentPlayer;
+      game.playCard(player.id, game.ai.choose(player).id);
+    }
+  }
+
+  assert(game.lastHand, "la mano termina con un resumen");
+  const state = JSON.parse(JSON.stringify(game.toState()));
+  assert("cantePoints" in state.lastHand && !("declarationPoints" in state.lastHand),
+    "el guardado conserva la clave congelada del resumen");
+
+  const restored = Game.fromState(state);
+  assert(restored.lastHand.declarationPoints[0] === game.lastHand.declarationPoints[0],
+    "el resumen recuperado usa el nombre de dominio");
+  assert(!("cantePoints" in restored.lastHand), "el resumen recuperado no deja la clave congelada");
+}
+
+/* --------------------------------------------------------------------------
    4e-bis. Stones to win: configurable, never below three
    -------------------------------------------------------------------------- */
 {
@@ -430,51 +480,51 @@ function assertPublicInfoOnly(game, player) {
    4f. Classic variant: cantes and the trump seven
    -------------------------------------------------------------------------- */
 {
-  const mesa = new Game({ seed: 11 });
-  mesa.newMatch({ seed: 11 });
-  assert(mesa.variant === "mesa", "la variante por defecto es la mesa de 130");
+  const standardGame = new Game({ seed: 11 });
+  standardGame.newMatch({ seed: 11 });
+  assert(standardGame.variant === "mesa", "la variante por defecto es la mesa de 130");
 
-  const clasico = new Game({ seed: 11, variant: "clasico" });
-  clasico.newMatch({ seed: 11 });
-  assert(clasico.variant === "clasico", "la variante clásica se conserva");
+  const classic = new Game({ seed: 11, variant: "clasico" });
+  classic.newMatch({ seed: 11 });
+  assert(classic.variant === "clasico", "la variante clásica se conserva");
 
   /* Looks for a classic deal where player 0 holds the 40 of trump. */
-  let canteGame = null;
+  let declarationGame = null;
   let canteSeed = 0;
-  for (let seed = 1; seed <= 1200 && !canteGame; seed++) {
+  for (let seed = 1; seed <= 1200 && !declarationGame; seed++) {
     const game = new Game({ seed, variant: "clasico" });
     game.newMatch({ seed });
     const trump = game.trumpSuit;
     const ids = game.players[0].hand.map((c) => c.id);
     if (ids.includes(trump + "-1") && ids.includes(trump + "-3")) {
-      canteGame = game;
+      declarationGame = game;
       canteSeed = seed;
     }
   }
-  assert(canteGame, "se encuentra un reparto con As y Tres de triunfo");
+  assert(declarationGame, "se encuentra un reparto con As y Tres de triunfo");
 
-  if (canteGame) {
-    const trump = canteGame.trumpSuit;
-    const as = canteGame.players[0].hand.find((c) => c.id === trump + "-1");
-    const before = canteGame.handPoints[0];
-    const totalBefore = canteGame.totalPoints[0];
+  if (declarationGame) {
+    const trump = declarationGame.trumpSuit;
+    const ace = declarationGame.players[0].hand.find((c) => c.id === trump + "-1");
+    const before = declarationGame.handPoints[0];
+    const totalBefore = declarationGame.totalPoints[0];
 
-    assert(canteGame.availableCantes(0).includes(40), "el 40 se ofrece con la pareja entera");
-    assert(!canteGame.availableCantes(1).includes(40), "el cante es de quien tiene la pareja");
+    assert(declarationGame.availableDeclarations(0).includes(40), "el 40 se ofrece con la pareja entera");
+    assert(!declarationGame.availableDeclarations(1).includes(40), "el cante es de quien tiene la pareja");
 
-    const sung = canteGame.singCante(0, 40);
-    assert(sung.ok, "el humano canta el 40 a mano");
-    assert(canteGame.handPoints[0] === before + 40, "el cante de 40 suma 40 a la mano");
-    assert(canteGame.totalPoints[0] === totalBefore + 40, "el cante de 40 suma al acumulado");
-    assert(!canteGame.singCante(0, 40).ok, "un cante solo puntúa una vez");
-    assert(!canteGame.availableCantes(0).includes(40), "el 40 cantado ya no se ofrece");
+    const result = declarationGame.declarePair(0, 40);
+    assert(result.ok, "el humano canta el 40 a mano");
+    assert(declarationGame.handPoints[0] === before + 40, "el cante de 40 suma 40 a la mano");
+    assert(declarationGame.totalPoints[0] === totalBefore + 40, "el cante de 40 suma al acumulado");
+    assert(!declarationGame.declarePair(0, 40).ok, "un cante solo puntúa una vez");
+    assert(!declarationGame.availableDeclarations(0).includes(40), "el 40 cantado ya no se ofrece");
 
-    canteGame.turn = 0;
-    canteGame.trick = [];
-    canteGame.phase = "playing";
-    const afterCante = canteGame.handPoints[0];
-    canteGame.playCard(0, as.id);
-    assert(canteGame.handPoints[0] === afterCante, "jugar la pareja no vuelve a cantar");
+    declarationGame.turn = 0;
+    declarationGame.trick = [];
+    declarationGame.phase = "playing";
+    const afterCante = declarationGame.handPoints[0];
+    declarationGame.playCard(0, ace.id);
+    assert(declarationGame.handPoints[0] === afterCante, "jugar la pareja no vuelve a cantar");
   }
 
   /* If the human plays the pair without singing, the cante is lost. */
@@ -482,13 +532,13 @@ function assertPublicInfoOnly(game, player) {
     const lost = new Game({ seed: canteSeed, variant: "clasico" });
     lost.newMatch({ seed: canteSeed });
     const before = lost.handPoints[0];
-    assert(lost.availableCantes(0).includes(40), "el 40 sigue disponible antes de jugar");
+    assert(lost.availableDeclarations(0).includes(40), "el 40 sigue disponible antes de jugar");
     lost.turn = 0;
     lost.trick = [];
     lost.phase = "playing";
     lost.playCard(0, lost.trumpSuit + "-1");
     assert(lost.handPoints[0] === before, "jugar sin cantar no suma el cante");
-    assert(!lost.availableCantes(0).includes(40), "sin la pareja el cante se pierde");
+    assert(!lost.availableDeclarations(0).includes(40), "sin la pareja el cante se pierde");
   }
 
   /* The 20 with King and Knight, also by hand. */
@@ -503,8 +553,8 @@ function assertPublicInfoOnly(game, player) {
   assert(veinte, "se encuentra un reparto con Rey y Caballo de triunfo");
   if (veinte) {
     const before = veinte.handPoints[0];
-    assert(veinte.availableCantes(0).includes(20), "el 20 se ofrece con la pareja entera");
-    veinte.singCante(0, 20);
+    assert(veinte.availableDeclarations(0).includes(20), "el 20 se ofrece con la pareja entera");
+    veinte.declarePair(0, 20);
     assert(veinte.handPoints[0] === before + 20, "el cante de 20 suma 20 a la mano");
   }
 
@@ -534,19 +584,19 @@ function assertPublicInfoOnly(game, player) {
   {
     const fresh = new Game({ seed: canteSeed, variant: "clasico" });
     fresh.newMatch({ seed: canteSeed });
-    fresh.singCante(0, 40);
+    fresh.declarePair(0, 40);
     const saved = Game.fromState(fresh.toState());
     assert(saved, "la partida clásica se guarda");
-    assert(saved.cantePoints[0] === 40, "el cante suma en el guardado");
-    assert(!saved.singCante(0, 40).ok, "al recargar no se repite el cante");
-    assert(!saved.availableCantes(0).includes(40), "el 40 cantado sigue cantado al recargar");
+    assert(saved.declarationPoints[0] === 40, "el cante suma en el guardado");
+    assert(!saved.declarePair(0, 40).ok, "al recargar no se repite el cante");
+    assert(!saved.availableDeclarations(0).includes(40), "el 40 cantado sigue cantado al recargar");
     assert(saved.accountedCards() === 40, "el guardado conserva las 40 cartas");
 
     const legacy = fresh.toState();
     delete legacy.sungCantes;
     const old = Game.fromState(legacy);
-    assert(old && old.sungCantes[0].includes(40), "un guardado antiguo deduce el cante cantado");
-    assert(!old.singCante(0, 40).ok, "un guardado antiguo no permite doble cante");
+    assert(old && old.declaredCalls[0].includes(40), "un guardado antiguo deduce el cante cantado");
+    assert(!old.declarePair(0, 40).ok, "un guardado antiguo no permite doble cante");
   }
 
   /* The usual table never sings: same deal, no extra points. */
@@ -556,8 +606,8 @@ function assertPublicInfoOnly(game, player) {
     const trump = game.trumpSuit;
     const ids = game.players[0].hand.map((c) => c.id);
     if (!ids.includes(trump + "-1") || !ids.includes(trump + "-3")) continue;
-    assert(game.availableCantes(0).length === 0, "la mesa 130 no ofrece cantes");
-    assert(!game.singCante(0, 40).ok, "la mesa 130 no canta 40");
+    assert(game.availableDeclarations(0).length === 0, "la mesa 130 no ofrece cantes");
+    assert(!game.declarePair(0, 40).ok, "la mesa 130 no canta 40");
     game.turn = 0;
     game.trick = [];
     const before = game.handPoints[0];
@@ -641,25 +691,25 @@ function assertPublicInfoOnly(game, player) {
     tresFirst.phase = "playing";
     tresFirst.playCard(0, tresFirst.trumpSuit + "-3");
     assert(tresFirst.handPoints[0] === before, "jugar el Tres sin cantar no suma el cante");
-    assert(!tresFirst.availableCantes(0).includes(40), "jugar una carta pierde el cante");
+    assert(!tresFirst.availableDeclarations(0).includes(40), "jugar una carta pierde el cante");
   }
 
   const bad = findSeed(asTres);
   if (bad) {
     for (const value of [30, 0, "40"]) {
-      assert(!bad.singCante(0, value).ok, "singCante rechaza " + value);
+      assert(!bad.declarePair(0, value).ok, "singCante rechaza " + value);
     }
     assert(bad.handPoints[0] === 0, "un cante inválido no suma puntos");
     bad.phase = "handEnd";
-    assert(bad.availableCantes(0).length === 0, "la mano cerrada no ofrece cantes");
-    assert(!bad.singCante(0, 40).ok, "la mano cerrada no acepta cantes");
+    assert(bad.availableDeclarations(0).length === 0, "la mano cerrada no ofrece cantes");
+    assert(!bad.declarePair(0, 40).ok, "la mano cerrada no acepta cantes");
   }
 
   const resetGame = findSeed(asTres);
   if (resetGame) {
-    resetGame.singCante(0, 40);
+    resetGame.declarePair(0, 40);
     resetGame.resetHandState();
-    assert(resetGame.sungCantes[0].length === 0, "resetHandState limpia los cantes");
+    assert(resetGame.declaredCalls[0].length === 0, "resetHandState limpia los cantes");
   }
 
   for (const [points, expected] of [[20, [20]], [60, [40, 20]]]) {
@@ -669,7 +719,7 @@ function assertPublicInfoOnly(game, player) {
     delete state.sungCantes;
     state.cantePoints = [points, 0];
     const loaded = Game.fromState(state);
-    assert(loaded && JSON.stringify(loaded.sungCantes[0]) === JSON.stringify(expected),
+    assert(loaded && JSON.stringify(loaded.declaredCalls[0]) === JSON.stringify(expected),
       "un guardado antiguo con " + points + " puntos deduce sus cantes");
   }
 
@@ -708,7 +758,7 @@ function assertPublicInfoOnly(game, player) {
         game.completeTrick();
       } else if (game.phase === "handEnd") {
         const total = game.handPoints[0] + game.handPoints[1];
-        assert(total === 130 + game.cantePoints[0] + game.cantePoints[1],
+        assert(total === 130 + game.declarationPoints[0] + game.declarationPoints[1],
           "la mano clásica suma 130 más los cantes");
         assert(game.accountedCards() === 40,
           "la mano clásica contabiliza 40 cartas");

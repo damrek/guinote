@@ -33,7 +33,8 @@
     }
   }
 
-  const byId = (id) => document.getElementById(id);
+  const byId = G.byId;
+  const escapeHtml = G.escapeHtml;
 
   class Lobby {
     constructor(app) {
@@ -278,7 +279,7 @@
           saveRoomToken(message.code, message.token);
           if (this.el.start) this.el.start.hidden = true;
           if (this.el.room) this.el.room.hidden = false;
-          this.showSection("sala");
+          this.showSection("room");
           if (message.rejoined) {
             this.app.notify("De vuelta en la mesa", "Sala " + message.code + ".", "us", 2400);
           }
@@ -401,19 +402,10 @@
       if (empty) empty.remove();
       const line = document.createElement("p");
       line.className = "lobby-line";
-      line.innerHTML = '<b data-seat="' + entry.seat + '">' + this.escape(entry.nick) + "</b> " +
-        this.escape(entry.text);
+      line.innerHTML = '<b data-seat="' + entry.seat + '">' + escapeHtml(entry.nick) + "</b> " +
+        escapeHtml(entry.text);
       this.el.log.appendChild(line);
       this.el.log.scrollTop = this.el.log.scrollHeight;
-    }
-
-    escape(value) {
-      return String(value == null ? "" : value)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
     }
 
     copyLink() {
@@ -468,7 +460,7 @@
       if (this.el.room) this.el.room.hidden = true;
       if (this.el.start) this.el.start.hidden = false;
       if (this.el.empty) this.el.empty.hidden = false;
-      this.showSection("entrar");
+      this.showSection("join");
       if (this.el.status) this.el.status.textContent = "Sin sala";
       if (!silent) {
         this.app.leaveOnline();

@@ -6,6 +6,8 @@
 
   const SUITS = G.SUITS;
   const TEAM_NAMES = G.TEAM_NAMES;
+  const byId = G.byId;
+  const escapeHtml = G.escapeHtml;
 
   const SEAT_INDEX = { bottom: 0, left: 1, top: 2, right: 3 };
   const TIMING = {
@@ -137,18 +139,6 @@
      Renderer
      ------------------------------------------------------------------------ */
 
-  const byId = (id) => document.getElementById(id);
-
-  /** Names are typed by the user: they are always escaped before painting. */
-  function escapeHtml(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
   class Renderer {
     constructor(game) {
       this.game = game;
@@ -195,7 +185,7 @@
         tableMeta: byId("tableMeta"),
         handNoChip: byId("handNoChip"),
         trickCountChip: byId("trickCountChip"),
-        tanteo: byId("tanteo"),
+        scoreboard: byId("scoreboard"),
         history: byId("history"),
         log: byId("log"),
         seedValue: byId("seedValue"),
@@ -307,27 +297,27 @@
       setStones(this.el.stonesThem, 0, game.matchTarget);
 
       /* Side score */
-      this.el.tanteo.innerHTML =
-        '<div class="tanteo-row us">' +
-          '<div class="tanteo-team">Nosotros <small>Pareja A</small></div>' +
-          '<div class="tanteo-stones" id="tanteoStonesUs"></div>' +
-          '<div class="tanteo-pts"><b id="tanteoPtsUs">0</b><small>pts mano</small></div>' +
+      this.el.scoreboard.innerHTML =
+        '<div class="scoreboard-row us">' +
+          '<div class="scoreboard-team">Nosotros <small>Pareja A</small></div>' +
+          '<div class="scoreboard-stones" id="scoreboardStonesUs"></div>' +
+          '<div class="scoreboard-pts"><b id="scoreboardPointsUs">0</b><small>pts mano</small></div>' +
         "</div>" +
-        '<div class="tanteo-row them">' +
-          '<div class="tanteo-team">Rivales <small>Pareja B</small></div>' +
-          '<div class="tanteo-stones" id="tanteoStonesThem"></div>' +
-          '<div class="tanteo-pts"><b id="tanteoPtsThem">0</b><small>pts mano</small></div>' +
+        '<div class="scoreboard-row them">' +
+          '<div class="scoreboard-team">Rivales <small>Pareja B</small></div>' +
+          '<div class="scoreboard-stones" id="scoreboardStonesThem"></div>' +
+          '<div class="scoreboard-pts"><b id="scoreboardPointsThem">0</b><small>pts mano</small></div>' +
         "</div>" +
-        '<div class="tanteo-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
-        '<span class="target" id="tanteoTarget">A ' + game.matchTarget + " piedras</span></div>";
+        '<div class="scoreboard-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
+        '<span class="target" id="scoreboardTarget">A ' + game.matchTarget + " piedras</span></div>";
 
-      this.el.tanteoStonesUs = byId("tanteoStonesUs");
-      this.el.tanteoStonesThem = byId("tanteoStonesThem");
-      this.el.tanteoPtsUs = byId("tanteoPtsUs");
-      this.el.tanteoPtsThem = byId("tanteoPtsThem");
+      this.el.scoreboardStonesUs = byId("scoreboardStonesUs");
+      this.el.scoreboardStonesThem = byId("scoreboardStonesThem");
+      this.el.scoreboardPointsUs = byId("scoreboardPointsUs");
+      this.el.scoreboardPointsThem = byId("scoreboardPointsThem");
       this.el.totalUs = byId("totalUs");
       this.el.totalThem = byId("totalThem");
-      this.el.tanteoTarget = byId("tanteoTarget");
+      this.el.scoreboardTarget = byId("scoreboardTarget");
 
       /* Central trick label */
       this.el.trickArea.innerHTML = '<div class="trick-center" id="trickCenter">Baza</div>';
@@ -645,7 +635,7 @@
      */
     renderHandTools(game) {
       const player = game.players[0];
-      const available = game.availableCantes ? game.availableCantes(0) : [];
+      const available = game.availableDeclarations ? game.availableDeclarations(0) : [];
       const showOrder = player.hand.length > 0;
       const sig = [
         this.handOrder,
@@ -669,7 +659,7 @@
       for (const points of available) {
         const pair = points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo";
         parts.push(
-          '<button class="hand-chip cante" type="button" data-action="cante" ' +
+          '<button class="hand-chip declaration" type="button" data-action="declare" ' +
           'data-points="' + points + '" title="Cantar ' + points + " con " + pair +
           '">Cantar ' + points + "</button>"
         );
@@ -823,13 +813,13 @@
         this.el.stonesTarget.innerHTML = "Primero a <b>" + game.matchTarget + "</b> piedras";
       }
 
-      setStones(this.el.tanteoStonesUs, game.stones[0], game.matchTarget);
-      setStones(this.el.tanteoStonesThem, game.stones[1], game.matchTarget);
-      if (this.el.tanteoTarget) {
-        this.el.tanteoTarget.textContent = "A " + game.matchTarget + " piedras";
+      setStones(this.el.scoreboardStonesUs, game.stones[0], game.matchTarget);
+      setStones(this.el.scoreboardStonesThem, game.stones[1], game.matchTarget);
+      if (this.el.scoreboardTarget) {
+        this.el.scoreboardTarget.textContent = "A " + game.matchTarget + " piedras";
       }
-      this.el.tanteoPtsUs.textContent = String(game.handPoints[0]);
-      this.el.tanteoPtsThem.textContent = String(game.handPoints[1]);
+      this.el.scoreboardPointsUs.textContent = String(game.handPoints[0]);
+      this.el.scoreboardPointsThem.textContent = String(game.handPoints[1]);
       this.el.totalUs.textContent = String(game.totalPoints[0]);
       this.el.totalThem.textContent = String(game.totalPoints[1]);
     }
@@ -851,7 +841,7 @@
           tone = "warn";
         } else {
           main = "Turno de " + player.name;
-          sub = game.arrastre ? "Arrastre · pensando carta" : "Fase libre · pensando carta";
+          sub = game.stockExhausted ? "Arrastre · pensando carta" : "Fase libre · pensando carta";
         }
       } else if (game.phase === "trickEnd" && game.trickWinner) {
         const winner = game.players[game.trickWinner.playerId];
@@ -912,7 +902,7 @@
             "Puedes jugar cualquier carta y guardar triunfos.";
         } else {
           chip = "Arrastre";
-          chipClass = "panel-chip arrastre";
+          chipClass = "panel-chip stock-exhausted";
           phase = "Mazo agotado. Asiste al palo y monta si puedes; si no tienes, falla.";
         }
       } else if (game.phase === "trickEnd") {
@@ -1144,9 +1134,9 @@
         this.el.resultSub.textContent = summary.tie
           ? "Empate a 65: la última baza decide la piedra."
           : "La pareja con más puntos se lleva la piedra.";
-        if (summary.cantePoints && (summary.cantePoints[0] || summary.cantePoints[1])) {
-          this.el.resultSub.textContent += " Cantes: " + summary.cantePoints[0] +
-            "–" + summary.cantePoints[1] + ".";
+        if (summary.declarationPoints && (summary.declarationPoints[0] || summary.declarationPoints[1])) {
+          this.el.resultSub.textContent += " Cantes: " + summary.declarationPoints[0] +
+            "–" + summary.declarationPoints[1] + ".";
         }
       }
 

@@ -12,8 +12,8 @@
   const LOG_LIMIT = 320;
   const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
 
-  /* Classic cantes: 40 with the Ace and Three of trump, 20 with the King and Knight. */
-  const CANTES = [
+  /* Classic declarations: 40 with the Ace and Three of trump, 20 with the King and Knight. */
+  const DECLARATIONS = [
     { points: 40, ranks: [1, 3] },
     { points: 20, ranks: [12, 11] }
   ];
@@ -22,6 +22,12 @@
   const MIN_STONES = 3;
   const MAX_STONES = 20;
   const DEFAULT_STONES = 5;
+
+  /*
+   * Rule variants. The string values are frozen: they live in the saved match,
+   * in `guinote.options` and in the `data-variant` attributes the UI reads.
+   */
+  const VARIANTS = { standard: "mesa", classic: "clasico" };
 
   /** Clamps a requested match target; anything unusable falls back to five. */
   function matchTargetOf(value) {
@@ -104,8 +110,10 @@
         ? options.seed >>> 0
         : (this.seedMode === "seed" ? randomSeed() : null);
       this.matchTarget = matchTargetOf(options.matchTarget);
-      // "mesa" = 130 points without cantes; "clasico" adds cantes and the seven exchange.
-      this.variant = options.variant === "clasico" ? "clasico" : "mesa";
+      // Standard = 130 points without declarations; classic adds them and the seven exchange.
+      this.variant = options.variant === Game.VARIANTS.classic
+        ? Game.VARIANTS.classic
+        : Game.VARIANTS.standard;
 
       this.players = PLAYER_SEATS.map((config) => new G.Player(config));
 
@@ -123,15 +131,15 @@
       this.trumpSuit = null;
       this.trumpCardDrawn = false;
       this.trumpCardDrawnBy = null;
-      this.arrastreAnnounced = false;
+      this.stockExhaustedAnnounced = false;
 
       this.trick = [];
       this.trickWinner = null;
       this.turn = 0;
       this.tricksPlayed = 0;
       this.handPoints = [0, 0];
-      this.cantePoints = [0, 0];
-      this.sungCantes = [[], []];
+      this.declarationPoints = [0, 0];
+      this.declaredCalls = [[], []];
       this.lastTrickWinner = null;
       this.lastTrickTeam = null;
 
@@ -155,7 +163,7 @@
       return this.stock.length + (this.trumpCard && !this.trumpCardDrawn ? 1 : 0);
     }
 
-    get arrastre() {
+    get stockExhausted() {
       return this.handNumber > 0 && this.stockRemaining === 0;
     }
 
@@ -188,7 +196,7 @@
      * the seven goes to the table and its owner receives the card that was visible.
      */
     exchangeSeven() {
-      if (this.variant !== "clasico" || !this.trumpCard) return;
+      if (this.variant !== Game.VARIANTS.classic || !this.trumpCard) return;
       const sevenId = this.trumpSuit + "-7";
       const holder = this.players.find((player) =>
         player.hand.some((card) => card.id === sevenId)
@@ -206,42 +214,42 @@
     }
 
     /**
-     * Cante pairs the player can sing right now.
+     * Declaration pairs the player can call right now.
      * They exist only in the classic variant and while the hand is live.
      */
-    availableCantes(playerId) {
-      if (this.variant !== "clasico") return [];
+    availableDeclarations(playerId) {
+      if (this.variant !== Game.VARIANTS.classic) return [];
       if (this.phase !== "playing" && this.phase !== "trickEnd") return [];
       const player = this.players[playerId];
       if (!player || !this.trumpSuit) return [];
       const trump = this.trumpSuit;
-      const sung = this.sungCantes[player.team] || [];
+      const declared = this.declaredCalls[player.team] || [];
 
-      return CANTES.filter((cante) => {
-        if (sung.includes(cante.points)) return false;
-        return cante.ranks.every((rank) => {
+      return DECLARATIONS.filter((declaration) => {
+        if (declared.includes(declaration.points)) return false;
+        return declaration.ranks.every((rank) => {
           const id = trump + "-" + rank;
           return player.hand.some((card) => card.id === id) &&
             !this.played.some((card) => card.id === id);
         });
-      }).map((cante) => cante.points);
+      }).map((declaration) => declaration.points);
     }
 
     /**
      * Manual cante: the human declares 40 or 20 while holding the full pair.
      * Returns {ok, error?, points?}.
      */
-    singCante(playerId, points) {
+    declarePair(playerId, points) {
       const player = this.players[playerId];
-      if (!player || !this.availableCantes(playerId).includes(points)) {
+      if (!player || !this.availableDeclarations(playerId).includes(points)) {
         return { ok: false, error: "Ahora mismo no puedes cantar eso." };
       }
 
       const team = player.team;
       this.handPoints[team] += points;
       this.totalPoints[team] += points;
-      this.cantePoints[team] += points;
-      this.sungCantes[team].push(points);
+      this.declarationPoints[team] += points;
+      this.declaredCalls[team].push(points);
       this.addLog(
         "<b>" + player.name + "</b> canta " + points + " con el triunfo.",
         team === 0 ? "us" : "them"
@@ -251,27 +259,27 @@
 
     /**
      * Cantes of the automatic players: declared when the first of the two
-     * cards is played. The human sings them by hand with singCante().
+     * cards is played. The human sings them by hand with declarePair().
      */
-    autoSingCante(player, card) {
-      if (this.variant !== "clasico" || !this.trumpSuit) return;
+    autoDeclarePair(player, card) {
+      if (this.variant !== Game.VARIANTS.classic || !this.trumpSuit) return;
       if (card.suit !== this.trumpSuit) return;
       const trump = this.trumpSuit;
-      const sung = this.sungCantes[player.team];
+      const declared = this.declaredCalls[player.team];
 
-      for (const cante of CANTES) {
-        const ids = cante.ranks.map((rank) => trump + "-" + rank);
+      for (const declaration of DECLARATIONS) {
+        const ids = declaration.ranks.map((rank) => trump + "-" + rank);
         if (!ids.includes(card.id)) continue;
-        if (sung.includes(cante.points)) continue;
+        if (declared.includes(declaration.points)) continue;
         if (!ids.every((id) => player.hand.some((c) => c.id === id))) continue;
         if (this.played.some((c) => ids.includes(c.id))) continue;
 
-        this.handPoints[player.team] += cante.points;
-        this.totalPoints[player.team] += cante.points;
-        this.cantePoints[player.team] += cante.points;
-        this.sungCantes[player.team].push(cante.points);
+        this.handPoints[player.team] += declaration.points;
+        this.totalPoints[player.team] += declaration.points;
+        this.declarationPoints[player.team] += declaration.points;
+        this.declaredCalls[player.team].push(declaration.points);
         this.addLog(
-          "<b>" + player.name + "</b> canta " + cante.points + " con el triunfo.",
+          "<b>" + player.name + "</b> canta " + declaration.points + " con el triunfo.",
           player.team === 0 ? "us" : "them"
         );
       }
@@ -292,7 +300,7 @@
       }
 
       if (options.variant) {
-        this.variant = options.variant === "clasico" ? "clasico" : "mesa";
+        this.variant = options.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
       }
 
       if ("matchTarget" in options) {
@@ -392,8 +400,8 @@
       this.trickWinner = null;
       this.tricksPlayed = 0;
       this.handPoints = [0, 0];
-      this.cantePoints = [0, 0];
-      this.sungCantes = [[], []];
+      this.declarationPoints = [0, 0];
+      this.declaredCalls = [[], []];
       this.history = [];
       this.played = [];
       this.lastPlay = null;
@@ -403,7 +411,7 @@
       this.trumpSuit = null;
       this.trumpCardDrawn = false;
       this.trumpCardDrawnBy = null;
-      this.arrastreAnnounced = false;
+      this.stockExhaustedAnnounced = false;
 
       for (const player of this.players) {
         player.hand = [];
@@ -442,14 +450,14 @@
         };
       }
 
-      // During arrastre, playing off the led suit proves the player is void in it.
-      if (this.trick.length > 0 && this.arrastre) {
+      // Once the stock is exhausted, playing off the led suit proves the player is void in it.
+      if (this.trick.length > 0 && this.stockExhausted) {
         const ledSuit = this.trick[0].card.suit;
         if (card.suit !== ledSuit) player.voids.add(ledSuit);
       }
 
-      if (this.variant === "clasico" && playerId !== 0) {
-        this.autoSingCante(player, card);
+      if (this.variant === Game.VARIANTS.classic && playerId !== 0) {
+        this.autoDeclarePair(player, card);
       }
 
       player.hand.splice(index, 1);
@@ -491,7 +499,7 @@
       this.trick = [];
       this.trickWinner = null;
       this.lastPlay = null;
-      this.announceArrastre();
+      this.announceStockExhausted();
 
       const handOver = this.players.every((player) => player.hand.length === 0);
       const result = {
@@ -499,7 +507,7 @@
         points,
         entry,
         handOver,
-        arrastre: this.arrastre,
+        stockExhausted: this.stockExhausted,
         stockRemaining: this.stockRemaining
       };
 
@@ -575,9 +583,9 @@
       }
     }
 
-    announceArrastre() {
-      if (this.stockRemaining > 0 || this.arrastreAnnounced) return;
-      this.arrastreAnnounced = true;
+    announceStockExhausted() {
+      if (this.stockRemaining > 0 || this.stockExhaustedAnnounced) return;
+      this.stockExhaustedAnnounced = true;
       this.addLog("El mazo está agotado: comienza el arrastre.", "sys");
     }
 
@@ -593,7 +601,7 @@
       const summary = {
         handNumber: this.handNumber,
         points,
-        cantePoints: this.cantePoints.slice(),
+        declarationPoints: this.declarationPoints.slice(),
         winnerTeam,
         tie: result.tie,
         matchOver: this.matchOver,
@@ -623,7 +631,94 @@
       return summary;
     }
 
+    /* ------------------------------ snapshot ------------------------------- */
+
+    /**
+     * Faithful copy of the match, sharing the deck cards but not the mutable
+     * containers. The AI is shared on purpose: it holds no state of its own
+     * beyond the game it was built with, and a simulation never asks it.
+     */
+    clone() {
+      const copy = Object.create(Game.prototype);
+      copy.rng = this.rng;
+      copy.seedMode = this.seedMode;
+      copy.seedFixed = this.seedFixed;
+      copy.seed = this.seed;
+      copy.matchTarget = this.matchTarget;
+      copy.variant = this.variant;
+      copy.ai = this.ai;
+      copy.dealer = this.dealer;
+      copy.handNumber = this.handNumber;
+      copy.stones = this.stones.slice();
+      copy.handsWon = this.handsWon.slice();
+      copy.totalPoints = this.totalPoints.slice();
+      copy.matchOver = this.matchOver;
+      copy.phase = this.phase;
+      copy.stock = this.stock.slice();
+      copy.trumpCard = this.trumpCard;
+      copy.trumpSuit = this.trumpSuit;
+      copy.trumpCardDrawn = this.trumpCardDrawn;
+      copy.trumpCardDrawnBy = this.trumpCardDrawnBy;
+      copy.stockExhaustedAnnounced = this.stockExhaustedAnnounced;
+      copy.trick = this.trick.map((play) => ({ playerId: play.playerId, card: play.card }));
+      copy.trickWinner = this.trickWinner;
+      copy.turn = this.turn;
+      copy.tricksPlayed = this.tricksPlayed;
+      copy.handPoints = this.handPoints.slice();
+      copy.declarationPoints = this.declarationPoints.slice();
+      copy.declaredCalls = this.declaredCalls.map((list) => list.slice());
+      copy.lastTrickWinner = this.lastTrickWinner;
+      copy.lastTrickTeam = this.lastTrickTeam;
+      copy.history = this.history.slice();
+      copy.played = this.played.slice();
+      copy.lastPlay = this.lastPlay;
+      copy.playSeq = this.playSeq;
+      copy.log = this.log.slice();
+      copy.logSeq = this.logSeq;
+      copy.lastHand = this.lastHand;
+      copy.players = this.players.map((player) => {
+        const seat = Object.create(G.Player.prototype);
+        seat.id = player.id;
+        seat.name = player.name;
+        seat.seat = player.seat;
+        seat.team = player.team;
+        seat.isHuman = player.isHuman;
+        seat.initial = player.initial;
+        seat.partnerId = player.partnerId;
+        seat.aiLevel = player.aiLevel;
+        seat.hand = player.hand.slice();
+        seat.voids = new Set(player.voids);
+        return seat;
+      });
+      return copy;
+    }
+
     /* ------------------------------ save ----------------------------------- */
+
+    /*
+     * The saved shape is a frozen data contract (`v: 1`): its keys keep the
+     * names the first release shipped with, even where the in-memory field is
+     * now English. A save stored in localStorage must keep loading, so the
+     * domain shape is translated here and nowhere else.
+     */
+
+    /** `lastHand` summary: domain shape -> frozen save shape. */
+    static lastHandToState(summary) {
+      if (!summary) return null;
+      const saved = Object.assign({}, summary);
+      saved.cantePoints = summary.declarationPoints;
+      delete saved.declarationPoints;
+      return saved;
+    }
+
+    /** `lastHand` summary: frozen save shape -> domain shape. */
+    static lastHandFromState(saved) {
+      if (!saved) return null;
+      const summary = Object.assign({}, saved);
+      summary.declarationPoints = saved.declarationPoints || saved.cantePoints || [0, 0];
+      delete summary.cantePoints;
+      return summary;
+    }
 
     /** Serializable match state: plain data only. */
     toState() {
@@ -646,14 +741,14 @@
         trumpSuit: this.trumpSuit,
         trumpCardDrawn: this.trumpCardDrawn,
         trumpCardDrawnBy: this.trumpCardDrawnBy,
-        arrastreAnnounced: this.arrastreAnnounced,
+        arrastreAnnounced: this.stockExhaustedAnnounced,
         trick: this.trick.map((play) => ({ playerId: play.playerId, card: play.card.id })),
         trickWinner: this.trickWinner ? this.trickWinner.playerId : null,
         turn: this.turn,
         tricksPlayed: this.tricksPlayed,
         handPoints: this.handPoints.slice(),
-        cantePoints: this.cantePoints.slice(),
-        sungCantes: this.sungCantes.map((list) => list.slice()),
+        cantePoints: this.declarationPoints.slice(),
+        sungCantes: this.declaredCalls.map((list) => list.slice()),
         lastTrickWinner: this.lastTrickWinner,
         lastTrickTeam: this.lastTrickTeam,
         played: cardIds(this.played),
@@ -663,7 +758,7 @@
         playSeq: this.playSeq,
         log: this.log.slice(),
         logSeq: this.logSeq,
-        lastHand: this.lastHand,
+        lastHand: Game.lastHandToState(this.lastHand),
         players: this.players.map((player) => ({
           id: player.id,
           hand: cardIds(player.hand),
@@ -730,7 +825,7 @@
       const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
       const game = new G.Game({ seed: state.seed, matchTarget: state.matchTarget, variant: state.variant });
       game.seedFixed = !!state.seedFixed;
-      game.variant = state.variant === "clasico" ? "clasico" : "mesa";
+      game.variant = state.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
       state.players.forEach((saved, index) => {
         const player = game.players[index];
         player.hand = hands[index];
@@ -758,7 +853,7 @@
       game.trumpSuit = state.trumpSuit || null;
       game.trumpCardDrawn = !!state.trumpCardDrawn;
       game.trumpCardDrawnBy = state.trumpCardDrawnBy == null ? null : state.trumpCardDrawnBy;
-      game.arrastreAnnounced = !!state.arrastreAnnounced;
+      game.stockExhaustedAnnounced = !!state.arrastreAnnounced;
       game.trick = (state.trick || []).map(rebuildPlay);
       game.trickWinner = state.trickWinner == null
         ? null
@@ -766,8 +861,8 @@
       game.turn = state.turn;
       game.tricksPlayed = state.tricksPlayed;
       game.handPoints = state.handPoints.slice();
-      game.cantePoints = (state.cantePoints || [0, 0]).slice();
-      game.sungCantes = [0, 1].map((team) => {
+      game.declarationPoints = (state.cantePoints || [0, 0]).slice();
+      game.declaredCalls = [0, 1].map((team) => {
         const list = state.sungCantes && state.sungCantes[team];
         if (Array.isArray(list)) {
           return list.filter((points) => points === 20 || points === 40);
@@ -788,7 +883,7 @@
       game.playSeq = state.playSeq || 0;
       game.log = (state.log || []).slice();
       game.logSeq = state.logSeq || 0;
-      game.lastHand = state.lastHand || null;
+      game.lastHand = Game.lastHandFromState(state.lastHand);
       game.history = (state.history || []).map((entry) => ({
         number: entry.number,
         plays: entry.plays.map(rebuildPlay),
@@ -808,7 +903,7 @@
      * Rebuilds the match from the view the server sends. Only the own hand
      * arrives with cards: foreign hands and the stock arrive as gaps (null), which
      * is why the 40-card deal is not validated here. It is enough for the drawing,
-     * `Rules.legalInfo` and the getters (`stockRemaining`, `arrastre`) to work.
+     * `Rules.legalInfo` and the getters (`stockRemaining`, `stockExhausted`) to work.
      */
     static fromView(state) {
       if (!state || typeof state.seed !== "number") return null;
@@ -877,6 +972,7 @@
 
   Game.MIN_STONES = MIN_STONES;
   Game.MAX_STONES = MAX_STONES;
+  Game.VARIANTS = VARIANTS;
   Game.matchTargetOf = matchTargetOf;
 
   G.Names = Names;

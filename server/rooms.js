@@ -292,9 +292,9 @@ class Room {
     return { ok: true };
   }
 
-  cante(seatIndex, points) {
+  declare(seatIndex, points) {
     if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
-    const result = this.game.singCante(seatIndex, Number(points));
+    const result = this.game.declarePair(seatIndex, Number(points));
     if (!result.ok) return result;
     this.broadcast();
     return { ok: true };

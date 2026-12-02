@@ -78,7 +78,7 @@
       }
 
       // Free phase: there is no obligation at all.
-      if (!game.arrastre) {
+      if (!game.stockExhausted) {
         return legalResult(
           hand.slice(),
           "free",
@@ -113,8 +113,8 @@
         );
 
         return beating.length > 0
-          ? legalResult(beating, "montar", "Debes montar: supera la carta que va ganando.")
-          : legalResult(suitCards, "assist", "Debes asistir al palo de salida.");
+          ? legalResult(beating, "overtake", "Debes montar: supera la carta que va ganando.")
+          : legalResult(suitCards, "follow-suit", "Debes asistir al palo de salida.");
       }
 
       /* No card of the led suit: trumping is required when you can beat the trick. */
@@ -126,7 +126,7 @@
       if (beatingTrumps.length > 0) {
         return legalResult(
           beatingTrumps,
-          "fallar",
+          "trump",
           "Debes fallar con un triunfo que supere la baza."
         );
       }

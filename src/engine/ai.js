@@ -7,7 +7,7 @@
      · every played card,
      · the hand and stock sizes,
      · the suits a player has been proven void in
-       (only inferred during arrastre, where following suit is mandatory).
+       (only inferred once the stock is exhausted, where following suit is mandatory).
    It never reads the other players' hands or the hidden stock.
    ========================================================================== */
 (function (G) {
@@ -27,62 +27,19 @@
   const MC_ROLLOUT_LIMIT = 120;
 
   /**
-   * Minimal deep copy of the match to simulate without touching the real one.
-   * It reuses the Game prototype, so the queries and playCard keep
-   * working just like on the table.
+   * Copy of the match for a simulation: `Game#clone` already copies every
+   * field, so the narrative state is dropped here and the log is muted.
+   * The real game is never mutated.
    */
   function cloneGame(source) {
-    const copy = Object.create(G.Game.prototype);
-    copy.rng = source.rng;
-    copy.seedMode = source.seedMode;
-    copy.seed = source.seed;
-    copy.seedFixed = source.seedFixed;
-    copy.matchTarget = source.matchTarget;
-    copy.variant = source.variant;
-    copy.ai = source.ai;
-    copy.dealer = source.dealer;
-    copy.handNumber = source.handNumber;
-    copy.stones = source.stones.slice();
-    copy.handsWon = source.handsWon.slice();
-    copy.totalPoints = source.totalPoints.slice();
-    copy.matchOver = source.matchOver;
-    copy.phase = source.phase;
-    copy.stock = source.stock.slice();
-    copy.trumpCard = source.trumpCard;
-    copy.trumpSuit = source.trumpSuit;
-    copy.trumpCardDrawn = source.trumpCardDrawn;
-    copy.trumpCardDrawnBy = source.trumpCardDrawnBy;
-    copy.arrastreAnnounced = source.arrastreAnnounced;
-    copy.trick = source.trick.map((play) => ({ playerId: play.playerId, card: play.card }));
-    copy.trickWinner = source.trickWinner;
-    copy.turn = source.turn;
-    copy.tricksPlayed = source.tricksPlayed;
-    copy.handPoints = source.handPoints.slice();
-    copy.cantePoints = (source.cantePoints || [0, 0]).slice();
-    copy.sungCantes = (source.sungCantes || [[], []]).map((list) => list.slice());
-    copy.lastTrickWinner = source.lastTrickWinner;
-    copy.lastTrickTeam = source.lastTrickTeam;
+    const copy = source.clone();
+    copy.players.forEach((player) => {
+      player.isHuman = false;
+    });
     copy.history = [];
-    copy.played = source.played.slice();
-    copy.lastPlay = source.lastPlay;
-    copy.playSeq = source.playSeq;
     copy.log = [];
     copy.logSeq = 0;
     copy.lastHand = null;
-    copy.players = source.players.map((player) => {
-      const copyPlayer = Object.create(G.Player.prototype);
-      copyPlayer.id = player.id;
-      copyPlayer.name = player.name;
-      copyPlayer.seat = player.seat;
-      copyPlayer.team = player.team;
-      copyPlayer.isHuman = false;
-      copyPlayer.initial = player.initial;
-      copyPlayer.partnerId = player.partnerId;
-      copyPlayer.hand = player.hand.slice();
-      copyPlayer.voids = new Set(player.voids);
-      copyPlayer.aiLevel = player.aiLevel;
-      return copyPlayer;
-    });
     copy.addLog = function () {};
     return copy;
   }
@@ -308,7 +265,7 @@
         unseen: this.unseenCards(player),
         trickPoints: trick.reduce((sum, play) => sum + play.card.value, 0),
         stockRemaining: g.stockRemaining,
-        arrastre: g.arrastre,
+        stockExhausted: g.stockExhausted,
         isLastTrick: g.isLastTrick,
         lastToPlay: trick.length === 3,
         position: trick.length,
@@ -367,13 +324,13 @@
 
     /**
      * Number of unseen cards this rival could hold that would beat
-     * the winning card, respecting the following-suit obligation in arrastre.
+     * the winning card, respecting the following-suit obligation in the endgame.
      */
     countBeatersFor(opp, bestCard, ledSuit, trumpSuit, ctx) {
       const unseen = ctx.unseen;
 
       // In the free phase everyone may play any card.
-      if (!ctx.arrastre) {
+      if (!ctx.stockExhausted) {
         return unseen.filter(
           (card) =>
             !opp.voids.has(card.suit) &&
@@ -438,7 +395,7 @@
 
       let score = 0;
 
-      if (!ctx.arrastre) {
+      if (!ctx.stockExhausted) {
         /* FREE PHASE: dump blanks, shorten suits, save trumps. */
         if (isTrump) {
           score -= 1.05;
@@ -510,7 +467,7 @@
         score -= total * 0.07;
         if (card.value > 0) score -= 0.32 + 0.055 * card.value;
         score += 0.2;
-        if (!ctx.arrastre) {
+        if (!ctx.stockExhausted) {
           const n = p.hand.filter((c) => c.suit === card.suit).length;
           score += (5 - Math.min(5, n)) * 0.05;
         }
@@ -533,7 +490,7 @@
       if (card.suit === g.trumpSuit) {
         const trumps = p.hand.filter((c) => c.suit === g.trumpSuit).length;
         let cost = 0.52 + 0.09 * card.power;
-        if (!ctx.arrastre) cost *= 1.15;
+        if (!ctx.stockExhausted) cost *= 1.15;
         if (trumps >= 4) cost *= 0.7;
         if (!weWin) cost *= 1.55;
         if (weWin && total < 9 && !ctx.isLastTrick) cost += 0.75;
@@ -573,8 +530,8 @@
         score += card.value * 0.16;
       }
 
-      /* In arrastre, if we are behind, take a little more risk. */
-      if (ctx.arrastre && ctx.myPoints - ctx.oppPoints < -15 && weWin) {
+      /* In the endgame, if we are behind, take a little more risk. */
+      if (ctx.stockExhausted && ctx.myPoints - ctx.oppPoints < -15 && weWin) {
         score += 0.25;
       }
 

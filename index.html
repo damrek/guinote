@@ -61,7 +61,7 @@
       <path d="M6 9.4 12 15.4 18 9.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <!-- Icons for the sections of the windows with a side rail -->
-    <symbol id="ico-mesa" viewBox="0 0 24 24">
+    <symbol id="ico-table" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
       <circle cx="12" cy="3.9" r="1.35" fill="currentColor"/>
       <circle cx="20.1" cy="12" r="1.35" fill="currentColor"/>
@@ -239,7 +239,7 @@
       </div>
     </div>
     <div class="table-meta" id="tableMeta"></div>
-    <div class="tanteo" id="tanteo"></div>
+    <div class="scoreboard" id="scoreboard"></div>
     <div class="table-tools">
       <span class="seed-label" title="Misma semilla y misma mano, mismo reparto">Semilla <b id="seedValue">—</b></span>
       <button class="tiny-link" id="btnReplayHand" type="button">Repetir mano</button>
@@ -313,13 +313,13 @@
     <div class="sheet-main">
       <div class="sheet-rail">
         <nav class="sheet-nav" aria-label="Secciones de las reglas">
-          <button class="sheet-nav-item" type="button" data-pane="mesa" aria-controls="rule-mesa" aria-expanded="true" aria-current="true"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-mesa"></use></svg><span>La mesa</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="baraja" aria-controls="rule-baraja" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-deck"></use></svg><span>La baraja</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="reparto" aria-controls="rule-reparto" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-deal"></use></svg><span>Reparto y triunfo</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="fase-libre" aria-controls="rule-fase-libre" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-free"></use></svg><span>Fase libre</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="arrastre" aria-controls="rule-arrastre" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-draw"></use></svg><span>Arrastre</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="puntuacion" aria-controls="rule-puntuacion" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-tally"></use></svg><span>Puntuación</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="variantes" aria-controls="rule-variantes" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-variants"></use></svg><span>Partida y variantes</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="table" aria-controls="rule-table" aria-expanded="true" aria-current="true"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-table"></use></svg><span>La mesa</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="deck" aria-controls="rule-deck" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-deck"></use></svg><span>La baraja</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="deal" aria-controls="rule-deal" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-deal"></use></svg><span>Reparto y triunfo</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="free-phase" aria-controls="rule-free-phase" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-free"></use></svg><span>Fase libre</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="endgame" aria-controls="rule-endgame" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-draw"></use></svg><span>Arrastre</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="scoring" aria-controls="rule-scoring" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-tally"></use></svg><span>Puntuación</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="variants" aria-controls="rule-variants" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-variants"></use></svg><span>Partida y variantes</span></span></button>
         </nav>
         <div class="sheet-nav-foot">
           <span class="rules-credit">Naipes: <a href="https://commons.wikimedia.org/wiki/File:Baraja_espa%C3%B1ola_completa.png" target="_blank" rel="noopener">Baraja española completa</a> de Basquetteur (Wikimedia Commons), CC BY-SA 3.0.</span>
@@ -327,14 +327,14 @@
       </div>
 
       <div class="sheet-body">
-        <section class="sheet-pane is-open" id="rule-mesa" data-pane="mesa" aria-labelledby="ruleMesaTitle">
-          <div class="pane-head"><h3 id="ruleMesaTitle">La mesa</h3></div>
+        <section class="sheet-pane is-open" id="rule-table" data-pane="table" aria-labelledby="ruleTableTitle">
+          <div class="pane-head"><h3 id="ruleTableTitle">La mesa</h3></div>
           <p class="pane-lead">Cuatro jugadores, dos parejas y 40 cartas. Tú juegas al sur con <span data-rule-seat="2">Nuria</span> al norte; <span data-rule-seat="1">Bruno</span> y <span data-rule-seat="3">Carla</span> son la pareja rival. Se juega en sentido horario y gana la pareja que antes reúne las piedras de la partida (<strong>5 por defecto</strong>, ajustables en Opciones, mínimo 3).</p>
           <p class="pane-note"><b>Controles:</b> haz clic en una carta legal para jugarla. Las cartas atenuadas no se pueden jugar en ese momento; pasa el cursor por encima para ver el motivo. Puedes ajustar el tamaño del texto, el de los naipes y las animaciones desde el botón de opciones de la barra superior.</p>
         </section>
 
-        <section class="sheet-pane" id="rule-baraja" data-pane="baraja" aria-labelledby="ruleBarajaTitle">
-          <div class="pane-head"><h3 id="ruleBarajaTitle">La baraja</h3></div>
+        <section class="sheet-pane" id="rule-deck" data-pane="deck" aria-labelledby="ruleDeckTitle">
+          <div class="pane-head"><h3 id="ruleDeckTitle">La baraja</h3></div>
           <p>Baraja española de 40 cartas: oros, copas, espadas y bastos. Diez cartas por palo: As, 2, 3, 4, 5, 6, 7, Sota, Caballo y Rey. No hay ochos ni nueves.</p>
           <table class="value-table">
             <thead><tr><th>Carta</th><th>Puntos</th><th>Fuerza</th></tr></thead>
@@ -349,20 +349,20 @@
           </table>
         </section>
 
-        <section class="sheet-pane" id="rule-reparto" data-pane="reparto" aria-labelledby="ruleRepartoTitle">
-          <div class="pane-head"><h3 id="ruleRepartoTitle">Reparto y triunfo</h3></div>
+        <section class="sheet-pane" id="rule-deal" data-pane="deal" aria-labelledby="ruleDealTitle">
+          <div class="pane-head"><h3 id="ruleDealTitle">Reparto y triunfo</h3></div>
           <p>Se reparten 6 cartas a cada jugador. La siguiente carta se gira y marca el palo de triunfo; queda boca arriba bajo el mazo y será la última carta en robarse. El resto forma el mazo de robo.</p>
           <p>Sale el jugador situado a la derecha del repartidor. El ganador de cada baza roba primero y sale en la baza siguiente.</p>
         </section>
 
-        <section class="sheet-pane" id="rule-fase-libre" data-pane="fase-libre" aria-labelledby="ruleFaseLibreTitle">
-          <div class="pane-head"><h3 id="ruleFaseLibreTitle">Fase libre (quedan cartas)</h3></div>
+        <section class="sheet-pane" id="rule-free-phase" data-pane="free-phase" aria-labelledby="ruleFreePhaseTitle">
+          <div class="pane-head"><h3 id="ruleFreePhaseTitle">Fase libre (quedan cartas)</h3></div>
           <p>Durante las cuatro primeras bazas, cada jugador puede jugar <strong>la carta que quiera</strong>, sin obligación de asistir, montar ni fallar. Es la fase de descarte: se sueltan blancas y se guardan triunfos y guiñotes.</p>
           <p>Gana la baza la carta más alta del palo de salida, salvo que haya triunfo, en cuyo caso gana el triunfo más alto.</p>
         </section>
 
-        <section class="sheet-pane" id="rule-arrastre" data-pane="arrastre" aria-labelledby="ruleArrastreTitle">
-          <div class="pane-head"><h3 id="ruleArrastreTitle">Arrastre (mazo agotado)</h3></div>
+        <section class="sheet-pane" id="rule-endgame" data-pane="endgame" aria-labelledby="ruleEndgameTitle">
+          <div class="pane-head"><h3 id="ruleEndgameTitle">Arrastre (mazo agotado)</h3></div>
           <p>Al agotarse el mazo cambian las obligaciones:</p>
           <ul>
             <li><strong>Asistir:</strong> si tienes el palo de salida, debes jugarlo.</li>
@@ -374,14 +374,14 @@
           </ul>
         </section>
 
-        <section class="sheet-pane" id="rule-puntuacion" data-pane="puntuacion" aria-labelledby="rulePuntuacionTitle">
-          <div class="pane-head"><h3 id="rulePuntuacionTitle">Puntuación</h3></div>
+        <section class="sheet-pane" id="rule-scoring" data-pane="scoring" aria-labelledby="ruleScoringTitle">
+          <div class="pane-head"><h3 id="ruleScoringTitle">Puntuación</h3></div>
           <p>Las cartas ganadas suman su valor. La última baza añade <strong>10 puntos</strong> (las «diez de últimas»). En total hay 130 puntos por mano: 120 de cartas + 10 de últimas.</p>
           <p>Gana la mano la pareja con más puntos. Si hay empate a 65, se la lleva quien ganó la última baza.</p>
         </section>
 
-        <section class="sheet-pane" id="rule-variantes" data-pane="variantes" aria-labelledby="ruleVariantesTitle">
-          <div class="pane-head"><h3 id="ruleVariantesTitle">Partida y variantes de esta mesa</h3></div>
+        <section class="sheet-pane" id="rule-variants" data-pane="variants" aria-labelledby="ruleVariantsTitle">
+          <div class="pane-head"><h3 id="ruleVariantsTitle">Partida y variantes de esta mesa</h3></div>
           <p>La partida se juega a las <strong>piedras que fije la mesa</strong> (5 por defecto, mínimo 3): cada mano ganada suma una piedra. El repartidor rota en cada mano.</p>
           <p>Esta mesa no usa cantes de 20/40 ni el cambio del siete de triunfo, para que el tanteo sea exactamente el indicado: 120 puntos de cartas + 10 de últimas. La jerarquía y los valores son los de estas reglas (Caballo por encima de Sota).</p>
           <p>La <strong>variante clásica</strong> (Opciones) sí los añade: 40 con As y Tres de triunfo, 20 con Rey y Caballo. El cante lo declara el jugador con el botón <strong>«Cantar 40»</strong> o <strong>«Cantar 20»</strong> que aparece sobre su mano mientras conserva la pareja; si juega una de las dos cartas sin cantar, el cante se pierde. La IA los canta sola al jugar la primera carta. La variante añade también el cambio automático del siete de triunfo por la carta descubierta, y la mano puede pasar de 130 puntos.</p>
@@ -404,11 +404,11 @@
     <div class="sheet-main">
       <div class="sheet-rail">
         <nav class="sheet-nav" aria-label="Secciones de las opciones">
-          <button class="sheet-nav-item" type="button" data-pane="texto" aria-controls="opt-texto" aria-expanded="true" aria-current="true"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-type"></use></svg><span>Texto y naipes</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="partida" aria-controls="opt-partida" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-tune"></use></svg><span>Partida</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="avisos" aria-controls="opt-avisos" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-sound"></use></svg><span>Sonido y aprendiz</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="animaciones" aria-controls="opt-animaciones" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-motion"></use></svg><span>Animaciones</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="nombres" aria-controls="opt-nombres" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-person"></use></svg><span>Nombres</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="text" aria-controls="opt-text" aria-expanded="true" aria-current="true"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-type"></use></svg><span>Texto y naipes</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="match" aria-controls="opt-match" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-tune"></use></svg><span>Partida</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="alerts" aria-controls="opt-alerts" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-sound"></use></svg><span>Sonido y aprendiz</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="animations" aria-controls="opt-animations" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-motion"></use></svg><span>Animaciones</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="names" aria-controls="opt-names" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-person"></use></svg><span>Nombres</span></span></button>
         </nav>
         <div class="sheet-nav-foot">
           <p class="sheet-foot-note" id="optionsLead">Los cambios se aplican al momento y quedan guardados en este navegador.</p>
@@ -417,8 +417,8 @@
       </div>
 
       <div class="sheet-body">
-        <section class="sheet-pane is-open" id="opt-texto" data-pane="texto" aria-labelledby="paneTextoTitle">
-          <div class="pane-head"><h3 id="paneTextoTitle">Texto y naipes</h3></div>
+        <section class="sheet-pane is-open" id="opt-text" data-pane="text" aria-labelledby="paneTextTitle">
+          <div class="pane-head"><h3 id="paneTextTitle">Texto y naipes</h3></div>
           <section class="option-row" aria-labelledby="fontSizeTitle">
             <div class="option-copy">
               <h4 id="fontSizeTitle">Tamaño del texto</h4>
@@ -453,8 +453,8 @@
           </section>
         </section>
 
-        <section class="sheet-pane" id="opt-partida" data-pane="partida" aria-labelledby="panePartidaTitle">
-          <div class="pane-head"><h3 id="panePartidaTitle">Partida</h3></div>
+        <section class="sheet-pane" id="opt-match" data-pane="match" aria-labelledby="paneMatchTitle">
+          <div class="pane-head"><h3 id="paneMatchTitle">Partida</h3></div>
           <section class="option-row" aria-labelledby="variantTitle">
             <div class="option-copy">
               <h4 id="variantTitle">Variante de la mesa</h4>
@@ -504,8 +504,8 @@
           </section>
         </section>
 
-        <section class="sheet-pane" id="opt-avisos" data-pane="avisos" aria-labelledby="paneAvisosTitle">
-          <div class="pane-head"><h3 id="paneAvisosTitle">Sonido y aprendiz</h3></div>
+        <section class="sheet-pane" id="opt-alerts" data-pane="alerts" aria-labelledby="paneAlertsTitle">
+          <div class="pane-head"><h3 id="paneAlertsTitle">Sonido y aprendiz</h3></div>
           <section class="option-row" aria-labelledby="soundTitle">
             <div class="option-copy">
               <h4 id="soundTitle">Sonido</h4>
@@ -531,8 +531,8 @@
           </section>
         </section>
 
-        <section class="sheet-pane" id="opt-animaciones" data-pane="animaciones" aria-labelledby="paneAnimacionesTitle">
-          <div class="pane-head"><h3 id="paneAnimacionesTitle">Animaciones</h3></div>
+        <section class="sheet-pane" id="opt-animations" data-pane="animations" aria-labelledby="paneAnimationsTitle">
+          <div class="pane-head"><h3 id="paneAnimationsTitle">Animaciones</h3></div>
           <section class="option-row" aria-labelledby="animationsTitle">
             <div class="option-copy">
               <h4 id="animationsTitle">Repartos y bazas</h4>
@@ -561,8 +561,8 @@
           </section>
         </section>
 
-        <section class="sheet-pane" id="opt-nombres" data-pane="nombres" aria-labelledby="paneNombresTitle">
-          <div class="pane-head"><h3 id="paneNombresTitle">Nombres</h3></div>
+        <section class="sheet-pane" id="opt-names" data-pane="names" aria-labelledby="paneNamesTitle">
+          <div class="pane-head"><h3 id="paneNamesTitle">Nombres</h3></div>
           <section class="option-row stack" aria-labelledby="namesTitle">
             <div class="option-copy">
               <h4 id="namesTitle">Nombres de la mesa</h4>
@@ -591,8 +591,8 @@
     <div class="sheet-main">
       <div class="sheet-rail">
         <nav class="sheet-nav" aria-label="Secciones de la sala">
-          <button class="sheet-nav-item" type="button" data-pane="entrar" aria-controls="lobby-entrar" aria-expanded="true" aria-current="true"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-door"></use></svg><span>Entrar en una sala</span></span></button>
-          <button class="sheet-nav-item" type="button" data-pane="sala" aria-controls="lobby-sala" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-group"></use></svg><span>La sala</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="join" aria-controls="lobby-join" aria-expanded="true" aria-current="true"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-door"></use></svg><span>Entrar en una sala</span></span></button>
+          <button class="sheet-nav-item" type="button" data-pane="room" aria-controls="lobby-room" aria-expanded="false"><span class="sheet-nav-main"><svg class="sheet-nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-group"></use></svg><span>La sala</span></span></button>
         </nav>
         <div class="sheet-nav-foot">
           <p class="sheet-foot-note">Comparte el enlace y jugad en la misma mesa. Los asientos libres los ocupa la IA; si alguien se cae, puede volver y recupera su mano.</p>
@@ -600,8 +600,8 @@
       </div>
 
       <div class="sheet-body">
-        <section class="sheet-pane is-open" id="lobby-entrar" data-pane="entrar" aria-labelledby="lobbyEntrarTitle">
-          <div class="pane-head"><h3 id="lobbyEntrarTitle">Entrar en una sala</h3></div>
+        <section class="sheet-pane is-open" id="lobby-join" data-pane="join" aria-labelledby="lobbyJoinTitle">
+          <div class="pane-head"><h3 id="lobbyJoinTitle">Entrar en una sala</h3></div>
           <div class="lobby-start" id="lobbyStart">
             <label class="lobby-field">
               <span>Tu nombre en la mesa</span>
@@ -621,8 +621,8 @@
           </div>
         </section>
 
-        <section class="sheet-pane" id="lobby-sala" data-pane="sala" aria-labelledby="lobbySalaTitle">
-          <div class="pane-head"><h3 id="lobbySalaTitle">La sala</h3></div>
+        <section class="sheet-pane" id="lobby-room" data-pane="room" aria-labelledby="lobbyRoomTitle">
+          <div class="pane-head"><h3 id="lobbyRoomTitle">La sala</h3></div>
           <div class="lobby-room" id="lobbyRoom" hidden>
             <div class="lobby-head">
               <span class="lobby-code" id="lobbyCodeLabel">—</span>
@@ -668,6 +668,7 @@
 <script src="src/engine/game.js"></script>
 <script src="src/engine/coach.js"></script>
 <!-- Interface: needs the DOM. -->
+<script src="src/shared/dom.js"></script>
 <script src="src/ui/renderer.js"></script>
 <script src="src/ui/sound.js"></script>
 <!-- Network: browser, but no DOM at load time. -->

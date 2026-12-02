@@ -67,10 +67,10 @@ function buildView(game, viewerId) {
     handsWon: pair(game.handsWon),
     totalPoints: pair(game.totalPoints),
     handPoints: pair(game.handPoints),
-    cantePoints: pair(game.cantePoints),
+    cantePoints: pair(game.declarationPoints),
     sungCantes: swap
-      ? [(game.sungCantes[1] || []).slice(), (game.sungCantes[0] || []).slice()]
-      : game.sungCantes.map((list) => list.slice()),
+      ? [(game.declaredCalls[1] || []).slice(), (game.declaredCalls[0] || []).slice()]
+      : game.declaredCalls.map((list) => list.slice()),
     matchOver: game.matchOver,
     phase: game.phase,
     stockCount: game.stock.length,
@@ -78,7 +78,7 @@ function buildView(game, viewerId) {
     trumpSuit: game.trumpSuit,
     trumpCardDrawn: game.trumpCardDrawn,
     trumpCardDrawnBy: map(game.trumpCardDrawnBy),
-    arrastreAnnounced: game.arrastreAnnounced,
+    arrastreAnnounced: game.stockExhaustedAnnounced,
     trick: game.trick.map((play) => ({ playerId: map(play.playerId), card: play.card.id })),
     trickWinner: game.trickWinner ? map(game.trickWinner.playerId) : null,
     turn: map(game.turn),
@@ -105,7 +105,7 @@ function buildView(game, viewerId) {
     lastHand: game.lastHand ? {
       handNumber: game.lastHand.handNumber,
       points: pair(game.lastHand.points),
-      cantePoints: pair(game.lastHand.cantePoints),
+      cantePoints: pair(game.lastHand.declarationPoints),
       winnerTeam: team(game.lastHand.winnerTeam),
       tie: game.lastHand.tie,
       matchOver: game.lastHand.matchOver,

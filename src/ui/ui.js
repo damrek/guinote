@@ -10,17 +10,27 @@
   const OPTIONS_KEY = "guinote.options";
   const MATCH_KEY = "guinote.match";
   const NAMES_KEY = "guinote.names";
-  const FONT_SIZES = ["pequena", "normal", "grande", "muy-grande"];
-  const CARD_SIZES = ["normal", "grande", "muy-grande"];
-  const ANIMATION_SPEEDS = ["lenta", "normal", "rapida", "muy-rapida"];
+
+  /*
+   * Accessibility and game options. The string values are frozen: they are
+   * stored in `guinote.options` and mirrored in the `data-*` attributes that
+   * styles.css targets, so renaming one would drop every saved setting.
+   * The identifiers on the left are the English names used by the code.
+   */
+  const FONT_SIZES = { small: "pequena", normal: "normal", large: "grande", huge: "muy-grande" };
+  const CARD_SIZES = { normal: "normal", large: "grande", huge: "muy-grande" };
+  const ANIMATION_SPEEDS = { slow: "lenta", normal: "normal", fast: "rapida", veryFast: "muy-rapida" };
   const ANIMATION_TIME = {
-    lenta: 1.4,
-    normal: 1,
-    rapida: 0.7,
-    "muy-rapida": 0.45
+    [ANIMATION_SPEEDS.slow]: 1.4,
+    [ANIMATION_SPEEDS.normal]: 1,
+    [ANIMATION_SPEEDS.fast]: 0.7,
+    [ANIMATION_SPEEDS.veryFast]: 0.45
   };
-  const AI_LEVELS = ["facil", "normal", "experto"];
-  const VARIANTS = ["mesa", "clasico"];
+  const AI_LEVELS = { easy: "facil", normal: "normal", expert: "experto" };
+  const VARIANTS = G.Game.VARIANTS;
+
+  /* Validity check for a frozen persisted value. */
+  const isOneOf = (values, value) => Object.keys(values).some((key) => values[key] === value);
 
   const TIMING = {
     overlayPoll: 180,
@@ -51,12 +61,12 @@
 
   function defaultOptions() {
     return {
-      fontSize: "normal",
-      cardSize: "normal",
+      fontSize: FONT_SIZES.normal,
+      cardSize: CARD_SIZES.normal,
       animations: !prefersReducedMotion(),
-      animationSpeed: "normal",
-      aiLevel: "normal",
-      variant: "mesa",
+      animationSpeed: ANIMATION_SPEEDS.normal,
+      aiLevel: AI_LEVELS.normal,
+      variant: VARIANTS.standard,
       matchTarget: 5,
       handOrder: "left",
       sound: false,
@@ -71,19 +81,19 @@
       const raw = window.localStorage.getItem(OPTIONS_KEY);
       if (!raw) return options;
       const saved = JSON.parse(raw) || {};
-      if (FONT_SIZES.includes(saved.fontSize)) options.fontSize = saved.fontSize;
-      if (CARD_SIZES.includes(saved.cardSize)) options.cardSize = saved.cardSize;
+      if (isOneOf(FONT_SIZES, saved.fontSize)) options.fontSize = saved.fontSize;
+      if (isOneOf(CARD_SIZES, saved.cardSize)) options.cardSize = saved.cardSize;
       if (typeof saved.animations === "boolean") options.animations = saved.animations;
-      if (ANIMATION_SPEEDS.includes(saved.animationSpeed)) {
+      if (isOneOf(ANIMATION_SPEEDS, saved.animationSpeed)) {
         options.animationSpeed = saved.animationSpeed;
       }
       if (Number.isInteger(saved.seed) && saved.seed >= 0) {
         options.seed = saved.seed;
       }
-      if (AI_LEVELS.includes(saved.aiLevel)) {
+      if (isOneOf(AI_LEVELS, saved.aiLevel)) {
         options.aiLevel = saved.aiLevel;
       }
-      if (VARIANTS.includes(saved.variant)) {
+      if (isOneOf(VARIANTS, saved.variant)) {
         options.variant = saved.variant;
       }
       if (saved.matchTarget != null) {
@@ -250,8 +260,8 @@
         if (!button) return;
         if (button.dataset.action === "hand-order") {
           this.setHandOrder(this.options.handOrder === "left" ? "right" : "left");
-        } else if (button.dataset.action === "cante") {
-          this.cantar(Number(button.dataset.points));
+        } else if (button.dataset.action === "declare") {
+          this.declarePair(Number(button.dataset.points));
         }
       });
     }
@@ -596,14 +606,14 @@
     }
 
     setFontSize(value) {
-      if (!FONT_SIZES.includes(value) || value === this.options.fontSize) return;
+      if (!isOneOf(FONT_SIZES, value) || value === this.options.fontSize) return;
       this.options.fontSize = value;
       this.applyOptions();
       this.saveOptions();
     }
 
     setCardSize(value) {
-      if (!CARD_SIZES.includes(value) || value === this.options.cardSize) return;
+      if (!isOneOf(CARD_SIZES, value) || value === this.options.cardSize) return;
       this.options.cardSize = value;
       this.applyOptions();
       this.saveOptions();
@@ -616,7 +626,7 @@
     }
 
     setAnimationSpeed(value) {
-      if (!ANIMATION_SPEEDS.includes(value) || value === this.options.animationSpeed) return;
+      if (!isOneOf(ANIMATION_SPEEDS, value) || value === this.options.animationSpeed) return;
       if (!this.options.animations) return;
       this.options.animationSpeed = value;
       this.applyOptions();
@@ -624,7 +634,7 @@
     }
 
     setAiLevel(value) {
-      if (!AI_LEVELS.includes(value) || value === this.options.aiLevel) return;
+      if (!isOneOf(AI_LEVELS, value) || value === this.options.aiLevel) return;
       this.options.aiLevel = value;
       this.applyOptions();
       this.saveOptions();
@@ -632,7 +642,7 @@
 
     /** The variant applies when a new match starts, not mid-hand. */
     setVariant(value) {
-      if (!VARIANTS.includes(value) || value === this.options.variant) return;
+      if (!isOneOf(VARIANTS, value) || value === this.options.variant) return;
       this.options.variant = value;
       this.syncOptions();
       this.saveOptions();
@@ -679,13 +689,13 @@
     }
 
     /** Manual cante from the human: 40 or 20 while holding the trump pair. */
-    cantar(points) {
-      const result = this.game.singCante(0, points);
+    declarePair(points) {
+      const result = this.game.declarePair(0, points);
       if (!result.ok) {
         this.renderer.showToast("No puedes cantar", result.error || "", "warn");
         return;
       }
-      this.sound.play("cante");
+      this.sound.play("declaration");
       this.renderer.showToast(
         "Cantas " + points,
         points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo",
