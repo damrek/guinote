@@ -1,0 +1,110 @@
+/* ==========================================================================
+   layout.css · Application shell: the full-height flex chain around the felt
+   ========================================================================== */
+/* --------------------------------------------------------------------------
+   General structure
+   -------------------------------------------------------------------------- */
+.layout{
+  display:flex;
+  align-items:stretch;
+  gap:18px;
+  width:100%;
+  max-width:1800px;
+  margin:0 auto;
+  padding:16px clamp(12px,2vw,24px) 20px;
+  flex:1;
+  min-height:0;
+}
+.table-column{flex:1;min-width:0;display:flex;min-height:0}
+
+.table-frame{
+  position:relative;
+  display:flex;
+  flex:1;
+  min-height:0;
+  padding:13px;
+  border-radius:34px;
+  background:
+    repeating-linear-gradient(93deg,rgba(0,0,0,.09) 0 2px,transparent 2px 12px),
+    repeating-linear-gradient(87deg,rgba(255,255,255,.035) 0 1px,transparent 1px 19px),
+    linear-gradient(152deg,#82502b 0%,#4e2914 24%,#6b3b1e 50%,#3b1c0b 78%,#5a3118 100%);
+  box-shadow:
+    0 34px 70px -24px rgba(0,0,0,.9),
+    0 2px 0 rgba(255,255,255,.09) inset,
+    0 -10px 24px rgba(0,0,0,.35) inset;
+}
+.table-frame::before{
+  content:"";
+  position:absolute;inset:6px;
+  border-radius:30px;
+  border:1px solid rgba(232,197,106,.2);
+  pointer-events:none;
+}
+.table-frame::after{
+  content:"";
+  position:absolute;inset:0;
+  border-radius:34px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35);
+  pointer-events:none;
+}
+
+.felt{
+  position:relative;
+  flex:1;
+  min-height:520px;
+  border-radius:23px;
+  overflow:hidden;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 42%,#208a5b 0%,#147049 26%,#0d5637 52%,#083a25 78%,#052818 100%);
+  box-shadow:
+    inset 0 0 120px rgba(0,0,0,.55),
+    inset 0 0 0 1px rgba(232,197,106,.2),
+    inset 0 2px 12px rgba(255,255,255,.06);
+}
+.felt::before{
+  content:"";
+  position:absolute;inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.55;
+  background-image:
+    radial-gradient(rgba(255,255,255,.055) .7px,transparent .8px),
+    radial-gradient(rgba(0,0,0,.14) .7px,transparent .8px);
+  background-size:4px 4px,5px 5px;
+  background-position:0 0,2px 2px;
+  mix-blend-mode:overlay;
+}
+.felt::after{
+  content:"";
+  position:absolute;inset:11px;
+  border-radius:17px;
+  border:1px solid rgba(232,197,106,.16);
+  pointer-events:none;
+  z-index:1;
+}
+.felt-deco{
+  position:absolute;
+  left:50%;top:48%;
+  width:min(420px,54%);
+  aspect-ratio:1;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  pointer-events:none;
+  z-index:0;
+  opacity:.5;
+  background:
+    radial-gradient(circle,transparent 0 57%,rgba(232,197,106,.13) 57.3% 57.8%,transparent 58.1% 68%,rgba(232,197,106,.07) 68.3% 68.7%,transparent 69%),
+    conic-gradient(from 22.5deg,transparent 0 11%,rgba(232,197,106,.045) 11% 12%,transparent 12% 24%,rgba(232,197,106,.045) 24% 25%,transparent 25% 36%,rgba(232,197,106,.045) 36% 37%,transparent 37% 49%,rgba(232,197,106,.045) 49% 50%,transparent 50% 61%,rgba(232,197,106,.045) 61% 62%,transparent 62% 74%,rgba(232,197,106,.045) 74% 75%,transparent 75% 86%,rgba(232,197,106,.045) 86% 87%,transparent 87% 100%);
+  filter:blur(.2px);
+}
+.felt-deco::after{
+  content:"GUIÑOTE";
+  position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  font-family:var(--font-display);
+  font-size:clamp(22px,3vw,42px);
+  letter-spacing:.34em;
+  color:rgba(232,197,106,.075);
+  white-space:nowrap;
+}
