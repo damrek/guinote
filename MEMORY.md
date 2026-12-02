@@ -144,6 +144,11 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   built once with the boot match, so `renderScore` refreshes both from
   `game.matchTarget` on every render; never leave the target readable only from
   the initial HTML, because a new match can change it.
+- The README screenshots live in `assets/screenshots/`: `mesa.jpg` (hero), `reglas.jpg`,
+  `panel.jpg`, `online.jpg` and `movil.jpg`. They are real captures of the served app
+  in headless Chrome with animations off — 1440×900 desktop and 414×896 at dpr 2,
+  JPEG q92 so the repository stays light. No capture tooling is committed; regenerate
+  them by hand when the table's look changes.
 - Headless Chrome checks: launch with a throwaway `--user-data-dir` under
   `/tmp/opencode`, kill the real `/opt/google/chrome/chrome` process (killing the
   `google-chrome` wrapper leaves the browser alive) and delete the profile; never
