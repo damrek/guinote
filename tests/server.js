@@ -293,8 +293,17 @@ async function fullHandFlow() {
 async function websocketFlow() {
   const app = createServer({ engine: G });
   const address = await app.listen(0, "127.0.0.1");
+  const httpBase = "http://127.0.0.1:" + address.port;
   const base = "ws://127.0.0.1:" + address.port + "/ws";
   const WebSocket = require("ws");
+
+  const status = async (path) => (await fetch(httpBase + path)).status;
+  assert(await status("/") === 200, "el servidor publica index.html");
+  assert(await status("/src/ui/ui.js") === 200, "el servidor publica los módulos de src/");
+  assert(await status("/css/base.css") === 200, "el servidor publica las hojas de css/");
+  assert(await status("/assets/cards/oros-1.png") === 200, "el servidor publica los naipes");
+  assert(await status("/server/rooms.js") === 404, "el servidor nunca publica server/");
+  assert(await status("/tests/validation.js") === 404, "el servidor nunca publica tests/");
 
   const open = (url) => new Promise((resolve, reject) => {
     const socket = new WebSocket(url);

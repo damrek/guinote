@@ -39,7 +39,7 @@ const MIME = {
 };
 
 /* Only what the game needs is published; never server/, tests/ or .git. */
-const PUBLIC_DIRS = ["css", "js", "assets"];
+const PUBLIC_DIRS = ["css", "src", "assets"];
 const PUBLIC_FILES = ["index.html", "favicon.ico"];
 
 function resolvePublic(pathname) {
