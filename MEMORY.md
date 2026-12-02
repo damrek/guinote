@@ -83,6 +83,26 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   templates and delegates `data-card-id` / `data-action` clicks. Panels now live
   in the `#sidebar` drawer (fixed, off-canvas), but renderer still writes them
   by id: never delete one of those ids without updating `renderer.el`.
+- Reglas, Opciones y Sala share the `.sheet` window (`index.html`): a
+  `.sheet-bar` with the title and the only close button, a `.sheet-main` grid of
+  `.sheet-rail` (`.sheet-nav` buttons + `.sheet-nav-foot`) and `.sheet-body`
+  (`.sheet-pane` sections). `G.SheetUI` in `renderer.js` (`initSheet` /
+  `selectSheetPane`) owns one-open-pane state and the `aria-current` /
+  `aria-expanded` pair; `lobby.js` calls it through `showSection`. There is no
+  footer button any more: the dialog closes with the ×, Escape or the scrim.
+  Do not add `#rulesClose`/`#optionsClose`/`#lobbyClose` back unless
+  `renderer.js`/`lobby.js` bind them again. Each nav button wraps an
+  `svg.sheet-nav-ico` (`<use href="#ico-…">`) and its label in `.sheet-nav-main`;
+  those symbols sit with the other `ico-*` in `index.html` and are drawn with
+  `currentColor` so the active/expanded state only needs a color rule, never a
+  second icon.
+- Under 760px the sheet turns into an accordion with no markup duplication:
+  `.sheet-main`, `.sheet-rail`, `.sheet-nav` and `.sheet-body` become
+  `display:contents`, so nav buttons and panes are flattened into the `.sheet`
+  flex column, and `:nth-child` orders interleave each header with its pane
+  (header `2k-1`, pane `2k`, nav foot `999`). Because the browser can `display:none`
+  an element but not its slot, keep nav items and panes in the same DOM order.
+  Clicking the open section never collapses it: a sheet always shows one pane.
 - The layout is a full-height flex chain (`body` → `main.layout` →
   `.table-column` → `.table-frame` → `.felt`), so the felt takes the space the
   top bar leaves instead of a fixed height. `.felt` keeps `min-height:520px`
