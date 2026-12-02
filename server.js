@@ -16,7 +16,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { WebSocketServer } = require("ws");
-const { loadEngine, ROOT } = require("./server/engine");
+const { loadEngine, ROOT } = require("./tools/load-engine");
 const { RoomRegistry } = require("./server/rooms");
 const { buildView } = require("./server/view");
 

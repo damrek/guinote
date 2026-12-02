@@ -660,16 +660,20 @@
   </div>
 </div>
 
-<script src="js/cards.js"></script>
-<script src="js/scoring.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/game.js"></script>
-<script src="js/coach.js"></script>
-<script src="js/renderer.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/net.js"></script>
-<script src="js/lobby.js"></script>
-<script src="js/ui.js"></script>
+<!-- Engine: DOM-free, shared with the server and the tests. -->
+<script src="src/engine/cards.js"></script>
+<script src="src/engine/scoring.js"></script>
+<script src="src/engine/rules.js"></script>
+<script src="src/engine/ai.js"></script>
+<script src="src/engine/game.js"></script>
+<script src="src/engine/coach.js"></script>
+<!-- Interface: needs the DOM. -->
+<script src="src/ui/renderer.js"></script>
+<script src="src/ui/sound.js"></script>
+<!-- Network: browser, but no DOM at load time. -->
+<script src="src/net/net.js"></script>
+<script src="src/net/lobby.js"></script>
+<!-- Boots the application. -->
+<script src="src/ui/ui.js"></script>
 </body>
 </html>

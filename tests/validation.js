@@ -4,20 +4,9 @@
    ========================================================================== */
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
+const { loadEngine } = require("../tools/load-engine");
 
-const ctx = { console };
-ctx.window = ctx;
-vm.createContext(ctx);
-
-for (const file of ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js", "coach.js"]) {
-  const full = path.join(__dirname, "..", "js", file);
-  vm.runInContext(fs.readFileSync(full, "utf8"), ctx, { filename: file });
-}
-
-const G = ctx.Guinote;
+const G = loadEngine();
 const { Card, Deck, Rules, Scoring, Game } = G;
 const Coach = G.Coach;
 

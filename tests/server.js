@@ -4,7 +4,7 @@
    ========================================================================== */
 "use strict";
 
-const { loadEngine } = require("../server/engine");
+const { loadEngine } = require("../tools/load-engine");
 const { Room, RoomRegistry } = require("../server/rooms");
 const { buildView } = require("../server/view");
 const { createServer } = require("../server.js");
