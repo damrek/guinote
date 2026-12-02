@@ -41,6 +41,9 @@ Guiñote aragonés de dos fases: 40 cartas, 6 por jugador y 16 en el mazo, y cad
 puntos (120 de las cartas + 10 de la última baza) y vale una piedra. Con el mazo agotado llega el
 **arrastre**: hay que asistir al palo, montar y fallar si se puede.
 
+La **variante clásica** (opcional) añade los cantes de Rey y Sota —40 con la pareja de triunfo y
+20 con cada pareja de otro palo— y el cambio opcional del siete de triunfo.
+
 Valores, fuerza, arrastre, reparto y las dos variantes, en
 **[`docs/manual.md`](docs/manual.md#reglas)** — lo mismo que encontrarás dentro del juego en
 **Reglas**.

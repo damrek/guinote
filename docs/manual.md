@@ -16,7 +16,7 @@ Se sigue el guiñote aragonés de dos fases:
 | **Bazas** | Gana la carta más alta del palo de salida, salvo que haya triunfo, en cuyo caso gana el triunfo más alto. El ganador roba primero y sale en la baza siguiente. |
 | **Puntuación** | Puntos de las cartas ganadas + 10 de la última baza. Cada mano suma 130 puntos; gana la mano quien más puntos tiene y un empate a 65 se decide por la última baza. |
 | **Tanteo** | Cada mano ganada vale una piedra; la partida termina al llegar a las piedras acordadas (5 por defecto, mínimo 3). |
-| **Reparto** | El repartidor rota cada mano y sale el jugador situado a su derecha. |
+| **Reparto** | Reparte quien ganó la última baza y sale el jugador situado a su derecha; en la primera mano sale el humano. |
 
 **Arrastre.** Cuando el mazo se agota, es obligatorio asistir al palo de salida y montar si se
 puede superar la baza. Sin el palo, hay que fallar con triunfo cuando se puede superar y pisar el
@@ -31,21 +31,25 @@ reglamentos competitivos aragoneses esas dos figuras intercambian su orden.
 **Clásica (opcional).** Se elige en **Opciones → Variante de la mesa** y se aplica al empezar una
 partida nueva. Añade:
 
-- **Cantes**: 40 con As y Tres de triunfo, 20 con Rey y Caballo de cualquier palo. El humano los
-  declara con el chip **Cantar 40** o **Cantar 20** mientras conserve la pareja; si juega una de las
-  dos cartas sin cantar, el cante se pierde. La IA canta sola al jugar la primera carta.
-- **Cambio del siete de triunfo**: quien lo recibe en el reparto lo cambia por la carta
-  descubierta, que pasa a su mano y deja el siete a la vista.
+- **Cantes**: **40** con Rey y Sota de triunfo; **20** con Rey y Sota de cada palo no triunfal
+  (hasta tres). Solo canta la pareja que acaba de ganar una baza, después de robar y antes de jugar
+  la siguiente carta; **un cante por baza**. El humano decide con el chip **Cantar 40** o
+  **Cantar 20 en oros/copas/espadas/bastos**, o **Pasar**; la IA canta sola (40 primero) y la
+  compañera canta si el humano pasa. Si no se canta en su ventana, se pierde.
+- **Cambio del siete de triunfo**: tras ganar una baza y **antes de robar**, la pareja que tiene el
+  siete de triunfo puede cambiarlo por la carta descubierta si es de valor (As, Tres, Rey, Caballo
+  o Sota). El siete pasa a carta descubierta. Es opcional: chip **Cambiar el siete**.
 
-En esa variante una mano puede pasar de 130 puntos. El reglamento completo, con la variante
-elegida, está también dentro del juego en **Reglas**.
+En esa variante una mano suma 130 puntos más los cantes, hasta 100 de cantes (40 + 3×20). El
+reglamento completo, con la variante elegida, está también dentro del juego en **Reglas**.
 
 ## Jugar online
 
 Con el servidor levantado, abre el juego desde el servidor y pulsa **Online**:
 
 1. **Crear sala** te da un código de cinco letras y un enlace (`/?sala=ABC12`). Antes eliges a
-   cuántas piedras se juega; el anfitrión puede cambiarlo mientras la partida no haya empezado.
+   cuántas piedras se juega y la variante de la mesa; el anfitrión puede cambiar las piedras
+   mientras la partida no haya empezado.
 2. Comparte el enlace o el código: quien entre elige asiento y equipo y marca **Estoy listo**.
    **Empezar la partida** es cosa del anfitrión, que también puede expulsar a alguien. Hay un
    chat rápido para la espera.

@@ -178,7 +178,13 @@
         if (button.dataset.action === "hand-order") {
           this.setHandOrder(this.options.handOrder === "left" ? "right" : "left");
         } else if (button.dataset.action === "declare") {
-          this.declarePair(Number(button.dataset.points));
+          this.declarePair(Number(button.dataset.points), button.dataset.suit);
+        } else if (button.dataset.action === "exchange") {
+          this.exchangeSeven();
+        } else if (button.dataset.action === "pass-exchange") {
+          this.passExchange();
+        } else if (button.dataset.action === "pass-cante") {
+          this.passCante();
         }
       });
     }
@@ -598,8 +604,12 @@
     }
 
     /** Manual cante from the human: 40 or 20 while holding the pair. */
-    declarePair(points) {
-      const result = this.game.declarePair(0, points);
+    declarePair(points, suit) {
+      if (this.mode === "online") {
+        if (this.lobby) this.lobby.send({ t: "declare", points, suit });
+        return;
+      }
+      const result = this.game.declarePair(0, points, suit);
       if (!result.ok) {
         this.renderer.showToast("No puedes cantar", result.error || "", "warn");
         return;
@@ -607,12 +617,55 @@
       this.sound.play("declaration");
       this.renderer.showToast(
         "Cantas " + points,
-        points === 40 ? "As y Tres de triunfo" : "Rey y Caballo",
+        points === 40 ? "Rey y Sota de triunfo" : "Rey y Sota de " + suit,
         "us",
         2200
       );
       this.persist();
       this.renderer.render(this.game);
+      this.advance();
+    }
+
+    /** Optional seven of trump: swap it for the face-up card. */
+    exchangeSeven() {
+      if (this.mode === "online") {
+        if (this.lobby) this.lobby.send({ t: "exchange" });
+        return;
+      }
+      const result = this.game.exchangeSeven(0);
+      if (!result.ok) {
+        this.renderer.showToast("No puedes cambiar", result.error || "", "warn");
+        return;
+      }
+      this.sound.play("declaration");
+      this.renderer.showToast("Cambias el siete", result.card.fullName, "us", 2200);
+      this.persist();
+      this.renderer.render(this.game);
+      this.advance();
+    }
+
+    passExchange() {
+      if (this.mode === "online") {
+        if (this.lobby) this.lobby.send({ t: "passExchange" });
+        return;
+      }
+      this.game.autoExchangeSeven(0);
+      this.game.passExchange(0);
+      this.persist();
+      this.renderer.render(this.game);
+      this.advance();
+    }
+
+    passCante() {
+      if (this.mode === "online") {
+        if (this.lobby) this.lobby.send({ t: "passCante" });
+        return;
+      }
+      this.game.autoDeclareTeam(0);
+      this.game.passCante(0);
+      this.persist();
+      this.renderer.render(this.game);
+      this.advance();
     }
 
     resetOptions() {
@@ -880,6 +933,14 @@
 
           if (game.phase === "trickEnd") {
             this.renderer.render(game);
+            if (game.canExchangeSeven(0)) {
+              this.busy = false;
+              return;
+            }
+            game.autoExchangeSeven(1);
+            game.autoExchangeSeven(0);
+            this.persist();
+            this.renderer.render(game);
             await this.sleep(Math.max(TIMING.trickPauseFloor, TIMING.trickPause * this.animationTime()));
             if (token !== this.runToken) return;
             if (this.renderer.overlayOpen()) continue;
@@ -893,8 +954,26 @@
             this.renderer.render(game);
             if (info.points > 0) this.renderer.toastTrick(info);
 
-            if (info.handOver) {
+            if (info.summary) {
               this.showHandResult(info.summary);
+              return;
+            }
+            continue;
+          }
+
+          if (game.phase === "canteEnd") {
+            this.renderer.render(game);
+            if (game.availableDeclarations(0).length > 0) {
+              this.busy = false;
+              return;
+            }
+            game.autoDeclareTeam(0);
+            game.autoDeclareTeam(1);
+            const closed = game.closeTrick();
+            this.persist();
+            this.renderer.render(game);
+            if (closed && closed.summary) {
+              this.showHandResult(closed.summary);
               return;
             }
             continue;

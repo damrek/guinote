@@ -251,12 +251,17 @@
   renderHandTools(game) {
     const player = game.players[0];
     const available = game.availableDeclarations ? game.availableDeclarations(0) : [];
+    const canExchange = game.canExchangeSeven ? game.canExchangeSeven(0) : false;
     const showOrder = player.hand.length > 0;
     const sig = [
       this.handOrder,
       showOrder ? "1" : "0",
       game.handNumber,
-      available.join(",")
+      game.phase,
+      game.canteTaken ? "1" : "0",
+      canExchange ? "1" : "0",
+      game.trumpCard ? game.trumpCard.id : "",
+      available.map((option) => option.points + ":" + option.suit).join(",")
     ].join(":");
     if (sig === this.toolsSig) return;
     this.toolsSig = sig;
@@ -271,12 +276,29 @@
         "</button>"
       );
     }
-    for (const points of available) {
-      const pair = points === 40 ? "As y Tres de triunfo" : "Rey y Caballo";
+    if (canExchange) {
+      const visible = game.trumpCard ? game.trumpCard.fullName : "la carta descubierta";
+      parts.push(
+        '<button class="hand-chip declaration" type="button" data-action="exchange" ' +
+        'title="Cambiar el siete de triunfo por ' + visible + '">Cambiar el siete</button>' +
+        '<button class="hand-chip" type="button" data-action="pass-exchange" ' +
+        'title="Conservar el siete de triunfo">No cambiar</button>'
+      );
+    }
+    for (const option of available) {
+      const points = option.points;
+      const pair = points === 40 ? "Rey y Sota de triunfo" : "Rey y Sota de " + option.suit;
+      const label = points === 40 ? "Cantar 40" : "Cantar 20 en " + option.suit;
       parts.push(
         '<button class="hand-chip declaration" type="button" data-action="declare" ' +
-        'data-points="' + points + '" title="Cantar ' + points + " con " + pair +
-        '">Cantar ' + points + "</button>"
+        'data-points="' + points + '" data-suit="' + option.suit + '" ' +
+        'title="Cantar ' + points + " con " + pair + '">' + label + "</button>"
+      );
+    }
+    if (available.length > 0) {
+      parts.push(
+        '<button class="hand-chip" type="button" data-action="pass-cante" ' +
+        'title="No cantar en esta baza">Pasar</button>'
       );
     }
 

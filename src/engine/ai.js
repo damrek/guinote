@@ -85,7 +85,13 @@
         const result = game.playCard(player.id, card.id);
         if (!result.ok) break;
       } else if (game.phase === "trickEnd") {
+        game.autoExchangeSeven(1, { includeHuman: true });
+        game.autoExchangeSeven(0, { includeHuman: true });
         game.completeTrick();
+      } else if (game.phase === "canteEnd") {
+        game.autoDeclareTeam(1, { includeHuman: true });
+        game.autoDeclareTeam(0, { includeHuman: true });
+        game.closeTrick();
       } else {
         break;
       }
@@ -201,7 +207,6 @@
             total -= 500;
             continue;
           }
-          if (game.phase === "trickEnd") game.completeTrick();
           const points = rolloutHand(game);
           total += points[player.team] - points[1 - player.team];
         }

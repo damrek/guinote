@@ -389,9 +389,9 @@
 
         <section class="sheet-pane" id="rule-variants" data-pane="variants" aria-labelledby="ruleVariantsTitle">
           <div class="pane-head"><h3 id="ruleVariantsTitle">Partida y variantes de esta mesa</h3></div>
-          <p>La partida se juega a las <strong>piedras que fije la mesa</strong> (5 por defecto, mínimo 3): cada mano ganada suma una piedra. El repartidor rota en cada mano.</p>
+          <p>La partida se juega a las <strong>piedras que fije la mesa</strong> (5 por defecto, mínimo 3): cada mano ganada suma una piedra. Reparte quien ganó la última baza y sale el jugador a su derecha; en la primera mano sale el humano.</p>
           <p>Esta mesa no usa cantes de 20/40 ni el cambio del siete de triunfo, para que el tanteo sea exactamente el indicado: 120 puntos de cartas + 10 de últimas. La jerarquía y los valores son los de estas reglas (Caballo por encima de Sota).</p>
-          <p>La <strong>variante clásica</strong> (Opciones) sí los añade: 40 con As y Tres de triunfo, 20 con Rey y Caballo de cualquier palo. El cante lo declara el jugador con el botón <strong>«Cantar 40»</strong> o <strong>«Cantar 20»</strong> que aparece sobre su mano mientras conserva la pareja; si juega una de las dos cartas sin cantar, el cante se pierde. La IA los canta sola al jugar la primera carta. La variante añade también el cambio automático del siete de triunfo por la carta descubierta, y la mano puede pasar de 130 puntos.</p>
+          <p>La <strong>variante clásica</strong> (Opciones) sí los añade: <strong>40</strong> con Rey y Sota de triunfo y <strong>20</strong> con Rey y Sota de cada palo no triunfal (hasta tres). Solo canta la pareja que acaba de ganar una baza, después de robar y antes de la siguiente carta; un cante por baza. El humano usa <strong>«Cantar 40»</strong>, <strong>«Cantar 20 en …»</strong> o <strong>«Pasar»</strong>; la IA canta sola y la compañera canta si el humano pasa. La variante añade también el cambio opcional del siete de triunfo, antes de robar y solo si la carta descubierta es de valor. La mano suma 130 puntos más los cantes (hasta 100).</p>
         </section>
       </div>
     </div>
@@ -465,7 +465,7 @@
           <section class="option-row" aria-labelledby="variantTitle">
             <div class="option-copy">
               <h4 id="variantTitle">Variante de la mesa</h4>
-              <p>La clásica añade los cantes de 20/40 y el cambio del siete de triunfo. Se aplica al empezar una partida nueva.</p>
+              <p>La clásica añade los cantes de Rey y Sota (40 de triunfo, 20 de los demás palos) y el cambio opcional del siete de triunfo. Se aplica al empezar una partida nueva.</p>
             </div>
             <div class="option-control">
               <div class="option-segmented" id="variantOptions" role="group" aria-label="Variante de la mesa">
@@ -617,6 +617,13 @@
             <label class="lobby-field">
               <span>Piedras para ganar (mínimo 3)</span>
               <input class="text-input lobby-stones-input" id="lobbyStones" type="number" min="3" max="20" step="1" inputmode="numeric" value="5">
+            </label>
+            <label class="lobby-field">
+              <span>Variante de la mesa</span>
+              <select class="text-input" id="lobbyVariant">
+                <option value="mesa" selected>Mesa 130</option>
+                <option value="clasico">Clásica (cantes y siete)</option>
+              </select>
             </label>
             <div class="lobby-row">
               <button class="btn primary" id="lobbyCreate" type="button">Crear sala</button>

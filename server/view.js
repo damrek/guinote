@@ -68,9 +68,20 @@ function buildView(game, viewerId) {
     totalPoints: pair(game.totalPoints),
     handPoints: pair(game.handPoints),
     cantePoints: pair(game.declarationPoints),
+    canteTaken: game.canteTaken,
+    exchangeDone: game.exchangeDone,
     sungCantes: swap
-      ? [(game.declaredCalls[1] || []).slice(), (game.declaredCalls[0] || []).slice()]
-      : game.declaredCalls.map((list) => list.slice()),
+      ? [
+        (game.declaredCalls[1] || []).map((call) => call.points),
+        (game.declaredCalls[0] || []).map((call) => call.points)
+      ]
+      : game.declaredCalls.map((list) => list.map((call) => call.points)),
+    sungCanteSuits: swap
+      ? [
+        (game.declaredCalls[1] || []).map((call) => call.suit),
+        (game.declaredCalls[0] || []).map((call) => call.suit)
+      ]
+      : game.declaredCalls.map((list) => list.map((call) => call.suit)),
     matchOver: game.matchOver,
     phase: game.phase,
     stockCount: game.stock.length,

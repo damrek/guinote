@@ -52,6 +52,7 @@
         room: byId("lobbyRoom"),
         nick: byId("lobbyNick"),
         stones: byId("lobbyStones"),
+        variant: byId("lobbyVariant"),
         code: byId("lobbyCode"),
         create: byId("lobbyCreate"),
         join: byId("lobbyJoin"),
@@ -208,7 +209,7 @@
     onOpen() {
       if (this.pendingCreate) {
         this.pendingCreate = false;
-        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue() });
+        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue(), variant: this.variantValue() });
         return;
       }
       this.hello();
@@ -237,6 +238,12 @@
       return raw ? G.Game.matchTargetOf(raw) : 5;
     }
 
+    /** Variant chosen in the create form; the server applies it to the room. */
+    variantValue() {
+      const value = this.el.variant ? this.el.variant.value : "mesa";
+      return value === "clasico" ? "clasico" : "mesa";
+    }
+
     /** The host changes the target while the room is still waiting. */
     setTarget() {
       const room = this.room;
@@ -248,7 +255,7 @@
       const ready = !!(this.net && this.net.socket && this.net.socket.readyState === 1);
       this.pendingCreate = !ready;
       if (ready) {
-        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue() });
+        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue(), variant: this.variantValue() });
         return;
       }
       if (!this.net || !this.net.available()) this.connect("", false);

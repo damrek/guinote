@@ -20,19 +20,18 @@ Never task state.
 - `mesa` (default) keeps the 130-point hand contract: 120 card points plus 10 for
   the last trick, no cantes, no seven-of-trumps exchange; a 65–65 tie goes to the
   last trick's winner. Values, strength and arrastre live in `docs/manual.md`.
-- `clasico` (`Game.variant`) adds 40/20 cantes and the automatic seven exchange, so
-  a hand is 130 + `cantePoints`. Cantes are manual for seat 0 — `Cantar 40` /
-  `Cantar 20` chips while the pair is held, and playing one of the two cards
-  without singing loses it — while seats 1-3 auto-sing on their first card. Never
-  move cantes or the exchange into `mesa`.
+- `clasico` (`Game.variant`) adds Rey+Sota cantes (40 trump, 20 each non-trump suit;
+  one per won trick, after the draw) and the optional seven exchange; a hand is 130 +
+  `cantePoints` (max 100). The human uses the chips, the AI sings 40 first and the
+  partner sings if the human passes. Never move cantes or the exchange into `mesa`.
 
 ## Engine internals
 
-- Phases `idle → playing → trickEnd → playing`, then `handEnd` or `matchEnd`
-  (`nextHand()`). The fourth card sets `trickEnd`/`trickWinner`; `completeTrick()`
-  scores, draws from the winner, clears the trick, makes the winner the next
-  leader and restores `playing` or finishes the hand. `newMatch()` starts the
-  dealer at id 3 so the human leads first; `dealer + 1` leads each hand.
+- Phases `idle → playing → trickEnd → canteEnd → playing`, then `handEnd` or
+  `matchEnd` (`nextHand()`); mesa skips `canteEnd`. The fourth card sets `trickEnd`
+  (classic seven exchange); `completeTrick()` scores and draws and `closeTrick()`
+  resumes after the cante window. The next hand deals from the last trick winner;
+  `newMatch()` starts dealer 3 so the human leads first.
 - A deal gives 6 cards each, 15 hidden stock and 1 visible trump drawn last
   (`stockRemaining` counts it). `accountedCards()` = hands + hidden stock +
   undrawn trump + `played` must always be 40; the last trick (`tricksPlayed === 9`)
@@ -45,11 +44,11 @@ Never task state.
   keeps `seed` null; `newMatch({ seed })` pins, `{ seed: null }` redraws, omitting the
   key keeps the constructor seed. `replayHand()` re-deals the hand from the seed and
   reverts its points while `playing` or `trickEnd`.
-- Classic: `startHand()` runs `exchangeSeven()` before sorting; `declarePair(0, points)`
-  is validated by `availableDeclarations(0)` and `playCard()` calls `autoDeclarePair()`
-  only for seats 1-3. `declaredCalls` is per team, resets each hand and travels in
-  `toState()` (old saves derive it from the frozen `cantePoints` key); `Game#clone()`
-  copies it with the rest of the state, so a new field needs no second list.
+- Classic: `declarePair(0, points, suit)` is validated by `availableDeclarations(0)`
+  (`{points, suit}`, `canteEnd` only, winning team, one per trick); the seven is
+  swapped in `trickEnd` before the draw. `declaredCalls` is per team, resets each
+  hand and travels in `toState()` as `sungCantes` (points) + `sungCanteSuits`;
+  `Game#clone()` copies it. Old saves derive it from `cantePoints`.
 
 ## AI behavior
 
@@ -105,10 +104,10 @@ Never task state.
   serve chips, medallions and panels. `.card` uses `aspect-ratio:208 / 319` and hand
   height calcs `--card-w * 1.534`. Panels have no padding; rows add it.
 - `#handTools` sits in `.hand-head` above `#humanHand` and shows the chips from
-  `renderer.renderHandTools`: trump side (`guinote.options.handOrder`, default `left`)
-  and available cantes. `Game.compareCards` is the shared comparator (`renderHand`
-  sorts a copy, the engine keeps its order) and `ui.js` delegates clicks by
-  `data-action` (`hand-order`, `cante`).
+  `renderer.renderHandTools`: trump side (`guinote.options.handOrder`, default `left`),
+  `Cambiar el siete`/`No cambiar`, `Cantar 40`, `Cantar 20 en <palo>` and `Pasar`.
+  `Game.compareCards` is the shared comparator (`renderHand` sorts a copy, the engine
+  keeps its order) and `ui.js` delegates clicks by `data-action`.
 - `renderer.setStones` writes `role="img"` and `aria-label="N de M piedras"`, so a new
   stone container goes through it (`stonesHTML` only draws dots). `renderScore`
   refreshes `#tanteoTarget`/`#stonesTarget` from `game.matchTarget` on every render:
@@ -170,15 +169,15 @@ Never task state.
   `ws` is the only dependency, server-side only; local play still opens from `file://`.
 - `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
   viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
-  `cantePoints`, `sungCantes`...), rewriting log text (Nosotros/Rivales) so it cannot
+  `cantePoints`, `sungCantes`, `sungCanteSuits`...), rewriting log text (Nosotros/Rivales) so it cannot
   lie. Foreign hands never travel (only `handCount`), the deck only as `stockCount`,
   and from the history only `public` draws.
 - `Game.fromView` rebuilds a real `Game`: foreign hands and the stock become
   `null`-filled arrays of the right length, so `hand.length`, `stockRemaining` and
   `stockExhausted` stay truthful and `Rules.legalInfo` / `availableDeclarations` work.
   It shares `Game.hydrate` with `fromState`; names travel in the view, not in the save.
-- `Room.pump()` plays seats without a connected human, closes tricks and advances the
-  hand, waiting when the turn belongs to a connected human; `nextHand`/`newMatch`
+- `Room.pump()` plays seats without a connected human, closes tricks and the cante
+  window, waiting on a connected human's exchange or cante; `nextHand`/`newMatch`
   cancel the timer. Reconnection uses a per-room token in `guinote.rooms`, and
   `leave()` only releases the seat if the leaving socket is still the current one.
 - Trap: `Room.send` passes objects and Node's `ws` demands text, so the server wraps the
@@ -189,8 +188,8 @@ Never task state.
   buttons; use `G.Net.canConnect()`, not `available()` on an instance that does not
   exist yet.
 - `npm run test:server` covers per-seat filtering, team rotation, seats/chat/kick, a
-  full 130-point hand, token reconnect and a real WebSocket flow; the full-hand loop
-  must also run in `trickEnd`.
+  full 130-point hand, the classic online cante/exchange/pass, token reconnect and a
+  real WebSocket flow; the full-hand loop must also run in `trickEnd` and `canteEnd`.
 
 ## Known traps
 

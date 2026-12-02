@@ -1,5 +1,8 @@
 # Cantes manuales y orden de la mano
 
+> Superseded by `odd/tasks/reglamento-guinote.md`: the classic cantes are now Rey+Sota (40 trump,
+> 20 each other suit), declared only after winning a trick, and the seven exchange is optional.
+
 Objective: let the human declare the classic 20/40 cantes and choose on which side the trumps sit in his hand.
 Branch: `feat/cantes-manuales-orden-mano` · Delivery: `ask-on-risk` · Test runner: `node tests/validation.js`
 

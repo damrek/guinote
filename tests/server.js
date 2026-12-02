@@ -369,7 +369,58 @@ async function websocketFlow() {
   assert(registry.get(room.code) === room, "la sala se encuentra por código en minúsculas o mayúsculas");
 }
 
-roomFlow().then(fullHandFlow).then(websocketFlow).then(
+/* --------------------------------------------------------------------------
+   8. Classic online: cante, seven and pass travel through the room
+   -------------------------------------------------------------------------- */
+async function classicFlow() {
+  const room = makeRoom({ variant: "clasico", delays: { ai: 2, trick: 2, hand: 60000 } });
+  const socket = fakeSocket();
+  room.join({ nick: "Ana", socket });
+  room.start(0);
+  room.cancelTimer();
+  const game = room.game;
+
+  game.phase = "canteEnd";
+  game.lastTrickTeam = 0;
+  game.lastTrickWinner = 0;
+  game.trumpSuit = "espadas";
+  game.canteTaken = false;
+  game.players[0].hand = ["oros-12", "oros-10", "copas-4", "bastos-5", "espadas-2", "espadas-4"]
+    .map((id) => G.Deck.cardById(id));
+  assert(room.declare(0, 20, "oros").ok, "el humano canta online");
+  room.cancelTimer();
+  const canteView = buildView(game, 0);
+  assert(canteView.cantePoints[0] === 20, "la vista suma el cante");
+  assert(canteView.sungCanteSuits[0][0] === "oros", "la vista lleva el palo del cante");
+
+  game.phase = "trickEnd";
+  game.lastTrickTeam = 0;
+  game.trickWinner = { playerId: 0 };
+  game.trumpCard = G.Deck.cardById("espadas-12");
+  game.trumpCardDrawn = false;
+  game.exchangeDone = false;
+  game.players[0].hand = ["espadas-7", "oros-2", "copas-4", "bastos-5", "espadas-2", "espadas-4"]
+    .map((id) => G.Deck.cardById(id));
+  assert(room.exchange(0).ok, "el humano cambia el siete online");
+  room.cancelTimer();
+  assert(game.trumpCard.id === "espadas-7", "el siete queda descubierto");
+  const exchangeView = buildView(game, 0);
+  assert(exchangeView.trumpCard === "espadas-7", "la vista lleva el siete descubierto");
+  assert(exchangeView.exchangeDone, "la vista cierra el cambio");
+
+  game.phase = "canteEnd";
+  game.lastTrickTeam = 0;
+  game.lastTrickWinner = 0;
+  game.canteTaken = false;
+  game.players[0].hand = ["oros-12", "oros-10", "copas-4", "bastos-5", "espadas-2", "espadas-4"]
+    .map((id) => G.Deck.cardById(id));
+  assert(room.passCante(0).ok, "el humano pasa el cante online");
+  room.cancelTimer();
+  assert(game.canteTaken === false, "pasar cierra la ventana online");
+  room.cancelTimer();
+}
+
+roomFlow().then(fullHandFlow).then(classicFlow).then(websocketFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);

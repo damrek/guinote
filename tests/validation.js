@@ -28,6 +28,16 @@ function mulberry32(seed) {
 
 const card = (suit, rank) => G.FULL_DECK.find((c) => c.suit === suit && c.rank === rank);
 
+/** Classic game parked in the cante window with a controlled hand for seat 0. */
+function canteGame(trump, hand, team) {
+  const game = new Game({ seed: 1, variant: "clasico" });
+  game.phase = "canteEnd";
+  game.lastTrickTeam = team == null ? 0 : team;
+  game.trumpSuit = trump;
+  game.players[0].hand = hand.map((id) => Deck.cardById(id));
+  return game;
+}
+
 /* --------------------------------------------------------------------------
    1. Deck, values and order
    -------------------------------------------------------------------------- */
@@ -433,12 +443,21 @@ function assertPublicInfoOnly(game, player) {
 {
   const game = new Game({ seed: 321, variant: "clasico" });
   game.newMatch({ seed: 321 });
-  while (game.phase === "playing" || game.phase === "trickEnd") {
-    if (game.phase === "trickEnd") {
-      game.completeTrick();
-    } else {
+  let steps = 0;
+  while (game.phase !== "handEnd" && game.phase !== "matchEnd" && steps++ < 400) {
+    if (game.phase === "playing") {
       const player = game.currentPlayer;
       game.playCard(player.id, game.ai.choose(player).id);
+    } else if (game.phase === "trickEnd") {
+      game.autoExchangeSeven(0, { includeHuman: true });
+      game.autoExchangeSeven(1, { includeHuman: true });
+      game.completeTrick();
+    } else if (game.phase === "canteEnd") {
+      game.autoDeclareTeam(0, { includeHuman: true });
+      game.autoDeclareTeam(1, { includeHuman: true });
+      game.closeTrick();
+    } else {
+      break;
     }
   }
 
@@ -456,7 +475,8 @@ function assertPublicInfoOnly(game, player) {
     "v", "seed", "seedFixed", "matchTarget", "variant", "dealer", "handNumber",
     "stones", "handsWon", "totalPoints", "matchOver", "phase", "stock", "trumpCard",
     "trumpSuit", "trumpCardDrawn", "trumpCardDrawnBy", "arrastreAnnounced", "trick",
-    "trickWinner", "turn", "tricksPlayed", "handPoints", "cantePoints", "sungCantes",
+    "trickWinner", "turn", "tricksPlayed", "handPoints", "cantePoints",
+    "canteTaken", "exchangeDone", "sungCantes", "sungCanteSuits",
     "lastTrickWinner", "lastTrickTeam", "played", "lastPlay", "playSeq", "log",
     "logSeq", "lastHand", "players", "history"
   ].join(","), "las claves del guardado están congeladas");
@@ -503,205 +523,228 @@ function assertPublicInfoOnly(game, player) {
   classic.newMatch({ seed: 11 });
   assert(classic.variant === "clasico", "la variante clásica se conserva");
 
-  /* Looks for a classic deal where player 0 holds the 40 of trump. */
-  let declarationGame = null;
-  let canteSeed = 0;
-  for (let seed = 1; seed <= 1200 && !declarationGame; seed++) {
-    const game = new Game({ seed, variant: "clasico" });
-    game.newMatch({ seed });
-    const trump = game.trumpSuit;
-    const ids = game.players[0].hand.map((c) => c.id);
-    if (ids.includes(trump + "-1") && ids.includes(trump + "-3")) {
-      declarationGame = game;
-      canteSeed = seed;
-    }
-  }
-  assert(declarationGame, "se encuentra un reparto con As y Tres de triunfo");
-
-  if (declarationGame) {
-    const trump = declarationGame.trumpSuit;
-    const ace = declarationGame.players[0].hand.find((c) => c.id === trump + "-1");
-    const before = declarationGame.handPoints[0];
-    const totalBefore = declarationGame.totalPoints[0];
-
-    assert(declarationGame.availableDeclarations(0).includes(40), "el 40 se ofrece con la pareja entera");
-    assert(!declarationGame.availableDeclarations(1).includes(40), "el cante es de quien tiene la pareja");
-
-    const result = declarationGame.declarePair(0, 40);
-    assert(result.ok, "el humano canta el 40 a mano");
-    assert(declarationGame.handPoints[0] === before + 40, "el cante de 40 suma 40 a la mano");
-    assert(declarationGame.totalPoints[0] === totalBefore + 40, "el cante de 40 suma al acumulado");
-    assert(!declarationGame.declarePair(0, 40).ok, "un cante solo puntúa una vez");
-    assert(!declarationGame.availableDeclarations(0).includes(40), "el 40 cantado ya no se ofrece");
-
-    declarationGame.turn = 0;
-    declarationGame.trick = [];
-    declarationGame.phase = "playing";
-    const afterCante = declarationGame.handPoints[0];
-    declarationGame.playCard(0, ace.id);
-    assert(declarationGame.handPoints[0] === afterCante, "jugar la pareja no vuelve a cantar");
-  }
-
-  /* If the human plays the pair without singing, the cante is lost. */
+  /* Cante pairs: Rey+Sota, 40 in trump, 20 in each other suit. */
   {
-    const lost = new Game({ seed: canteSeed, variant: "clasico" });
-    lost.newMatch({ seed: canteSeed });
-    const before = lost.handPoints[0];
-    assert(lost.availableDeclarations(0).includes(40), "el 40 sigue disponible antes de jugar");
-    lost.turn = 0;
-    lost.trick = [];
-    lost.phase = "playing";
-    lost.playCard(0, lost.trumpSuit + "-1");
-    assert(lost.handPoints[0] === before, "jugar sin cantar no suma el cante");
-    assert(!lost.availableDeclarations(0).includes(40), "sin la pareja el cante se pierde");
+    const forty = canteGame("oros", ["oros-12", "oros-10"]);
+    const options = forty.availableDeclarations(0);
+    assert(options.length === 1 && options[0].points === 40 && options[0].suit === "oros",
+      "el 40 es el Rey y la Sota del triunfo");
+    const before = forty.handPoints[0];
+    const totalBefore = forty.totalPoints[0];
+    const result = forty.declarePair(0, 40, "oros");
+    assert(result.ok, "el humano canta el 40");
+    assert(forty.handPoints[0] === before + 40, "el 40 suma 40 a la mano");
+    assert(forty.totalPoints[0] === totalBefore + 40, "el 40 suma al acumulado");
+    assert(forty.canteTaken, "el cante cierra la ventana de la baza");
+    assert(!forty.declarePair(0, 40, "oros").ok, "un cante solo puntúa una vez");
+    assert(forty.availableDeclarations(0).length === 0, "el 40 cantado ya no se ofrece");
   }
 
-  /* The 20 with King and Knight, also by hand. */
-  let veinte = null;
-  for (let seed = 1; seed <= 1200 && !veinte; seed++) {
-    const game = new Game({ seed, variant: "clasico" });
-    game.newMatch({ seed });
-    const trump = game.trumpSuit;
-    const ids = game.players[0].hand.map((c) => c.id);
-    if (ids.includes(trump + "-12") && ids.includes(trump + "-11")) veinte = game;
-  }
-  assert(veinte, "se encuentra un reparto con Rey y Caballo de triunfo");
-  if (veinte) {
-    const before = veinte.handPoints[0];
-    assert(veinte.availableDeclarations(0).includes(20), "el 20 se ofrece con la pareja entera");
-    veinte.declarePair(0, 20);
-    assert(veinte.handPoints[0] === before + 20, "el cante de 20 suma 20 a la mano");
-  }
-
-  /* The 20 also counts outside the trump suit: King and Knight of any suit. */
-  let veinteOther = null;
-  for (let seed = 1; seed <= 1200 && !veinteOther; seed++) {
-    const game = new Game({ seed, variant: "clasico" });
-    game.newMatch({ seed });
-    const ids = game.players[0].hand.map((c) => c.id);
-    const suit = G.SUIT_ORDER.find((s) => s !== game.trumpSuit &&
-      ids.includes(s + "-12") && ids.includes(s + "-11"));
-    if (suit) veinteOther = { game, suit };
-  }
-  assert(veinteOther, "se encuentra un reparto con Rey y Caballo fuera del triunfo");
-  if (veinteOther) {
-    const before = veinteOther.game.handPoints[0];
-    assert(veinteOther.game.availableDeclarations(0).includes(20),
-      "el 20 se ofrece con la pareja de cualquier palo");
-    const result = veinteOther.game.declarePair(0, 20);
-    assert(result.ok, "el humano canta el 20 de otro palo");
-    assert(veinteOther.game.handPoints[0] === before + 20,
-      "el 20 de otro palo suma 20 a la mano");
+  {
+    const twenty = canteGame("espadas", ["oros-12", "oros-10", "copas-12", "copas-10"]);
+    const options = twenty.availableDeclarations(0);
+    assert(options.length === 2, "se ofrecen los dos 20 que tiene la mano");
+    assert(options.every((option) => option.points === 20), "el triunfo no da un 20");
+    const before = twenty.handPoints[0];
+    assert(twenty.declarePair(0, 20, "oros").ok, "el humano canta 20 en oros");
+    assert(twenty.handPoints[0] === before + 20, "el 20 suma 20 a la mano");
+    assert(twenty.availableDeclarations(0).length === 0, "solo se canta una vez por baza");
+    twenty.canteTaken = false;
+    twenty.lastTrickTeam = 0;
+    assert(twenty.availableDeclarations(0).length === 1, "el otro 20 espera a otra baza");
+    assert(twenty.declarePair(0, 20, "copas").ok, "el segundo 20 se canta en otra baza");
+    assert(twenty.handPoints[0] === before + 40, "los dos 20 suman 40");
   }
 
-  /* The automatic players still sing on their own when playing the first card. */
-  let aiCante = null;
-  for (let seed = 1; seed <= 1200 && !aiCante; seed++) {
-    const game = new Game({ seed, variant: "clasico" });
-    game.newMatch({ seed });
-    const trump = game.trumpSuit;
-    const holder = game.players.find((p) => p.id !== 0 &&
-      p.hand.some((c) => c.id === trump + "-1") &&
-      p.hand.some((c) => c.id === trump + "-3"));
-    if (holder) aiCante = { game, holder };
-  }
-  assert(aiCante, "se encuentra la pareja de triunfo en una IA");
-  if (aiCante) {
-    const before = aiCante.game.handPoints[aiCante.holder.team];
-    aiCante.game.turn = aiCante.holder.id;
-    aiCante.game.trick = [];
-    aiCante.game.phase = "playing";
-    aiCante.game.playCard(aiCante.holder.id, aiCante.game.trumpSuit + "-1");
-    assert(aiCante.game.handPoints[aiCante.holder.team] === before + 40,
-      "la IA canta sola al jugar la pareja");
+  {
+    const trumpPair = canteGame("oros", ["oros-12", "oros-10"]);
+    assert(trumpPair.availableDeclarations(0)[0].points === 40,
+      "la pareja del triunfo es 40, no 20");
   }
 
-  /* The automatic players also sing the 20 of a non-trump suit. */
-  let aiVeinteOther = null;
-  for (let seed = 1; seed <= 1200 && !aiVeinteOther; seed++) {
-    const game = new Game({ seed, variant: "clasico" });
-    game.newMatch({ seed });
-    const suit = G.SUIT_ORDER.find((s) => s !== game.trumpSuit &&
-      game.players.some((p) => p.id !== 0 &&
-        p.hand.some((c) => c.id === s + "-12") &&
-        p.hand.some((c) => c.id === s + "-11")));
-    if (suit) {
-      const holder = game.players.find((p) => p.id !== 0 &&
-        p.hand.some((c) => c.id === suit + "-12") &&
-        p.hand.some((c) => c.id === suit + "-11"));
-      aiVeinteOther = { game, holder, suit };
-    }
+  {
+    const caballo = canteGame("espadas", ["oros-12", "oros-11"]);
+    assert(caballo.availableDeclarations(0).length === 0, "Rey y Caballo ya no canta");
   }
-  assert(aiVeinteOther, "se encuentra Rey y Caballo fuera del triunfo en una IA");
-  if (aiVeinteOther) {
-    const { game, holder, suit } = aiVeinteOther;
-    const before = game.handPoints[holder.team];
-    game.turn = holder.id;
-    game.trick = [];
-    game.phase = "playing";
-    game.playCard(holder.id, suit + "-12");
-    assert(game.handPoints[holder.team] === before + 20,
-      "la IA canta sola el 20 de otro palo");
+
+  {
+    const otherTeam = canteGame("espadas", ["oros-12", "oros-10"], 1);
+    assert(otherTeam.availableDeclarations(0).length === 0,
+      "solo canta la pareja que ganó la baza");
+  }
+
+  {
+    const closed = canteGame("espadas", ["oros-12", "oros-10"]);
+    closed.phase = "playing";
+    assert(closed.availableDeclarations(0).length === 0,
+      "fuera de la ventana no hay cantes");
+    closed.phase = "canteEnd";
+    assert(closed.availableDeclarations(0).length === 1, "la ventana abre el cante");
+    closed.phase = "playing";
+    assert(!closed.declarePair(0, 20, "oros").ok, "el cante se pierde al cerrar la ventana");
+  }
+
+  /* The AI sings for its own team, 40 first. */
+  {
+    const ai = new Game({ seed: 1, variant: "clasico" });
+    ai.phase = "canteEnd";
+    ai.lastTrickTeam = 1;
+    ai.trumpSuit = "oros";
+    ai.players[1].hand = ["oros-12", "oros-10", "copas-12", "copas-10"].map(G.Deck.cardById);
+    const before = ai.handPoints[1];
+    const declared = ai.autoDeclareTeam(1);
+    assert(declared && declared.points === 40, "la IA canta el 40 antes que el 20");
+    assert(ai.handPoints[1] === before + 40, "la IA suma el cante a su equipo");
+    assert(ai.canteTaken, "la IA cierra la ventana de la baza");
+  }
+
+  {
+    const ai = new Game({ seed: 1, variant: "clasico" });
+    ai.phase = "canteEnd";
+    ai.lastTrickTeam = 1;
+    ai.trumpSuit = "espadas";
+    ai.players[1].hand = ["oros-12", "oros-10"].map(G.Deck.cardById);
+    const before = ai.handPoints[1];
+    const declared = ai.autoDeclareTeam(1);
+    assert(declared && declared.points === 20 && declared.suit === "oros",
+      "la IA canta el 20 de otro palo");
+    assert(ai.handPoints[1] === before + 20, "el 20 de la IA suma a su equipo");
+  }
+
+  /* The human is manual: the partner AI only sings when told to include him. */
+  {
+    const team = new Game({ seed: 1, variant: "clasico" });
+    team.phase = "canteEnd";
+    team.lastTrickTeam = 0;
+    team.trumpSuit = "espadas";
+    team.players[0].hand = ["oros-12", "oros-10"].map(G.Deck.cardById);
+    assert(team.autoDeclareTeam(0) === null, "la IA no canta por el humano");
+    assert(team.availableDeclarations(0).length === 1, "el humano conserva su cante");
+    assert(team.passCante(0).ok, "el humano puede pasar");
+    assert(team.availableDeclarations(0).length === 0, "pasar cierra la ventana");
   }
 
   /* A sung cante travels in the save and is not repeated on reload. */
   {
-    const fresh = new Game({ seed: canteSeed, variant: "clasico" });
-    fresh.newMatch({ seed: canteSeed });
-    fresh.declarePair(0, 40);
-    const saved = Game.fromState(fresh.toState());
-    assert(saved, "la partida clásica se guarda");
-    assert(saved.declarationPoints[0] === 40, "el cante suma en el guardado");
-    assert(!saved.declarePair(0, 40).ok, "al recargar no se repite el cante");
-    assert(!saved.availableDeclarations(0).includes(40), "el 40 cantado sigue cantado al recargar");
-    assert(saved.accountedCards() === 40, "el guardado conserva las 40 cartas");
+    let fresh = null;
+    let suit = null;
+    for (let seed = 1; seed <= 1200 && !fresh; seed++) {
+      const game = new Game({ seed, variant: "clasico" });
+      game.newMatch({ seed });
+      const ids = game.players[0].hand.map((c) => c.id);
+      const found = G.SUIT_ORDER.find((s) => ids.includes(s + "-12") && ids.includes(s + "-10"));
+      if (found) {
+        fresh = game;
+        suit = found;
+      }
+    }
+    assert(fresh, "se encuentra un reparto con Rey y Sota");
+    if (fresh) {
+      fresh.phase = "canteEnd";
+      fresh.lastTrickTeam = 0;
+      const points = suit === fresh.trumpSuit ? 40 : 20;
+      assert(fresh.declarePair(0, points, suit).ok, "el cante se declara antes de guardar");
+      const state = JSON.parse(JSON.stringify(fresh.toState()));
+      assert(Array.isArray(state.sungCanteSuits[0]) && state.sungCanteSuits[0][0] === suit,
+        "el guardado lleva el palo del cante");
+      const saved = Game.fromState(state);
+      assert(saved, "la partida clásica se guarda");
+      assert(saved.declarationPoints[0] === points, "el cante suma en el guardado");
+      assert(saved.declaredCalls[0][0].suit === suit, "el recargado conserva el palo");
+      assert(!saved.declarePair(0, points, suit).ok, "al recargar no se repite el cante");
+      assert(saved.availableDeclarations(0).length === 0, "el cante cantado no se ofrece al recargar");
+      assert(saved.accountedCards() === 40, "el guardado conserva las 40 cartas");
 
-    const legacy = fresh.toState();
-    delete legacy.sungCantes;
-    const old = Game.fromState(legacy);
-    assert(old && old.declaredCalls[0].includes(40), "un guardado antiguo deduce el cante cantado");
-    assert(!old.declarePair(0, 40).ok, "un guardado antiguo no permite doble cante");
+      const legacy = JSON.parse(JSON.stringify(state));
+      delete legacy.sungCanteSuits;
+      const old = Game.fromState(legacy);
+      assert(old && old.declaredCalls[0][0].points === points,
+        "un guardado sin palos deduce el cante");
+      assert(old.declaredCalls[0][0].suit === null, "el cante antiguo no tiene palo");
+      assert(old.availableDeclarations(0).length === 0,
+        "el cante antiguo bloquea los cantes de esa mano");
+
+      const derived = JSON.parse(JSON.stringify(state));
+      delete derived.sungCantes;
+      delete derived.sungCanteSuits;
+      const older = Game.fromState(derived);
+      assert(older && older.declaredCalls[0].length === 1,
+        "un guardado antiguo deriva el cante de los puntos");
+    }
   }
 
-  /* The usual table never sings: same deal, no extra points. */
-  for (let seed = 1; seed <= 1200; seed++) {
-    const game = new Game({ seed });
+  /* The usual table never sings. */
+  {
+    const mesa = canteGame("espadas", ["oros-12", "oros-10"]);
+    mesa.variant = "mesa";
+    assert(mesa.availableDeclarations(0).length === 0, "la mesa 130 no ofrece cantes");
+    assert(!mesa.declarePair(0, 20, "oros").ok, "la mesa 130 no canta 20");
+    assert(!mesa.canExchangeSeven(0), "la mesa 130 no cambia el siete");
+  }
+
+  /* The seven is not exchanged at the deal. */
+  let dealt = null;
+  for (let seed = 1; seed <= 1200 && !dealt; seed++) {
+    const game = new Game({ seed, variant: "clasico" });
     game.newMatch({ seed });
-    const trump = game.trumpSuit;
-    const ids = game.players[0].hand.map((c) => c.id);
-    if (!ids.includes(trump + "-1") || !ids.includes(trump + "-3")) continue;
-    assert(game.availableDeclarations(0).length === 0, "la mesa 130 no ofrece cantes");
-    assert(!game.declarePair(0, 40).ok, "la mesa 130 no canta 40");
-    game.turn = 0;
-    game.trick = [];
-    const before = game.handPoints[0];
-    game.playCard(0, trump + "-1");
-    assert(game.handPoints[0] === before, "la variante mesa no canta 40");
-    break;
+    const sevenId = game.trumpSuit + "-7";
+    const holder = game.players.find((p) => p.hand.some((c) => c.id === sevenId));
+    if (holder) dealt = { game, holder };
+  }
+  assert(dealt, "se encuentra un reparto con el siete de triunfo");
+  if (dealt) {
+    assert(dealt.holder.hand.some((c) => c.id === dealt.game.trumpSuit + "-7"),
+      "el siete sigue en la mano al repartir");
+    assert(dealt.game.trumpCard.id !== dealt.game.trumpSuit + "-7",
+      "el siete no se cambia automáticamente");
   }
 
-  /* The trump seven changes hands in the classic variant. */
-  let exchanged = false;
-  for (let seed = 1; seed <= 1200 && !exchanged; seed++) {
-    const mesaGame = new Game({ seed });
-    mesaGame.newMatch({ seed });
-    const sevenId = mesaGame.trumpSuit + "-7";
-    const holder = mesaGame.players.find((p) => p.hand.some((c) => c.id === sevenId));
-    if (!holder) continue;
-
-    const classicGame = new Game({ seed, variant: "clasico" });
-    classicGame.newMatch({ seed });
-    assert(classicGame.trumpSuit === mesaGame.trumpSuit,
-      "el cambio del siete no altera el palo de triunfo");
-    assert(!classicGame.players.some((p) => p.hand.some((c) => c.id === sevenId)),
-      "nadie conserva el siete de triunfo");
-    assert(classicGame.trumpCard.id === sevenId, "el siete queda como carta descubierta");
-    assert(classicGame.players[holder.id].hand.some((c) => c.id === mesaGame.trumpCard.id),
-      "quien tenía el siete recibe la carta descubierta");
-    assert(classicGame.accountedCards() === 40, "el cambio mantiene 40 cartas");
-    exchanged = true;
+  /* The exchange is optional, after winning a trick and before drawing. */
+  {
+    const game = new Game({ seed: 1, variant: "clasico" });
+    game.phase = "trickEnd";
+    game.trumpSuit = "espadas";
+    game.trumpCard = G.Deck.cardById("espadas-12");
+    game.players[0].hand = ["espadas-7", "oros-2"].map(G.Deck.cardById);
+    game.trickWinner = { playerId: 0 };
+    assert(game.canExchangeSeven(0), "el siete se puede cambiar tras ganar la baza");
+    const result = game.exchangeSeven(0);
+    assert(result.ok, "el cambio del siete se ejecuta");
+    assert(game.players[0].hand.some((c) => c.id === "espadas-12"), "recibe la carta descubierta");
+    assert(game.trumpCard.id === "espadas-7", "el siete pasa a descubierta");
+    assert(!game.canExchangeSeven(0), "el cambio solo se hace una vez");
   }
-  assert(exchanged, "se encuentra una semilla con el siete de triunfo repartido");
+
+  {
+    const game = new Game({ seed: 1, variant: "clasico" });
+    game.phase = "trickEnd";
+    game.trumpSuit = "espadas";
+    game.trumpCard = G.Deck.cardById("espadas-2");
+    game.players[0].hand = ["espadas-7"].map(G.Deck.cardById);
+    game.trickWinner = { playerId: 0 };
+    assert(!game.canExchangeSeven(0), "no se cambia el siete por una carta sin valor");
+  }
+
+  {
+    const game = new Game({ seed: 1, variant: "clasico" });
+    game.phase = "trickEnd";
+    game.trumpSuit = "espadas";
+    game.trumpCard = G.Deck.cardById("espadas-12");
+    game.players[0].hand = ["espadas-7"].map(G.Deck.cardById);
+    game.trickWinner = { playerId: 1 };
+    assert(!game.canExchangeSeven(0), "solo cambia el siete la pareja que gana la baza");
+  }
+
+  {
+    const ai = new Game({ seed: 1, variant: "clasico" });
+    ai.phase = "trickEnd";
+    ai.trumpSuit = "espadas";
+    ai.trumpCard = G.Deck.cardById("espadas-12");
+    ai.players[1].hand = ["espadas-7"].map(G.Deck.cardById);
+    ai.trickWinner = { playerId: 1 };
+    assert(ai.autoExchangeSeven(1) !== null, "la IA cambia el siete cuando le conviene");
+    assert(ai.trumpCard.id === "espadas-7", "la IA deja el siete descubierto");
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -740,67 +783,73 @@ function assertPublicInfoOnly(game, player) {
     }
     return null;
   };
-  const asTres = (game) => {
-    const trump = game.trumpSuit;
+  const reySota = (game) => {
     const ids = game.players[0].hand.map((c) => c.id);
-    return ids.includes(trump + "-1") && ids.includes(trump + "-3");
+    return G.SUIT_ORDER.some((suit) => ids.includes(suit + "-12") && ids.includes(suit + "-10"));
   };
 
-  const tresFirst = findSeed(asTres);
-  assert(tresFirst, "se encuentra un reparto con As y Tres de triunfo");
-  if (tresFirst) {
-    const before = tresFirst.handPoints[0];
-    tresFirst.turn = 0;
-    tresFirst.trick = [];
-    tresFirst.phase = "playing";
-    tresFirst.playCard(0, tresFirst.trumpSuit + "-3");
-    assert(tresFirst.handPoints[0] === before, "jugar el Tres sin cantar no suma el cante");
-    assert(!tresFirst.availableDeclarations(0).includes(40), "jugar una carta pierde el cante");
+  const bad = canteGame("espadas", ["oros-12", "oros-10"]);
+  for (const [points, suit] of [[30, "oros"], [0, "oros"], [20, "copas"], [20, null]]) {
+    assert(!bad.declarePair(0, points, suit).ok,
+      "declarePair rechaza " + points + "/" + suit);
   }
+  assert(bad.handPoints[0] === 0, "un cante inválido no suma puntos");
+  bad.phase = "handEnd";
+  assert(bad.availableDeclarations(0).length === 0, "la mano cerrada no ofrece cantes");
+  assert(!bad.declarePair(0, 20, "oros").ok, "la mano cerrada no acepta cantes");
 
-  const bad = findSeed(asTres);
-  if (bad) {
-    for (const value of [30, 0, "40"]) {
-      assert(!bad.declarePair(0, value).ok, "singCante rechaza " + value);
-    }
-    assert(bad.handPoints[0] === 0, "un cante inválido no suma puntos");
-    bad.phase = "handEnd";
-    assert(bad.availableDeclarations(0).length === 0, "la mano cerrada no ofrece cantes");
-    assert(!bad.declarePair(0, 40).ok, "la mano cerrada no acepta cantes");
-  }
-
-  const resetGame = findSeed(asTres);
-  if (resetGame) {
-    resetGame.declarePair(0, 40);
-    resetGame.resetHandState();
-    assert(resetGame.declaredCalls[0].length === 0, "resetHandState limpia los cantes");
-  }
+  const resetGame = canteGame("espadas", ["oros-12", "oros-10"]);
+  assert(resetGame.declarePair(0, 20, "oros").ok, "el cante previo existe");
+  resetGame.resetHandState();
+  assert(resetGame.declaredCalls[0].length === 0, "resetHandState limpia los cantes");
+  assert(resetGame.canteTaken === false, "resetHandState cierra la ventana");
 
   for (const [points, expected] of [[20, [20]], [60, [40, 20]]]) {
-    const game = findSeed(asTres);
+    const game = findSeed(reySota);
     if (!game) continue;
-    const state = game.toState();
+    const state = JSON.parse(JSON.stringify(game.toState()));
     delete state.sungCantes;
+    delete state.sungCanteSuits;
     state.cantePoints = [points, 0];
     const loaded = Game.fromState(state);
-    assert(loaded && JSON.stringify(loaded.declaredCalls[0]) === JSON.stringify(expected),
+    assert(loaded && loaded.declaredCalls[0].map((call) => call.points).join(",") === expected.join(","),
       "un guardado antiguo con " + points + " puntos deduce sus cantes");
+    assert(loaded.declaredCalls[0].every((call) => call.suit === null),
+      "los cantes antiguos no tienen palo");
   }
 
+  /* The AI no longer sings by playing a card: it waits for the window. */
   const seat3 = findSeed((game) => {
-    const trump = game.trumpSuit;
-    return game.players[3].hand.some((c) => c.id === trump + "-1") &&
-      game.players[3].hand.some((c) => c.id === trump + "-3");
+    const ids = game.players[3].hand.map((c) => c.id);
+    return G.SUIT_ORDER.some((suit) => ids.includes(suit + "-12") && ids.includes(suit + "-10"));
   });
-  assert(seat3, "se encuentra la pareja de triunfo en la silla 3");
+  assert(seat3, "se encuentra Rey y Sota en la silla 3");
   if (seat3) {
+    const pairSuit = G.SUIT_ORDER.find((suit) =>
+      seat3.players[3].hand.some((c) => c.id === suit + "-12") &&
+      seat3.players[3].hand.some((c) => c.id === suit + "-10"));
     const before = seat3.handPoints[1];
     seat3.turn = 3;
     seat3.trick = [];
     seat3.phase = "playing";
-    seat3.playCard(3, seat3.trumpSuit + "-1");
-    assert(seat3.handPoints[1] === before + 40, "la silla 3 canta sola al jugar la pareja");
+    seat3.playCard(3, pairSuit + "-12");
+    assert(seat3.handPoints[1] === before, "la IA no canta al jugar la carta");
   }
+}
+
+/* --------------------------------------------------------------------------
+   4j. The last trick winner deals the next hand
+   -------------------------------------------------------------------------- */
+{
+  const game = new Game({ seed: 12, variant: "clasico" });
+  game.newMatch({ seed: 12 });
+  assert(game.dealer === 3 && game.turn === 0, "la primera mano sale el humano");
+  game.phase = "handEnd";
+  game.matchOver = false;
+  game.lastTrickWinner = 2;
+  assert(game.nextHand(), "la mano siguiente se reparte");
+  assert(game.dealer === 2, "reparte quien ganó la última baza");
+  assert(game.turn === 3, "sale el jugador a su derecha");
 }
 
 /* --------------------------------------------------------------------------
@@ -819,7 +868,13 @@ function assertPublicInfoOnly(game, player) {
         const player = game.currentPlayer;
         game.playCard(player.id, game.ai.choose(player).id);
       } else if (game.phase === "trickEnd") {
+        game.autoExchangeSeven(0, { includeHuman: true });
+        game.autoExchangeSeven(1, { includeHuman: true });
         game.completeTrick();
+      } else if (game.phase === "canteEnd") {
+        game.autoDeclareTeam(0, { includeHuman: true });
+        game.autoDeclareTeam(1, { includeHuman: true });
+        game.closeTrick();
       } else if (game.phase === "handEnd") {
         const total = game.handPoints[0] + game.handPoints[1];
         assert(total === 130 + game.declarationPoints[0] + game.declarationPoints[1],
@@ -827,7 +882,10 @@ function assertPublicInfoOnly(game, player) {
         assert(game.accountedCards() === 40,
           "la mano clásica contabiliza 40 cartas");
         handsPlayed += 1;
+        const lastWinner = game.lastTrickWinner;
         game.nextHand();
+        assert(game.dealer === lastWinner,
+          "la mano nueva reparte el ganador de la última baza");
       } else {
         break;
       }

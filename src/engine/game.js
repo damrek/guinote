@@ -12,19 +12,8 @@
   const LOG_LIMIT = 320;
   const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
 
-  /*
-   * Classic declarations: 40 with the Ace and Three of trump, 20 with the King
-   * and Knight of any suit.
-   */
-  const DECLARATIONS = [
-    { points: 40, ranks: [1, 3], scope: "trump" },
-    { points: 20, ranks: [12, 11], scope: "any" }
-  ];
-
-  /* Table log phrase for a declaration, after "canta N con". */
-  function declarationPhrase(points) {
-    return points === 40 ? "el triunfo" : "el rey y el caballo";
-  }
+  /* Classic cantes: Rey + Sota. 40 is the trump pair, 20 each other suit. */
+  const CANTE_RANKS = [12, 10];
 
   /* Stones needed to win: the table configures them, never below three. */
   const MIN_STONES = 3;
@@ -150,6 +139,8 @@
       this.handPoints = [0, 0];
       this.declarationPoints = [0, 0];
       this.declaredCalls = [[], []];
+      this.canteTaken = false;
+      this.exchangeDone = false;
       this.lastTrickWinner = null;
       this.lastTrickTeam = null;
 
@@ -202,103 +193,160 @@
     /* ------------------------------ classic variant ------------------------ */
 
     /**
-     * The seven of trump is swapped for the face-up card. It is automatic:
-     * the seven goes to the table and its owner receives the card that was visible.
+     * The seven of trump can be exchanged for the face-up card after the team
+     * wins a trick and before drawing, when that card is worth points.
      */
-    exchangeSeven() {
-      if (this.variant !== Game.VARIANTS.classic || !this.trumpCard) return;
-      const sevenId = this.trumpSuit + "-7";
-      const holder = this.players.find((player) =>
-        player.hand.some((card) => card.id === sevenId)
-      );
-      if (!holder) return;
+    canExchangeSeven(playerId) {
+      if (this.variant !== Game.VARIANTS.classic || this.phase !== "trickEnd") return false;
+      if (this.exchangeDone || !this.trickWinner) return false;
+      if (!this.trumpCard || this.trumpCardDrawn || this.trumpCard.value <= 0) return false;
+      const player = this.players[playerId];
+      const winner = this.players[this.trickWinner.playerId];
+      if (!player || !winner || player.team !== winner.team) return false;
+      return player.hand.some((card) => card.id === this.trumpSuit + "-7");
+    }
 
-      const index = holder.hand.findIndex((card) => card.id === sevenId);
+    /** Swaps the player's seven of trump for the face-up card. */
+    exchangeSeven(playerId) {
+      const player = this.players[playerId];
+      if (!player || !this.canExchangeSeven(playerId)) {
+        return { ok: false, error: "Ahora mismo no puedes cambiar el siete." };
+      }
+
+      const index = player.hand.findIndex((card) => card.id === this.trumpSuit + "-7");
       const visible = this.trumpCard;
-      holder.hand.splice(index, 1, visible);
-      this.trumpCard = G.Deck.cardById(sevenId);
+      player.hand.splice(index, 1, visible);
+      this.trumpCard = G.Deck.cardById(this.trumpSuit + "-7");
+      this.exchangeDone = true;
+      this.sortHand(player);
       this.addLog(
-        "<b>" + holder.name + "</b> cambia el siete de triunfo por la carta descubierta.",
-        "sys"
+        "<b>" + player.name + "</b> cambia el siete de triunfo por " + visible.fullName + ".",
+        player.team === 0 ? "us" : "them"
       );
+      return { ok: true, card: visible };
+    }
+
+    /** Declines the exchange for the current trick. */
+    passExchange(playerId) {
+      const player = this.players[playerId];
+      const winner = this.trickWinner && this.players[this.trickWinner.playerId];
+      if (!player || !winner || player.team !== winner.team ||
+        this.phase !== "trickEnd" || this.exchangeDone) {
+        return { ok: false, error: "No hay cambio que pasar." };
+      }
+      this.exchangeDone = true;
+      return { ok: true };
     }
 
     /**
-     * Declaration pairs the player can call right now.
-     * They exist only in the classic variant and while the hand is live.
+     * Automatic seven exchange for an AI team. Human seats only move when
+     * includeHuman is set (offline simulations and covered online seats).
+     */
+    autoExchangeSeven(team, options = {}) {
+      if (this.variant !== Game.VARIANTS.classic || this.phase !== "trickEnd") return null;
+      if (this.exchangeDone || !this.trickWinner) return null;
+      const winner = this.players[this.trickWinner.playerId];
+      if (!winner || winner.team !== team) return null;
+      const skip = new Set(options.skipSeats || []);
+      for (const player of this.players) {
+        if (player.team !== team) continue;
+        if (skip.has(player.id)) continue;
+        if (!options.skipSeats && player.isHuman && !options.includeHuman) continue;
+        if (this.canExchangeSeven(player.id)) {
+          const result = this.exchangeSeven(player.id);
+          if (result.ok) return { playerId: player.id, card: result.card };
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Cantes the player can sing right now: only the team that won the last
+     * trick, after the draw and before the next card, one per won trick.
      */
     availableDeclarations(playerId) {
       if (this.variant !== Game.VARIANTS.classic) return [];
-      if (this.phase !== "playing" && this.phase !== "trickEnd") return [];
+      if (this.phase !== "canteEnd" || this.canteTaken) return [];
       const player = this.players[playerId];
       if (!player || !this.trumpSuit) return [];
-      const declared = this.declaredCalls[player.team] || [];
-
-      return DECLARATIONS
-        .filter((declaration) => !declared.includes(declaration.points))
-        .filter((declaration) => this.declarationSuits(player, declaration).length > 0)
-        .map((declaration) => declaration.points);
+      if (player.team !== this.lastTrickTeam) return [];
+      return this.canteOptions(player).filter((option) => !this.hasDeclared(player.team, option));
     }
 
-    /** Suits where the player holds the complete, unplayed pair of a declaration. */
-    declarationSuits(player, declaration) {
-      const suits = declaration.scope === "trump" ? [this.trumpSuit] : G.SUIT_ORDER;
-      return suits.filter((suit) => declaration.ranks.every((rank) => {
-        const id = suit + "-" + rank;
-        return player.hand.some((card) => card.id === id) &&
-          !this.played.some((card) => card.id === id);
-      }));
+    /** Cante pairs the player holds: the trump 40 and each non-trump 20. */
+    canteOptions(player) {
+      const options = [];
+      for (const suit of G.SUIT_ORDER) {
+        const pair = CANTE_RANKS.map((rank) => suit + "-" + rank);
+        if (!pair.every((id) => player.hand.some((card) => card.id === id))) continue;
+        options.push({ points: suit === this.trumpSuit ? 40 : 20, suit });
+      }
+      return options;
+    }
+
+    /** Has the team already sung this cante (a legacy cante blocks all 20s)? */
+    hasDeclared(team, option) {
+      return this.declaredCalls[team].some((declared) => {
+        if (declared.points !== option.points) return false;
+        if (option.points === 40) return true;
+        return declared.suit == null || declared.suit === option.suit;
+      });
     }
 
     /**
-     * Manual cante: the human declares 40 or 20 while holding the full pair.
-     * Returns {ok, error?, points?}.
+     * Manual cante: the human declares 40 or 20 while holding the pair.
+     * Returns {ok, error?, points?, suit?}.
      */
-    declarePair(playerId, points) {
+    declarePair(playerId, points, suit) {
       const player = this.players[playerId];
-      if (!player || !this.availableDeclarations(playerId).includes(points)) {
-        return { ok: false, error: "Ahora mismo no puedes cantar eso." };
-      }
+      if (!player) return { ok: false, error: "Ahora mismo no puedes cantar eso." };
+      const option = this.availableDeclarations(playerId)
+        .find((entry) => entry.points === points && entry.suit === suit);
+      if (!option) return { ok: false, error: "Ahora mismo no puedes cantar eso." };
 
       const team = player.team;
       this.handPoints[team] += points;
       this.totalPoints[team] += points;
       this.declarationPoints[team] += points;
-      this.declaredCalls[team].push(points);
+      this.declaredCalls[team].push({ points, suit });
+      this.canteTaken = true;
       this.addLog(
-        "<b>" + player.name + "</b> canta " + points + " con " +
-        declarationPhrase(points) + ".",
+        "<b>" + player.name + "</b> canta " + points +
+        (points === 40 ? " de triunfo." : " en " + G.SUITS[suit].name + "."),
         team === 0 ? "us" : "them"
       );
-      return { ok: true, points };
+      return { ok: true, points, suit };
     }
 
-    /**
-     * Cantes of the automatic players: declared when the first of the two
-     * cards is played. The human sings them by hand with declarePair().
-     */
-    autoDeclarePair(player, card) {
-      if (this.variant !== Game.VARIANTS.classic || !this.trumpSuit) return;
-      const declared = this.declaredCalls[player.team];
-
-      for (const declaration of DECLARATIONS) {
-        if (declared.includes(declaration.points)) continue;
-        const suit = declaration.scope === "trump" ? this.trumpSuit : card.suit;
-        const ids = declaration.ranks.map((rank) => suit + "-" + rank);
-        if (!ids.includes(card.id)) continue;
-        if (!ids.every((id) => player.hand.some((c) => c.id === id))) continue;
-        if (this.played.some((c) => ids.includes(c.id))) continue;
-
-        this.handPoints[player.team] += declaration.points;
-        this.totalPoints[player.team] += declaration.points;
-        this.declarationPoints[player.team] += declaration.points;
-        this.declaredCalls[player.team].push(declaration.points);
-        this.addLog(
-          "<b>" + player.name + "</b> canta " + declaration.points + " con " +
-          declarationPhrase(declaration.points) + ".",
-          player.team === 0 ? "us" : "them"
-        );
+    /** The human declines to sing in this trick. */
+    passCante(playerId) {
+      const player = this.players[playerId];
+      if (!player || this.phase !== "canteEnd" || player.team !== this.lastTrickTeam) {
+        return { ok: false, error: "No hay cante que pasar." };
       }
+      this.canteTaken = true;
+      return { ok: true };
+    }
+
+    /** Automatic cante for an AI team (40 first, then the first 20). */
+    autoDeclareTeam(team, options = {}) {
+      if (this.variant !== Game.VARIANTS.classic || this.phase !== "canteEnd") return null;
+      if (this.canteTaken || this.lastTrickTeam !== team) return null;
+      const skip = new Set(options.skipSeats || []);
+      const candidates = [];
+      for (const player of this.players) {
+        if (player.team !== team) continue;
+        if (skip.has(player.id)) continue;
+        if (!options.skipSeats && player.isHuman && !options.includeHuman) continue;
+        for (const option of this.availableDeclarations(player.id)) {
+          candidates.push({ playerId: player.id, points: option.points, suit: option.suit });
+        }
+      }
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => b.points - a.points);
+      const chosen = candidates[0];
+      const result = this.declarePair(chosen.playerId, chosen.points, chosen.suit);
+      return result.ok ? chosen : null;
     }
 
     /* ------------------------------ match ---------------------------------- */
@@ -342,7 +390,11 @@
 
     nextHand() {
       if (this.matchOver) return false;
-      this.dealer = (this.dealer + 1) % PLAYER_COUNT;
+      // The player who won the last trick deals next; the fallback keeps
+      // abandoned and synthetic hands rotating.
+      this.dealer = this.lastTrickWinner == null
+        ? (this.dealer + 1) % PLAYER_COUNT
+        : this.lastTrickWinner;
       this.startHand();
       return true;
     }
@@ -394,7 +446,6 @@
 
       this.turn = first;
 
-      this.exchangeSeven();
       for (const player of this.players) this.sortHand(player);
 
       this.addLog(
@@ -418,6 +469,8 @@
       this.handPoints = [0, 0];
       this.declarationPoints = [0, 0];
       this.declaredCalls = [[], []];
+      this.canteTaken = false;
+      this.exchangeDone = false;
       this.history = [];
       this.played = [];
       this.lastPlay = null;
@@ -472,10 +525,6 @@
         if (card.suit !== ledSuit) player.voids.add(ledSuit);
       }
 
-      if (this.variant === Game.VARIANTS.classic && playerId !== 0) {
-        this.autoDeclarePair(player, card);
-      }
-
       player.hand.splice(index, 1);
       this.trick.push({ playerId, card });
       this.played.push(card);
@@ -489,6 +538,7 @@
       if (this.trick.length === PLAYER_COUNT) {
         this.trickWinner = Rules.trickWinner(this.trick, this.trumpSuit);
         this.phase = "trickEnd";
+        this.exchangeDone = false;
         return { ok: true, complete: true };
       }
 
@@ -497,8 +547,8 @@
     }
 
     /**
-     * Closes the trick: adds points, draws cards, clears the table and decides
-     * whether the hand is over.
+     * Closes the trick: adds points, draws cards and clears the table. In the
+     * classic variant it opens the cante window; closeTrick() then resumes.
      */
     completeTrick() {
       if (this.phase !== "trickEnd" || !this.trickWinner) return null;
@@ -527,6 +577,12 @@
         stockRemaining: this.stockRemaining
       };
 
+      if (this.variant === Game.VARIANTS.classic) {
+        this.phase = "canteEnd";
+        this.canteTaken = false;
+        return result;
+      }
+
       if (handOver) {
         result.summary = this.finishHand();
         return result;
@@ -535,6 +591,17 @@
       this.phase = "playing";
       this.turn = winningPlayer.id;
       return result;
+    }
+
+    /** Closes the cante window: deals the next trick or finishes the hand. */
+    closeTrick() {
+      if (this.phase !== "canteEnd") return null;
+      this.canteTaken = false;
+      const handOver = this.players.every((player) => player.hand.length === 0);
+      if (handOver) return { summary: this.finishHand() };
+      this.phase = "playing";
+      this.turn = this.lastTrickWinner;
+      return { summary: null };
     }
 
     /** Adds the trick points to the winner and records them in the history. */
@@ -682,7 +749,11 @@
       copy.tricksPlayed = this.tricksPlayed;
       copy.handPoints = this.handPoints.slice();
       copy.declarationPoints = this.declarationPoints.slice();
-      copy.declaredCalls = this.declaredCalls.map((list) => list.slice());
+      copy.declaredCalls = this.declaredCalls.map((list) =>
+        list.map((call) => ({ points: call.points, suit: call.suit }))
+      );
+      copy.canteTaken = this.canteTaken;
+      copy.exchangeDone = this.exchangeDone;
       copy.lastTrickWinner = this.lastTrickWinner;
       copy.lastTrickTeam = this.lastTrickTeam;
       copy.history = this.history.slice();
@@ -764,7 +835,10 @@
         tricksPlayed: this.tricksPlayed,
         handPoints: this.handPoints.slice(),
         cantePoints: this.declarationPoints.slice(),
-        sungCantes: this.declaredCalls.map((list) => list.slice()),
+        canteTaken: this.canteTaken,
+        exchangeDone: this.exchangeDone,
+        sungCantes: this.declaredCalls.map((list) => list.map((call) => call.points)),
+        sungCanteSuits: this.declaredCalls.map((list) => list.map((call) => call.suit)),
         lastTrickWinner: this.lastTrickWinner,
         lastTrickTeam: this.lastTrickTeam,
         played: cardIds(this.played),
@@ -806,7 +880,7 @@
       if (!state || state.v !== 1) return null;
       if (typeof state.seed !== "number") return null;
       if (!Array.isArray(state.players) || state.players.length !== PLAYER_COUNT) return null;
-      if (!["idle", "playing", "trickEnd", "handEnd", "matchEnd"].includes(state.phase)) return null;
+      if (!["idle", "playing", "trickEnd", "canteEnd", "handEnd", "matchEnd"].includes(state.phase)) return null;
       if (!Array.isArray(state.stones) || state.stones.length !== 2) return null;
 
       const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
@@ -880,16 +954,24 @@
       game.declarationPoints = (state.cantePoints || [0, 0]).slice();
       game.declaredCalls = [0, 1].map((team) => {
         const list = state.sungCantes && state.sungCantes[team];
+        const suits = state.sungCanteSuits && state.sungCanteSuits[team];
         if (Array.isArray(list)) {
-          return list.filter((points) => points === 20 || points === 40);
+          return list
+            .map((points, index) => {
+              const suit = Array.isArray(suits) && G.SUITS[suits[index]] ? suits[index] : null;
+              return { points, suit };
+            })
+            .filter((call) => call.points === 20 || call.points === 40);
         }
         // Older saves: cantes are derived from the sung points.
         const total = (state.cantePoints || [0, 0])[team] || 0;
         const derived = [];
-        if (total >= 40) derived.push(40);
-        if (total - (total >= 40 ? 40 : 0) >= 20) derived.push(20);
+        if (total >= 40) derived.push({ points: 40, suit: null });
+        if (total - (total >= 40 ? 40 : 0) >= 20) derived.push({ points: 20, suit: null });
         return derived;
       });
+      game.canteTaken = !!state.canteTaken;
+      game.exchangeDone = !!state.exchangeDone;
       game.lastTrickWinner = state.lastTrickWinner;
       game.lastTrickTeam = state.lastTrickTeam;
       game.played = played;

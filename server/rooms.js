@@ -292,12 +292,53 @@ class Room {
     return { ok: true };
   }
 
-  declare(seatIndex, points) {
+  declare(seatIndex, points, suit) {
     if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
-    const result = this.game.declarePair(seatIndex, Number(points));
+    const result = this.game.declarePair(seatIndex, Number(points), suit);
     if (!result.ok) return result;
     this.broadcast();
+    this.pump();
     return { ok: true };
+  }
+
+  exchange(seatIndex) {
+    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    const result = this.game.exchangeSeven(seatIndex);
+    if (!result.ok) return result;
+    this.broadcast();
+    this.pump();
+    return { ok: true };
+  }
+
+  passExchange(seatIndex) {
+    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    const player = this.game.players[seatIndex];
+    if (!player) return { ok: false, error: "Ese asiento no existe." };
+    this.game.autoExchangeSeven(player.team, { skipSeats: this.connectedHumans(player.team) });
+    const result = this.game.passExchange(seatIndex);
+    this.broadcast();
+    this.pump();
+    return result;
+  }
+
+  passCante(seatIndex) {
+    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    const player = this.game.players[seatIndex];
+    if (!player) return { ok: false, error: "Ese asiento no existe." };
+    this.game.autoDeclareTeam(player.team, { skipSeats: this.connectedHumans(player.team) });
+    const result = this.game.passCante(seatIndex);
+    this.broadcast();
+    this.pump();
+    return result;
+  }
+
+  /** Seats of a team currently held by a connected human. */
+  connectedHumans(team) {
+    if (!this.game) return [];
+    return this.game.players
+      .filter((player) => player.team === team &&
+        this.seats[player.id] && this.seats[player.id].connected)
+      .map((player) => player.id);
   }
 
   nextHand(seatIndex) {
@@ -375,10 +416,30 @@ class Room {
     }
 
     if (game.phase === "trickEnd") {
+      const winner = game.trickWinner && game.players[game.trickWinner.playerId];
+      if (winner) {
+        const humans = this.connectedHumans(winner.team);
+        if (humans.some((id) => game.canExchangeSeven(id))) return;
+        game.autoExchangeSeven(winner.team, { skipSeats: humans });
+      }
+      this.broadcast();
       this.schedule(this.delays.trick, () => {
         if (this.game.phase === "trickEnd") this.game.completeTrick();
         this.broadcast();
       });
+      return;
+    }
+
+    if (game.phase === "canteEnd") {
+      const team = game.lastTrickTeam;
+      if (team != null) {
+        const humans = this.connectedHumans(team);
+        if (humans.some((id) => game.availableDeclarations(id).length > 0)) return;
+        game.autoDeclareTeam(team, { skipSeats: humans });
+      }
+      game.closeTrick();
+      this.broadcast();
+      this.pump();
       return;
     }
 

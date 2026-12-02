@@ -46,19 +46,23 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 
 ## Engine contracts
 
-- Phases: `idle → playing → trickEnd → playing`, then `handEnd` or `matchEnd`.
-  After `handEnd`, call `nextHand()`.
-- The fourth card sets `trickEnd`; call `completeTrick()` to score, draw, and reset
-  (or finish the hand). UI/AI loops depend on this sequence.
+- Phases: `idle → playing → trickEnd → canteEnd → playing`, then `handEnd` or
+  `matchEnd`. Mesa skips `canteEnd`. After `handEnd`, call `nextHand()`.
+- The fourth card sets `trickEnd`: the classic seven exchange happens there, before
+  drawing. `completeTrick()` scores and draws; in classic it opens `canteEnd`, and
+  `closeTrick()` resumes only after the cante window. UI/AI loops must handle both.
 - Turns are `(id + 1) % 4`. Team 0 = human + Nuria (0, 2); team 1 = Bruno + Carla (1, 3);
-  `partnerId` is `(id + 2) % 4`.
+  `partnerId` is `(id + 2) % 4`. The next hand is dealt by the last trick winner and
+  the player to his right leads; the first hand keeps dealer 3 so the human leads.
 - Keep the invariants the suite enforces: 40 cards accounted for, 6 per player after
-  a deal, 10 tricks per hand, 130 points per hand.
+  a deal, 10 tricks per hand, 130 points per hand in mesa and 130 + cantes in classic.
 - Seed games with `new Game({ rng: mulberry32(seed) })`; don't rely on global randomness.
 - Add focused rule cases as assertions in `tests/validation.js` (no test filter);
   card IDs look like `"oros-1"`.
 - Product rules: 120 card points + 10 for the last trick, 65–65 decided by the last
-  trick, first to the configured stones (default 5, minimum 3). No cantes or seven-of-trumps exchange (see `docs/manual.md`).
+  trick, first to the configured stones (default 5, minimum 3). The classic variant
+  adds Rey+Sota cantes (40 trump, 20 each other suit, one per won trick, after the
+  draw) and an optional value-card seven exchange; mesa has neither (see `docs/manual.md`).
 - The AI may use only its own hand plus public info: played cards, visible trump,
   hand/stock counts, and revealed voids. Never read opponents' hands or hidden stock.
 - The online server is the only authority: it deals, validates and decides. `server/view.js`
@@ -74,6 +78,7 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 - 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section banners.
 - Keep Spanish domain terms/UI copy (`oros`, `arrastre`, `montar`, `fallar`, `baza`, `piedra`);
   the persisted strings are frozen too (option values, `v: 1` save keys, card ids and asset names),
+  `sungCantes` keeps its number list and `sungCanteSuits` adds the optional suit list,
   so code identifiers are English while those literals stay as shipped.
 - Rule-mode strings (`free`, `assist-partner`, `follow-suit`, `overtake`, `trump`, `free-void`) are
   consumed by UI and AI; change them in one commit with their consumers.
