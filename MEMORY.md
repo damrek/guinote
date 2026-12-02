@@ -168,6 +168,14 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   humano sin rehacer la mesa; todo nombre que llega a `innerHTML` pasa por
   `escapeHtml`. El cierre del editor usa una bandera `settled`: al quitar el
   input el `blur` reentra y, sin ella, un Escape se guardaba igualmente.
+- El texto de «La mesa» en el panel de reglas cita a los jugadores con
+  `[data-rule-seat]`; `ui.js#renderRuleNames()` los rellena desde
+  `game.players` en el arranque, al renombrar, al restaurar nombres y en cada
+  vista online. No vuelvas a escribir Nuria/Bruno/Carla a mano ahí.
+- `.hand .card.enter` y `.trick-slot .card.enter-*` usan `animation-fill-mode:
+  backwards`, no `both`: con `both` el último keyframe (`transform:none`) queda
+  aplicado para siempre y anula el `--lift` del hover, la carta seleccionada y
+  el realce de la baza ganadora.
 - Animation speed has four levels (`lenta`, `normal`, `rapida`, `muy-rapida`).
   CSS durations multiply by `--anim-time` (`1.4`, `1`, `0.7`, `0.45`); `ui.js`
   uses the same factors for AI/trick pauses with floors of 300/480 ms, and

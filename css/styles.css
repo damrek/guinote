@@ -278,7 +278,14 @@ button,input{outline:none}
 }
 .btn.off .mini-dot{background:var(--danger);box-shadow:0 0 8px var(--danger)}
 .btn-ico{width:calc(14px * var(--text-scale));height:calc(14px * var(--text-scale));flex:0 0 auto}
-.btn.icon-only{padding-left:calc(10px * var(--text-scale));padding-right:calc(10px * var(--text-scale))}
+.btn.icon-only{
+  width:calc(34px * var(--text-scale));
+  min-width:calc(34px * var(--text-scale));
+  padding:0;
+  flex:0 0 auto;
+  aspect-ratio:1 / 1;
+  border-radius:50%;
+}
 
 .tiny-link{
   border:0;background:none;color:var(--muted);
@@ -697,10 +704,13 @@ button,input{outline:none}
   width:100%;
   box-shadow:0 10px 22px -6px rgba(0,0,0,.75);
 }
-.trick-slot .card.enter-bottom{animation:trickFromBottom calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
-.trick-slot .card.enter-left{animation:trickFromLeft calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
-.trick-slot .card.enter-top{animation:trickFromTop calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
-.trick-slot .card.enter-right{animation:trickFromRight calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both}
+.trick-slot .card:hover{
+  box-shadow:0 0 0 1px rgba(232,197,106,.5),0 12px 26px -6px rgba(0,0,0,.8),0 0 18px rgba(232,197,106,.2);
+}
+.trick-slot .card.enter-bottom{animation:trickFromBottom calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) backwards}
+.trick-slot .card.enter-left{animation:trickFromLeft calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) backwards}
+.trick-slot .card.enter-top{animation:trickFromTop calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) backwards}
+.trick-slot .card.enter-right{animation:trickFromRight calc(.4s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) backwards}
 @keyframes trickFromBottom{from{opacity:0;transform:translateY(92px) scale(.68) rotate(7deg)}to{opacity:1;transform:none}}
 @keyframes trickFromLeft{from{opacity:0;transform:translateX(-92px) scale(.68) rotate(-8deg)}to{opacity:1;transform:none}}
 @keyframes trickFromTop{from{opacity:0;transform:translateY(-92px) scale(.68) rotate(4deg)}to{opacity:1;transform:none}}
@@ -924,17 +934,22 @@ button,input{outline:none}
   transition:transform calc(.18s * var(--anim-time)) cubic-bezier(.2,.8,.2,1),filter calc(.18s * var(--anim-time)),box-shadow calc(.18s * var(--anim-time));
   -webkit-tap-highlight-color:transparent;
 }
-.hand .card.enter{animation:handDeal calc(.42s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) both;animation-delay:calc(var(--i,0) * 40ms * var(--anim-time))}
+.hand .card.enter{animation:handDeal calc(.42s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) backwards;animation-delay:calc(var(--i,0) * 40ms * var(--anim-time))}
 @keyframes handDeal{from{transform:translateY(28px) rotate(-2deg) scale(.86)}to{transform:translateY(0) rotate(0) scale(1)}}
 .hand .card.playable{cursor:pointer}
 .hand .card.playable:hover{--lift:-13px;filter:brightness(1.045)}
 .hand .card.playable:focus-visible{outline:2px solid var(--gold);outline-offset:3px;--lift:-13px}
 .hand .card.selected{--lift:-18px}
 .hand .card.legal-glow{box-shadow:0 0 0 1px rgba(232,197,106,.6),0 10px 24px rgba(0,0,0,.4),0 0 20px rgba(232,197,106,.22)}
+.hand .card.playable:hover,
+.hand .card.playable:focus-visible{
+  box-shadow:0 0 0 1px rgba(232,197,106,.85),0 14px 26px rgba(0,0,0,.45),0 0 24px rgba(232,197,106,.35);
+}
 .hand .card.illegal{filter:grayscale(.75) brightness(.58);cursor:not-allowed}
-.hand .card.illegal:hover{--lift:0}
+.hand .card.illegal:hover{--lift:-5px;filter:grayscale(.6) brightness(.64)}
 .hand:focus{outline:none}
 .hand .card.inactive{cursor:default}
+.hand .card.inactive:hover{--lift:-7px;filter:brightness(1.03);box-shadow:0 10px 22px -6px rgba(0,0,0,.55)}
 .hand .card.hint-wrong{animation:wrongShake calc(.3s * var(--anim-time))}
 @keyframes wrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .hand .card .card{width:100%}
@@ -1868,7 +1883,7 @@ button,input{outline:none}
     font-size:calc(9.5px * var(--text-scale));
     letter-spacing:.06em;
   }
-  .btn.icon-only{min-width:calc(38px * var(--text-scale));padding:0}
+  .btn.icon-only{width:calc(38px * var(--text-scale));min-width:calc(38px * var(--text-scale));padding:0}
   .scoreboard{order:2;flex:0 0 auto;flex-direction:column;gap:2px;min-width:0;padding:5px 9px;border-radius:10px}
   .scoreboard .score-row{grid-template-columns:auto auto auto;gap:6px;font-size:calc(9px * var(--text-scale));letter-spacing:.06em}
   .score-row .team-name{font-size:calc(8.5px * var(--text-scale));letter-spacing:.06em}

@@ -119,6 +119,7 @@
       this.names = readSavedNames();
       this.game = new G.Game();
       G.Names.apply(this.game, this.names);
+      this.renderRuleNames();
       this.renderer = new G.Renderer(this.game);
       this.renderer.onCardClick = (cardId, button) => this.onCardClick(cardId, button);
       this.renderer.onRename = (playerId, name) => this.onRename(playerId, name);
@@ -152,6 +153,7 @@
       if (saved) {
         this.game = saved;
         G.Names.apply(this.game, this.names);
+        this.renderRuleNames();
         this.applyOptions();
         this.renderer.reset();
         this.renderer.render(this.game);
@@ -509,6 +511,7 @@
         this.renderer.reset();
       }
       this.renderer.render(this.game);
+      this.renderRuleNames();
       if (this.game.phase === "playing" && this.resultShown) {
         this.resultShown = false;
         this.stopCountdown();
@@ -529,6 +532,7 @@
       G.Names.apply(this.game, this.names);
       this.renderer.reset();
       this.renderer.render(this.game);
+      this.renderRuleNames();
       this.syncButtons();
       this.lobbyStatus("");
       if (location.search.indexOf("sala=") >= 0) {
@@ -673,6 +677,17 @@
         /* Without storage the name lasts as long as the tab. */
       }
       this.renderer.renderNames();
+      this.renderRuleNames();
+    }
+
+    /** The rules text quotes the names that are actually on the table. */
+    renderRuleNames() {
+      const players = this.game && this.game.players;
+      if (!Array.isArray(players)) return;
+      document.querySelectorAll("[data-rule-seat]").forEach((node) => {
+        const player = players[Number(node.dataset.ruleSeat)];
+        if (player && player.name) node.textContent = player.name;
+      });
     }
 
     resetNames() {
@@ -684,9 +699,11 @@
         /* Without storage there is nothing to delete. */
       }
       this.renderer.renderNames();
+      this.renderRuleNames();
+      const defaults = G.Names.defaults();
       this.renderer.showToast(
         "Nombres restaurados",
-        "La mesa vuelve a Tú, Bruno, Nuria y Carla.",
+        "La mesa vuelve a " + defaults.slice(0, -1).join(", ") + " y " + defaults[defaults.length - 1] + ".",
         "us",
         2200
       );
