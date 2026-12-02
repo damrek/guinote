@@ -597,7 +597,7 @@
       this.renderer.render(this.game);
     }
 
-    /** Manual cante from the human: 40 or 20 while holding the trump pair. */
+    /** Manual cante from the human: 40 or 20 while holding the pair. */
     declarePair(points) {
       const result = this.game.declarePair(0, points);
       if (!result.ok) {
@@ -607,7 +607,7 @@
       this.sound.play("declaration");
       this.renderer.showToast(
         "Cantas " + points,
-        points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo",
+        points === 40 ? "As y Tres de triunfo" : "Rey y Caballo",
         "us",
         2200
       );

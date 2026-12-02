@@ -573,6 +573,27 @@ function assertPublicInfoOnly(game, player) {
     assert(veinte.handPoints[0] === before + 20, "el cante de 20 suma 20 a la mano");
   }
 
+  /* The 20 also counts outside the trump suit: King and Knight of any suit. */
+  let veinteOther = null;
+  for (let seed = 1; seed <= 1200 && !veinteOther; seed++) {
+    const game = new Game({ seed, variant: "clasico" });
+    game.newMatch({ seed });
+    const ids = game.players[0].hand.map((c) => c.id);
+    const suit = G.SUIT_ORDER.find((s) => s !== game.trumpSuit &&
+      ids.includes(s + "-12") && ids.includes(s + "-11"));
+    if (suit) veinteOther = { game, suit };
+  }
+  assert(veinteOther, "se encuentra un reparto con Rey y Caballo fuera del triunfo");
+  if (veinteOther) {
+    const before = veinteOther.game.handPoints[0];
+    assert(veinteOther.game.availableDeclarations(0).includes(20),
+      "el 20 se ofrece con la pareja de cualquier palo");
+    const result = veinteOther.game.declarePair(0, 20);
+    assert(result.ok, "el humano canta el 20 de otro palo");
+    assert(veinteOther.game.handPoints[0] === before + 20,
+      "el 20 de otro palo suma 20 a la mano");
+  }
+
   /* The automatic players still sing on their own when playing the first card. */
   let aiCante = null;
   for (let seed = 1; seed <= 1200 && !aiCante; seed++) {
@@ -593,6 +614,34 @@ function assertPublicInfoOnly(game, player) {
     aiCante.game.playCard(aiCante.holder.id, aiCante.game.trumpSuit + "-1");
     assert(aiCante.game.handPoints[aiCante.holder.team] === before + 40,
       "la IA canta sola al jugar la pareja");
+  }
+
+  /* The automatic players also sing the 20 of a non-trump suit. */
+  let aiVeinteOther = null;
+  for (let seed = 1; seed <= 1200 && !aiVeinteOther; seed++) {
+    const game = new Game({ seed, variant: "clasico" });
+    game.newMatch({ seed });
+    const suit = G.SUIT_ORDER.find((s) => s !== game.trumpSuit &&
+      game.players.some((p) => p.id !== 0 &&
+        p.hand.some((c) => c.id === s + "-12") &&
+        p.hand.some((c) => c.id === s + "-11")));
+    if (suit) {
+      const holder = game.players.find((p) => p.id !== 0 &&
+        p.hand.some((c) => c.id === suit + "-12") &&
+        p.hand.some((c) => c.id === suit + "-11"));
+      aiVeinteOther = { game, holder, suit };
+    }
+  }
+  assert(aiVeinteOther, "se encuentra Rey y Caballo fuera del triunfo en una IA");
+  if (aiVeinteOther) {
+    const { game, holder, suit } = aiVeinteOther;
+    const before = game.handPoints[holder.team];
+    game.turn = holder.id;
+    game.trick = [];
+    game.phase = "playing";
+    game.playCard(holder.id, suit + "-12");
+    assert(game.handPoints[holder.team] === before + 20,
+      "la IA canta sola el 20 de otro palo");
   }
 
   /* A sung cante travels in the save and is not repeated on reload. */

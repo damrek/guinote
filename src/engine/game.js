@@ -12,11 +12,19 @@
   const LOG_LIMIT = 320;
   const LAST_TRICK_BONUS = Scoring.LAST_TRICK_BONUS;
 
-  /* Classic declarations: 40 with the Ace and Three of trump, 20 with the King and Knight. */
+  /*
+   * Classic declarations: 40 with the Ace and Three of trump, 20 with the King
+   * and Knight of any suit.
+   */
   const DECLARATIONS = [
-    { points: 40, ranks: [1, 3] },
-    { points: 20, ranks: [12, 11] }
+    { points: 40, ranks: [1, 3], scope: "trump" },
+    { points: 20, ranks: [12, 11], scope: "any" }
   ];
+
+  /* Table log phrase for a declaration, after "canta N con". */
+  function declarationPhrase(points) {
+    return points === 40 ? "el triunfo" : "el rey y el caballo";
+  }
 
   /* Stones needed to win: the table configures them, never below three. */
   const MIN_STONES = 3;
@@ -224,17 +232,22 @@
       if (this.phase !== "playing" && this.phase !== "trickEnd") return [];
       const player = this.players[playerId];
       if (!player || !this.trumpSuit) return [];
-      const trump = this.trumpSuit;
       const declared = this.declaredCalls[player.team] || [];
 
-      return DECLARATIONS.filter((declaration) => {
-        if (declared.includes(declaration.points)) return false;
-        return declaration.ranks.every((rank) => {
-          const id = trump + "-" + rank;
-          return player.hand.some((card) => card.id === id) &&
-            !this.played.some((card) => card.id === id);
-        });
-      }).map((declaration) => declaration.points);
+      return DECLARATIONS
+        .filter((declaration) => !declared.includes(declaration.points))
+        .filter((declaration) => this.declarationSuits(player, declaration).length > 0)
+        .map((declaration) => declaration.points);
+    }
+
+    /** Suits where the player holds the complete, unplayed pair of a declaration. */
+    declarationSuits(player, declaration) {
+      const suits = declaration.scope === "trump" ? [this.trumpSuit] : G.SUIT_ORDER;
+      return suits.filter((suit) => declaration.ranks.every((rank) => {
+        const id = suit + "-" + rank;
+        return player.hand.some((card) => card.id === id) &&
+          !this.played.some((card) => card.id === id);
+      }));
     }
 
     /**
@@ -253,7 +266,8 @@
       this.declarationPoints[team] += points;
       this.declaredCalls[team].push(points);
       this.addLog(
-        "<b>" + player.name + "</b> canta " + points + " con el triunfo.",
+        "<b>" + player.name + "</b> canta " + points + " con " +
+        declarationPhrase(points) + ".",
         team === 0 ? "us" : "them"
       );
       return { ok: true, points };
@@ -265,14 +279,13 @@
      */
     autoDeclarePair(player, card) {
       if (this.variant !== Game.VARIANTS.classic || !this.trumpSuit) return;
-      if (card.suit !== this.trumpSuit) return;
-      const trump = this.trumpSuit;
       const declared = this.declaredCalls[player.team];
 
       for (const declaration of DECLARATIONS) {
-        const ids = declaration.ranks.map((rank) => trump + "-" + rank);
-        if (!ids.includes(card.id)) continue;
         if (declared.includes(declaration.points)) continue;
+        const suit = declaration.scope === "trump" ? this.trumpSuit : card.suit;
+        const ids = declaration.ranks.map((rank) => suit + "-" + rank);
+        if (!ids.includes(card.id)) continue;
         if (!ids.every((id) => player.hand.some((c) => c.id === id))) continue;
         if (this.played.some((c) => ids.includes(c.id))) continue;
 
@@ -281,7 +294,8 @@
         this.declarationPoints[player.team] += declaration.points;
         this.declaredCalls[player.team].push(declaration.points);
         this.addLog(
-          "<b>" + player.name + "</b> canta " + declaration.points + " con el triunfo.",
+          "<b>" + player.name + "</b> canta " + declaration.points + " con " +
+          declarationPhrase(declaration.points) + ".",
           player.team === 0 ? "us" : "them"
         );
       }

@@ -272,7 +272,7 @@
       );
     }
     for (const points of available) {
-      const pair = points === 40 ? "As y Tres de triunfo" : "Rey y Caballo de triunfo";
+      const pair = points === 40 ? "As y Tres de triunfo" : "Rey y Caballo";
       parts.push(
         '<button class="hand-chip declaration" type="button" data-action="declare" ' +
         'data-points="' + points + '" title="Cantar ' + points + " con " + pair +

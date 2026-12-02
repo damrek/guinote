@@ -31,9 +31,9 @@ reglamentos competitivos aragoneses esas dos figuras intercambian su orden.
 **Clásica (opcional).** Se elige en **Opciones → Variante de la mesa** y se aplica al empezar una
 partida nueva. Añade:
 
-- **Cantes**: 40 con As y Tres de triunfo, 20 con Rey y Caballo. El humano los declara con el
-  chip **Cantar 40** o **Cantar 20** mientras conserve la pareja; si juega una de las dos cartas
-  sin cantar, el cante se pierde. La IA canta sola al jugar la primera carta.
+- **Cantes**: 40 con As y Tres de triunfo, 20 con Rey y Caballo de cualquier palo. El humano los
+  declara con el chip **Cantar 40** o **Cantar 20** mientras conserve la pareja; si juega una de las
+  dos cartas sin cantar, el cante se pierde. La IA canta sola al jugar la primera carta.
 - **Cambio del siete de triunfo**: quien lo recibe en el reparto lo cambia por la carta
   descubierta, que pasa a su mano y deja el siete a la vista.
 
