@@ -14,7 +14,8 @@ recurring fixes here, not task state. Update it when the code contradicts it.
   last trick: As 11, Tres 10, Rey 4, Caballo 3, Sota 2; strength
   As > Tres > Rey > Caballo > Sota > 7 > 6 > 5 > 4 > 2.
 - No cantes and no seven-of-trumps exchange. A 65–65 tie is decided by the team
-  that won the last trick. `README.md` and the in-game Reglas panel are canonical.
+  that won the last trick. `docs/manual.md`, `README.md` and the in-game Reglas
+  panel are canonical (the manual carries the full text).
 - Two variants live on `Game.variant`: `mesa` (default, 130 points, no cantes)
   and `clasico` (adds 40/20 cantes and the automatic seven-of-trumps exchange).
   A classic hand totals 130 + `cantePoints`. The UI applies the variant only

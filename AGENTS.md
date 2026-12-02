@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Dependency-free vanilla JS guiñote game (Spanish UI). `README.md` holds the rules
-and file map; this file is the workflow. Durable technical decisions and recurring
-gotchas live in `MEMORY.md`.
+Dependency-free vanilla JS guiñote game (Spanish UI). `README.md` holds the quick
+start and file map, `docs/manual.md` the rules; this file is the workflow. Durable
+technical decisions and recurring gotchas live in `MEMORY.md`.
 
 ## Commands
 
@@ -44,7 +44,7 @@ gotchas live in `MEMORY.md`.
 - Add focused rule cases as assertions in `tests/validation.js` (no test filter);
   card IDs look like `"oros-1"`.
 - Product rules: 120 card points + 10 for the last trick, 65–65 decided by the last
-  trick, first to the configured stones (default 5, minimum 3). No cantes or seven-of-trumps exchange (see `README.md`).
+  trick, first to the configured stones (default 5, minimum 3). No cantes or seven-of-trumps exchange (see `docs/manual.md`).
 - The AI may use only its own hand plus public info: played cards, visible trump,
   hand/stock counts, and revealed voids. Never read opponents' hands or hidden stock.
 - The online server is the only authority: it deals, validates and decides. `server/view.js`
