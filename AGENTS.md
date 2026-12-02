@@ -8,7 +8,7 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 
 - Run local: open `index.html` directly (`file://` support is intentional; no build and no
   server needed for the local table).
-- Run online: `npm install` once (the only dependency is `ws`, server-side) and `npm start`
+- Run online: `npm install` once (`ws` for the server, plus dev-only ESLint) and `npm start`
   (defaults to `http://localhost:8787`; `PORT=3000`, `HOST=127.0.0.1` to listen locally only).
 - Check: `npm test`: `tests/layout.js` (cascade order and the two score blocks) and then
   `tests/validation.js` (80 seeded AI-vs-AI matches); both must end with `OK ...`.
@@ -16,8 +16,16 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
   reconnect, kick, a full hand and one real WebSocket flow.
 - Bench: `npm run bench [pares]` (or `node tests/ai-levels.js`): seeded experto-vs-normal
   head-to-head; each deal is played twice so the reparto never favours a side.
-- `package.json` keeps those scripts plus `start`/`test:server`; `ws` is the only dependency
-  and only the server uses it. No linter, formatter or CI. Don't add more tooling unless asked.
+- Lint: `npm run lint` (or `npx eslint .`), before finishing a change: `eslint.config.js` is the
+  only config. It wires ESLint's recommended rules plus `eqeqeq`, `no-var`, `prefer-const` and a
+  tightened `no-unused-vars`; **no formatting rules**, because the files keep hand-aligned literals
+  and section banners. The globals per folder carry the architecture: `src/engine/` only gets ES plus
+  `window`, so `no-undef` fails the moment the engine reaches for `document` or `localStorage`;
+  `src/shared`, `src/net` and `src/ui` get the browser globals; `server.js`, `server/`, `tools/` and
+  `tests/` get Node's. A rule that reports dead code is fixed in the code, not disabled inline.
+- `package.json` keeps those scripts; `eslint`, `@eslint/js` and `globals` are dev-only and never
+  reach the browser or the server (`ws` is still the only runtime dependency). No formatter, no CI,
+  no build step. Don't add more tooling unless asked.
 
 ## Architecture (easy to break)
 

@@ -8,7 +8,7 @@
    ========================================================================== */
 "use strict";
 
-const crypto = require("crypto");
+const { randomInt, randomBytes } = require("crypto");
 const { buildView } = require("./view");
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -22,7 +22,7 @@ const SEAT_LABELS = ["Abajo", "Izquierda", "Arriba", "Derecha"];
 function randomCode() {
   let code = "";
   for (let i = 0; i < CODE_LENGTH; i++) {
-    code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+    code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   }
   return code;
 }
@@ -163,7 +163,7 @@ class Room {
     const free = this.seats.findIndex((seat) => !seat);
     if (free < 0) return { ok: false, error: "La sala está llena." };
 
-    const newToken = crypto.randomBytes(12).toString("hex");
+    const newToken = randomBytes(12).toString("hex");
     this.seats[free] = {
       token: newToken,
       nick: cleanNick(options.nick, NICKS[free]),

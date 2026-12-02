@@ -5,11 +5,17 @@
   "description": "Guiñote aragonés en JavaScript vanilla: mesa local sin dependencias y mesa online autoritativa",
   "scripts": {
     "start": "node server.js",
+    "lint": "eslint .",
     "test": "node tests/layout.js && node tests/validation.js",
     "test:server": "node tests/server.js",
     "bench": "node tests/ai-levels.js"
   },
   "dependencies": {
     "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0"
   }
 }

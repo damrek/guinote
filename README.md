@@ -98,6 +98,7 @@ server.js             Servidor HTTP estático y WebSocket de las salas
 server/rooms.js       Salas, asientos, reconexión y partida autoritativa
 server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
 tools/load-engine.js  Carga el motor del navegador dentro de Node
+eslint.config.js      Reglas del linter y globals permitidos en cada capa
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online
@@ -115,10 +116,16 @@ archivos, sin servidor.
 ## Validación
 
 ```bash
+npm run lint          # ESLint: código muerto, globals sin declarar y errores reales (sin formateo)
 npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
 npm run test:server   # salas, filtrado y reconexión (requiere npm install)
 npm run bench         # enfrentamiento sembrado experto vs normal
 ```
+
+`npm run lint` necesita `npm install` (ESLint es solo de desarrollo) y no formatea: las reglas son
+las recomendadas más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
+globals, así que `document` o `localStorage` dentro de `src/engine/` son un error: el motor también
+corre en Node y debe seguir sin DOM.
 
 `npm test` comprueba la baraja (40 cartas únicas, 120 puntos), el reparto (6 por jugador y 16 en
 el mazo), que cada mano use las 40 cartas y sume 130 puntos, que la IA solo elija cartas legales,

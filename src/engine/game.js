@@ -64,6 +64,8 @@
     /** Makes a name safe to paint: flat, short and without HTML markup. */
     clean(raw) {
       if (typeof raw !== "string") return "";
+      // Control characters are exactly what gets stripped here.
+      // eslint-disable-next-line no-control-regex
       const flat = raw.replace(/[<>]/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ");
       return flat.replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
     },

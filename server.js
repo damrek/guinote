@@ -173,7 +173,7 @@ function createServer(options = {}) {
         return;
       }
 
-      let result = { ok: true };
+      let result;
       switch (msg.t) {
         case "sit": result = room.sit(seat, Number(msg.seat)); break;
         case "ready": result = room.setReady(seat, msg.value); break;

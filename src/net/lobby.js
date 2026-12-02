@@ -9,7 +9,6 @@
   "use strict";
 
   const ROOMS_KEY = "guinote.rooms";
-  const SEAT_NAMES = ["Abajo", "Izquierda", "Arriba", "Derecha"];
 
   function readRoomTokens() {
     try {

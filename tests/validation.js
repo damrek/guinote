@@ -7,7 +7,7 @@
 const { loadEngine } = require("../tools/load-engine");
 
 const G = loadEngine();
-const { Card, Deck, Rules, Scoring, Game } = G;
+const { Deck, Rules, Scoring, Game } = G;
 const Coach = G.Coach;
 
 let assertions = 0;
