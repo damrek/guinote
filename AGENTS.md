@@ -24,8 +24,9 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
   `src/shared`, `src/net` and `src/ui` get the browser globals; `server.js`, `server/`, `tools/` and
   `tests/` get Node's. A rule that reports dead code is fixed in the code, not disabled inline.
 - `package.json` keeps those scripts; `eslint`, `@eslint/js` and `globals` are dev-only and never
-  reach the browser or the server (`ws` is still the only runtime dependency). No formatter, no CI,
-  no build step. Don't add more tooling unless asked.
+  reach the browser or the server (`ws` is still the only runtime dependency). No formatter and no
+  build step; GitHub Actions runs lint, both suites and the bench on Node 22 and 24 for pushes to
+  `main` and pull requests. Don't add more tooling unless asked.
 
 ## Architecture (easy to break)
 

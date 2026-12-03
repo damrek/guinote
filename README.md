@@ -122,6 +122,9 @@ npm run test:server   # salas, filtrado y reconexión (requiere npm install)
 npm run bench         # enfrentamiento sembrado experto vs normal
 ```
 
+GitHub Actions ejecuta esas mismas comprobaciones (lint, motor, servidor y bench) en cada push a
+`main` y en cada pull request, con Node 22 y 24.
+
 `npm run lint` necesita `npm install` (ESLint es solo de desarrollo) y no formatea: las reglas son
 las recomendadas más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
 globals, así que `document` o `localStorage` dentro de `src/engine/` son un error: el motor también
