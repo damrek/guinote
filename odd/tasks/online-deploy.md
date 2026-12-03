@@ -53,7 +53,7 @@ flows still pass.
 | T2 | S3, S7 | inline | done | `af29f33` |
 | T3 | S4, S7 | inline | done | `1b18a7b` |
 | T4 | S5, S6 | inline | done | `4a18668` |
-| T5 | verification | verifier | pending | — |
+| T5 | verification | verifier | done | PASS S1-S7 (`a76c261` closes the advisories) |
 
 ## Log
 
@@ -80,3 +80,17 @@ logs `server.listen` and `room.create` as JSON. Container and image removed afte
 **L5.** Local suites after the four commits: lint clean; `npm test` OK · 247774 comprobaciones ·
 80 partidas · 507 manos · 5870 bazas · 17634 sondas; `npm run test:server` OK · 250
 comprobaciones (was 171 before point 4, 232 before this feature); `npm run test:ui` OK · 15.
+
+**L6.** Independent verifier: **PASS on S1-S7**, no candidate-caused blockers. It ran the logger in
+four child processes (`LOG_LEVEL` thresholds, stderr split), searched the whole output of a
+create+join+chat+start flow for the token, the six cards, the chat text and `hand|stock|deck`
+(0 hits); threw from `chatMessage` and from `registry.create`, sent `null`, arrays, numbers, a 20 KB
+payload and duplicate `Origin` headers; checked 19 origin/path cases; exercised the literal 10/5
+defaults and the overrides; built the image and confirmed 401 for a foreign origin, a room over
+WS, uid 1000, a healthy check, `ws` as the only dependency and no `tests/`, `odd/`, `docs/` inside.
+
+Advisories fixed in `a76c261`: two formatting artifacts in `server.js` (a joined `try` and a
+joined `break;`), an explicitly empty `Origin` now rejected (only an absent header counts as a
+native client), and the durable probes are pinned (literal default limits, wrong port, duplicate
+`Origin`, registry throw). Kept as documented behaviour: the scheme is relaxed for the same host
+because a TLS proxy hands the app `http`, and a reconnection starts a fresh chat budget.
