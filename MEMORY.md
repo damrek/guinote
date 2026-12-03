@@ -170,7 +170,8 @@ Never task state.
   Accept-Encoding`; text is `no-cache`, `/assets/` is `immutable` (new art needs a new
   filename), the whitelist rejects a decoded `%2f` that escapes its folder, and a decoded
   `%00` is a 400 before `fs.stat` (it throws and kills the process). Deploy: `Dockerfile` +
-  `docs/deploy.md` (proxy `/ws` upgrade; limits key on the proxy address).
+  `docs/deploy.md` (proxy `/ws` upgrade; limits key on the proxy address; new public root
+  files need the Dockerfile COPY list).
 - `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
   viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
   `cantePoints`, `sungCantes`, `sungCanteSuits`...), rewriting log text (Nosotros/Rivales) so it cannot
@@ -186,8 +187,7 @@ Never task state.
   `leave()` only releases the seat if the leaving socket is still the current one.
 - Trap: `Room.send` passes objects and Node's `ws` demands text, so the server wraps the
   socket in `{send: (m) => sendJson(ws, m), close}`. Without it `ws.send(object)` throws
-  and `Room.send`'s `try/catch` swallows it in silence (the host was not updated when
-  someone joined).
+  and `Room.send`'s `try/catch` swallows it in silence.
 - Trap: the lobby confused "no connection yet" with "no server"; use `G.Net.canConnect()`,
   not `available()` on an instance that does not exist yet.
 - `npm run test:server` covers per-seat filtering, team rotation, seats/chat/kick, a
