@@ -17,6 +17,8 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 - UI smoke: `npm run test:ui` (or `node tests/ui.js`): boots the real page in headless Chrome,
   checks the six card buttons, the options sheet, focus return, persistence and a clean console;
   needs `npm install` and Chrome (`CHROME_PATH` when it is not in a known place).
+- Container: `docker build -t guinote .` then `docker run -p 8787:8787 guinote`; the deploy notes
+  (proxy with the `/ws` upgrade, TLS, `ALLOWED_ORIGINS`, limits) live in `docs/deploy.md`.
 - Bench: `npm run bench [pares]` (or `node tests/ai-levels.js`): seeded experto-vs-normal
   head-to-head; each deal is played twice so the reparto never favours a side.
 - Lint: `npm run lint` (or `npx eslint .`), before finishing a change: `eslint.config.js` is the

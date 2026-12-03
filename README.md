@@ -52,7 +52,8 @@ código de cinco letras y un enlace para compartir. Los asientos que queden libr
 IA, y el servidor reparte y decide: tu navegador solo recibe tu mano.
 
 Cómo entrar, asientos, reconexión y red local, en
-**[`docs/manual.md`](docs/manual.md#jugar-online)**.
+**[`docs/manual.md`](docs/manual.md#jugar-online)**. Para publicarlo en internet, con Docker,
+proxy inverso, TLS y límites de uso: **[`docs/deploy.md`](docs/deploy.md)**.
 
 ## Inteligencia artificial
 
@@ -103,6 +104,8 @@ assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online
 docs/ia.md            Cómo juega la IA y qué explica el entrenador
+docs/deploy.md        Publicar el modo online: Docker, proxy, TLS y límites
+Dockerfile            Imagen de producción del servidor online
 tests/validation.js   Comprobaciones automáticas del motor
 tests/server.js       Comprobaciones de salas, filtrado y reconexión
 tests/ui.js           Humo de la interfaz en Chrome headless

@@ -111,9 +111,8 @@ Never task state.
   stone container goes through it (`stonesHTML` only draws dots). `renderScore`
   refreshes `#tanteoTarget`/`#stonesTarget` from `game.matchTarget` on every render:
   never leave the target readable only from the initial HTML.
-- `.pod.side` is 62px wide under 700px (56 under 380), so `.pod-meta` sets
-  `flex-wrap:wrap`, `white-space:normal` and `.pod-status{max-width:100%}`, or
-  "En espera" / "Gana la baza" clip mid-word.
+- `.pod.side` is 62px under 700px (56 under 380), so `.pod-meta` wraps and
+  `.pod-status` is 100% wide, or «En espera» / «Gana la baza» clip mid-word.
 - The coach floats over the felt (absolute; top-left on wide screens, docked above
   the hand below 1100px) and must not cover the trick; its `.coach-panel` rules come
   after `.panel` to win the cascade. `#coachToggle` toggles `.collapsed` on
@@ -170,7 +169,8 @@ Never task state.
   `If-Modified-Since` with `304`; html/js/css/json/svg ≥1 KB go gzip with `Vary:
   Accept-Encoding`; text is `no-cache`, `/assets/` is `immutable` (new art needs a new
   filename), the whitelist rejects a decoded `%2f` that escapes its folder, and a decoded
-  `%00` is a 400 before `fs.stat` (it throws and kills the process).
+  `%00` is a 400 before `fs.stat` (it throws and kills the process). Deploy: `Dockerfile` +
+  `docs/deploy.md` (proxy `/ws` upgrade; limits key on the proxy address).
 - `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
   viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
   `cantePoints`, `sungCantes`, `sungCanteSuits`...), rewriting log text (Nosotros/Rivales) so it cannot
