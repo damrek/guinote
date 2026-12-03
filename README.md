@@ -150,3 +150,6 @@ Los naipes son recortes de la [Baraja española completa](https://commons.wikime
 de **Basquetteur** (Wikimedia Commons), publicada bajo
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Las imágenes de
 `assets/cards/` son obra derivada y se distribuyen con la misma licencia.
+
+El código es [MIT](LICENSE); esa licencia cubre el software, no los naipes, que mantienen su
+CC BY-SA 3.0 (la excepción queda anotada en `LICENSE` y en `assets/cards/README.md`).
