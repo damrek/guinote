@@ -105,6 +105,7 @@ docs/manual.md        Reglas, variantes y modo online
 docs/ia.md            Cómo juega la IA y qué explica el entrenador
 tests/validation.js   Comprobaciones automáticas del motor
 tests/server.js       Comprobaciones de salas, filtrado y reconexión
+tests/ui.js           Humo de la interfaz en Chrome headless
 tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
 ```
 
@@ -119,11 +120,12 @@ archivos, sin servidor.
 npm run lint          # ESLint: código muerto, globals sin declarar y errores reales (sin formateo)
 npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
 npm run test:server   # salas, filtrado y reconexión (requiere npm install)
+npm run test:ui       # interfaz real en Chrome headless (requiere npm install y Chrome)
 npm run bench         # enfrentamiento sembrado experto vs normal
 ```
 
-GitHub Actions ejecuta esas mismas comprobaciones (lint, motor, servidor y bench) en cada push a
-`main` y en cada pull request, con Node 22 y 24.
+GitHub Actions ejecuta esas mismas comprobaciones (lint, motor, servidor, interfaz y bench) en cada
+push a `main` y en cada pull request, con Node 22 y 24.
 
 `npm run lint` necesita `npm install` (ESLint es solo de desarrollo) y no formatea: las reglas son
 las recomendadas más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
@@ -134,7 +136,9 @@ corre en Node y debe seguir sin DOM.
 el mazo), que cada mano use las 40 cartas y sume 130 puntos, que la IA solo elija cartas legales,
 los cantes, el fin de partida y los casos de asistir, montar y fallar. `npm run test:server`
 comprueba el filtrado por asiento, el giro de equipos, los asientos vacíos, la reconexión con
-token, la expulsión y un flujo real por WebSocket.
+token, la expulsión y un flujo real por WebSocket. `npm run test:ui` arranca la mesa en Chrome
+headless con un perfil desechable: seis cartas accesibles, el diálogo de opciones, el retorno del
+foco, la persistencia al recargar y una consola sin errores.
 
 ## Créditos
 

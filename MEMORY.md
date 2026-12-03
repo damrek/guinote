@@ -93,9 +93,9 @@ Never task state.
   `ui.js` (`bindDrawer`/`setDrawer`): `.open`, `aria-hidden`, `aria-expanded`, focus to
   the close button and back to `#btnPanel`, Escape only with no overlay open. It is not
   a modal, so AI turns keep running behind it.
-- Headless Chrome checks: throwaway `--user-data-dir` under `/tmp/opencode`, kill the
-  real `/opt/google/chrome/chrome` (killing the `google-chrome` wrapper leaves it
-  alive), delete the profile, and leave neither Chrome nor `node server.js` running.
+- Headless Chrome checks live in `tests/ui.js` (`npm run test:ui`): throwaway profile,
+  kill the real Chrome binary (the `google-chrome` wrapper leaves it alive), delete the
+  profile, and leave neither Chrome nor `node server.js` running.
 - Cards: `--card-w` is `clamp(76px,7.6vw,118px)` and `--trick-w`
   `clamp(64px,6.6vw,96px)`, both ×`--card-scale` (the phones' block overrides both
   clamps). `.hand .card` needs `flex:0 1 var(--card-w); min-width:0` (the img keeps

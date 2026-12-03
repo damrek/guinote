@@ -1,0 +1,349 @@
+/* ==========================================================================
+   tests/ui.js · Smoke test of the table in a real headless Chrome
+   Usage: npm run test:ui   (needs npm install and Chrome/Chromium)
+   ==========================================================================
+   The engine and server suites cannot see the browser layer. This test boots
+   the real page through the DevTools protocol with a throwaway profile and
+   checks the wiring that breaks silently: card buttons, the options sheet and
+   its focus trap, persisted options, a played card, an AI turn and a clean
+   console.
+
+   Set CHROME_PATH when the binary is not in a known location. Chrome runs
+   with its own HOME and TMPDIR so it leaves nothing in the real ones, and the
+   whole sandbox is removed after the browser exits, even on failure.
+   ========================================================================== */
+"use strict";
+
+const { execFileSync, spawn } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const WsClient = require("ws");
+const { loadEngine } = require("../tools/load-engine");
+const { createServer } = require("../server.js");
+
+const G = loadEngine();
+const WAIT = 10 * 1000;
+const WATCHDOG = 45 * 1000;
+
+let assertions = 0;
+function assert(condition, message) {
+  assertions += 1;
+  if (!condition) throw new Error("FALLO: " + message);
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Polls `check` until it returns a truthy value or the deadline passes. */
+async function waitFor(check, message, timeout = WAIT) {
+  const deadline = Date.now() + timeout;
+  let last = "";
+  while (Date.now() < deadline) {
+    try {
+      const value = await check();
+      if (value) return value;
+    } catch (error) {
+      last = error.message;
+    }
+    await wait(100);
+  }
+  throw new Error("Tiempo agotado: " + message + (last ? " · " + last : ""));
+}
+
+/** First Chrome/Chromium found on this machine. */
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    "/opt/google/chrome/chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) {
+    try {
+      const found = execFileSync("which", [name], { encoding: "utf8" }).trim();
+      if (found) return found;
+    } catch (error) {
+      /* not on PATH */
+    }
+  }
+  throw new Error("No encuentro Chrome/Chromium. Define CHROME_PATH.");
+}
+
+/** Minimal DevTools client over a WebSocket. */
+function connectCdp(url) {
+  const socket = new WsClient(url);
+  const pending = new Map();
+  const events = [];
+  let nextId = 1;
+
+  const ready = new Promise((resolve, reject) => {
+    socket.once("open", resolve);
+    socket.once("error", reject);
+  });
+
+  socket.on("message", (raw) => {
+    let message;
+    try {
+      message = JSON.parse(String(raw));
+    } catch (error) {
+      return;
+    }
+    if (message.id && pending.has(message.id)) {
+      const callbacks = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) callbacks.reject(new Error(message.error.message));
+      else callbacks.resolve(message.result);
+      return;
+    }
+    if (message.method) events.push(message);
+  });
+
+  async function send(method, params = {}) {
+    await ready;
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  return { send, events, close: () => socket.close() };
+}
+
+/** Runs an expression in the page and returns its JSON value. */
+async function evaluate(cdp, expression) {
+  const result = await cdp.send("Runtime.evaluate", {
+    expression,
+    returnByValue: true,
+    awaitPromise: true
+  });
+  if (result.exceptionDetails) {
+    const details = result.exceptionDetails;
+    throw new Error("Error en la página: " + (details.exception && details.exception.description || details.text));
+  }
+  return result.result.value;
+}
+
+/** Sends one real key press to the page. */
+async function pressKey(cdp, key, code, keyCode, modifiers = 0) {
+  const base = { key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers };
+  await cdp.send("Input.dispatchKeyEvent", { ...base, type: "keyDown" });
+  await cdp.send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
+}
+
+/** Kills Chrome and waits for it to exit before the profile is removed. */
+function stopChrome(chrome) {
+  return new Promise((resolve) => {
+    if (!chrome || chrome.exitCode !== null) {
+      resolve();
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, 2000);
+    chrome.once("exit", finish);
+    try {
+      chrome.kill("SIGKILL");
+    } catch (error) {
+      finish();
+    }
+  });
+}
+
+async function main() {
+  const chromePath = findChrome();
+  const app = createServer({ engine: G });
+  let cdp = null;
+  let chrome = null;
+  let sandbox = null;
+  let watchdog = null;
+
+  /* One private root holds the profile, HOME and TMPDIR. It is removed only
+     after Chrome exits, so a surviving child cannot recreate the skeleton. */
+  const cleanup = async () => {
+    if (watchdog) clearTimeout(watchdog);
+    if (cdp) cdp.close();
+    if (chrome) {
+      await stopChrome(chrome);
+      await wait(300);
+      chrome = null;
+    }
+    if (sandbox && fs.existsSync(sandbox)) {
+      fs.rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      if (fs.existsSync(sandbox)) {
+        console.error("FALLO: el perfil de Chrome no se eliminó");
+        process.exitCode = 1;
+      }
+    }
+    await app.close().catch(() => {});
+  };
+
+  try {
+    const address = await app.listen(0, "127.0.0.1");
+    const url = "http://127.0.0.1:" + address.port + "/";
+
+    sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "guinote-ui-"));
+    const profile = path.join(sandbox, "profile");
+    const home = path.join(sandbox, "home");
+    const tmp = path.join(sandbox, "tmp");
+    for (const dir of [profile, home, tmp]) fs.mkdirSync(dir, { recursive: true });
+
+    chrome = spawn(chromePath, [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--remote-debugging-port=0",
+      "--user-data-dir=" + profile,
+      ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
+      "about:blank"
+    ], {
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        HOME: home,
+        TMPDIR: tmp,
+        XDG_CONFIG_HOME: path.join(home, ".config"),
+        XDG_CACHE_HOME: path.join(home, ".cache")
+      }
+    });
+
+    watchdog = setTimeout(() => {
+      console.error("FALLO: la prueba de interfaz superó " + WATCHDOG / 1000 + " s.");
+      cleanup().catch(() => {}).finally(() => process.exit(1));
+    }, WATCHDOG);
+
+    /* Chrome publishes the chosen debugging port in the profile. */
+    const portFile = path.join(profile, "DevToolsActivePort");
+    const port = await waitFor(() => {
+      if (!fs.existsSync(portFile)) return false;
+      const lines = fs.readFileSync(portFile, "utf8").split("\n");
+      return lines.length > 1 && Number(lines[0]) > 0 ? Number(lines[0]) : false;
+    }, "Chrome no publica DevToolsActivePort");
+
+    let page = null;
+    await waitFor(async () => {
+      const targets = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json();
+      page = targets.find((target) => target.type === "page");
+      return !!page;
+    }, "Chrome no abre una pestaña");
+
+    cdp = connectCdp(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    const loads = () => cdp.events.filter((event) => event.method === "Page.loadEventFired").length;
+    let loaded = loads();
+    await cdp.send("Page.navigate", { url });
+    await waitFor(() => loads() > loaded, "la página no carga");
+
+    const booted = "document.readyState === 'complete' && !!(window.Guinote && window.Guinote.app)";
+    await waitFor(() => evaluate(cdp, booted), "la página no arranca");
+
+    /* Boot: a real hand of six keyboard-reachable cards. */
+    const hand = await evaluate(cdp, "document.querySelectorAll('#humanHand button[data-card-id]').length");
+    assert(hand === 6, "la mano arranca con 6 cartas");
+    const labelled = await evaluate(cdp,
+      "Array.from(document.querySelectorAll('#humanHand button[data-card-id]')).every((b) => b.getAttribute('aria-label'))"
+    );
+    assert(labelled, "cada carta tiene aria-label");
+    const phase = await evaluate(cdp, "window.Guinote.app.game.phase");
+    assert(phase === "playing", "la partida arranca en fase playing");
+
+    /* Options overlay: opens, moves focus in, changes the text size. */
+    await evaluate(cdp,
+      "document.getElementById('btnOptions').focus(); document.getElementById('btnOptions').click()"
+    );
+    await waitFor(() => evaluate(cdp, "document.getElementById('overlayOptions').classList.contains('open')"),
+      "no se abre el diálogo de opciones");
+    await waitFor(() => evaluate(cdp, "document.getElementById('optionsModal').contains(document.activeElement)"),
+      "el foco no entra en el diálogo de opciones", 2000);
+    const focusInside = await evaluate(cdp,
+      "document.getElementById('optionsModal').contains(document.activeElement)"
+    );
+    assert(focusInside, "el foco entra en el diálogo de opciones");
+    await evaluate(cdp, "document.querySelector('#fontSizeOptions [data-size=\"grande\"]').click()");
+    const font = await evaluate(cdp, "document.documentElement.dataset.fontSize");
+    assert(font === "grande", "el tamaño de texto se aplica al documento");
+
+    /* Focus trap: Tab from the last control wraps to the first, Shift+Tab back. */
+    const focusables = "Array.from(document.querySelectorAll(" +
+      "'#optionsModal button:not([disabled]), #optionsModal a[href], #optionsModal input, " +
+      "#optionsModal select, #optionsModal textarea, #optionsModal [tabindex]:not([tabindex=\"-1\"])'" +
+      ")).filter((el) => el.getClientRects().length > 0)";
+    const total = await evaluate(cdp, "(" + focusables + ").length");
+    assert(total > 2, "el diálogo tiene varios controles enfocables");
+    await evaluate(cdp, "(" + focusables + ")[" + (total - 1) + "].focus()");
+    await pressKey(cdp, "Tab", "Tab", 9);
+    const wrapped = await evaluate(cdp, "(" + focusables + ")[0] === document.activeElement");
+    assert(wrapped, "Tab en el último control vuelve al primero");
+    await evaluate(cdp, "(" + focusables + ")[0].focus()");
+    await pressKey(cdp, "Tab", "Tab", 9, 8);
+    const reversed = await evaluate(cdp, "(" + focusables + ")[" + (total - 1) + "] === document.activeElement");
+    assert(reversed, "Shift+Tab en el primer control vuelve al último");
+
+    /* Escape closes the sheet and returns focus to the button that opened it. */
+    await pressKey(cdp, "Escape", "Escape", 27);
+    await waitFor(() => evaluate(cdp, "!document.getElementById('overlayOptions').classList.contains('open')"),
+      "Escape no cierra las opciones");
+    const returned = await evaluate(cdp, "document.activeElement.id");
+    assert(returned === "btnOptions", "el foco vuelve al botón de opciones");
+
+    /* Reload: the option survives and the table boots again. */
+    loaded = loads();
+    await cdp.send("Page.reload", { ignoreCache: false });
+    await waitFor(() => loads() > loaded, "la página no recarga");
+    await waitFor(() => evaluate(cdp, booted), "la página no rearranca tras recargar");
+    const persisted = await evaluate(cdp, "document.documentElement.dataset.fontSize");
+    assert(persisted === "grande", "el tamaño de texto persiste al recargar");
+    const reloadedHand = await evaluate(cdp, "document.querySelectorAll('#humanHand button[data-card-id]').length");
+    assert(reloadedHand === 6, "la mano vuelve con 6 cartas tras recargar");
+
+    /* Play the first card: it is visible, leaves the hand and reaches the trick. */
+    const clickable = await evaluate(cdp,
+      "(() => { const b = document.querySelector('#humanHand button[data-card-id]');" +
+      " return !!b && b.getClientRects().length > 0 && getComputedStyle(b).pointerEvents !== 'none'; })()"
+    );
+    assert(clickable, "la carta de la mano es visible y pulsable");
+    const cardId = await evaluate(cdp, "document.querySelector('#humanHand button[data-card-id]').dataset.cardId");
+    await evaluate(cdp, "document.querySelector('#humanHand button[data-card-id]').click()");
+    await waitFor(() => evaluate(cdp, "document.querySelectorAll('#humanHand button[data-card-id]').length === 5"),
+      "la carta jugada no sale de la mano");
+    const inTrick = await evaluate(cdp,
+      "!!document.querySelector('#trickArea [data-card-id=\"" + cardId + "\"]')"
+    );
+    assert(inTrick, "la carta jugada aparece en la baza");
+
+    /* Let the first AI turn run before checking the console. The slot count is
+       one per played card; the card inside it repeats the same data-card-id. */
+    await waitFor(() => evaluate(cdp, "document.querySelectorAll('#trickArea .trick-slot').length >= 2"),
+      "la IA no juega tras la carta humana", 5000);
+
+    /* No uncaught exception or console.error in the whole run. */
+    const exceptions = cdp.events.filter((event) => event.method === "Runtime.exceptionThrown");
+    assert(exceptions.length === 0, "sin excepciones en la página");
+    const consoleErrors = cdp.events.filter((event) =>
+      event.method === "Runtime.consoleAPICalled" && event.params.type === "error"
+    );
+    assert(consoleErrors.length === 0, "sin console.error en la página");
+
+    console.log("OK · " + assertions + " comprobaciones de interfaz");
+  } finally {
+    await cleanup();
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "test": "node tests/layout.js && node tests/validation.js",
     "test:server": "node tests/server.js",
+    "test:ui": "node tests/ui.js",
     "bench": "node tests/ai-levels.js"
   },
   "dependencies": {
