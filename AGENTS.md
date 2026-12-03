@@ -14,6 +14,11 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
   `tests/validation.js` (80 seeded AI-vs-AI matches); both must end with `OK ...`.
 - Server check: `npm run test:server` (or `node tests/server.js`): rooms, per-seat filtering,
   reconnect, kick, a full hand and one real WebSocket flow.
+- UI smoke: `npm run test:ui` (or `node tests/ui.js`): boots the real page in headless Chrome,
+  checks the six card buttons, the options sheet, focus return, persistence and a clean console;
+  needs `npm install` and Chrome (`CHROME_PATH` when it is not in a known place).
+- Container: `docker build -t guinote .` then `docker run -p 8787:8787 guinote`; the deploy notes
+  (proxy with the `/ws` upgrade, TLS, `ALLOWED_ORIGINS`, limits) live in `docs/deploy.md`.
 - Bench: `npm run bench [pares]` (or `node tests/ai-levels.js`): seeded experto-vs-normal
   head-to-head; each deal is played twice so the reparto never favours a side.
 - Lint: `npm run lint` (or `npx eslint .`), before finishing a change: `eslint.config.js` is the
@@ -24,8 +29,9 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
   `src/shared`, `src/net` and `src/ui` get the browser globals; `server.js`, `server/`, `tools/` and
   `tests/` get Node's. A rule that reports dead code is fixed in the code, not disabled inline.
 - `package.json` keeps those scripts; `eslint`, `@eslint/js` and `globals` are dev-only and never
-  reach the browser or the server (`ws` is still the only runtime dependency). No formatter, no CI,
-  no build step. Don't add more tooling unless asked.
+  reach the browser or the server (`ws` is still the only runtime dependency). No formatter and no
+  build step; GitHub Actions runs lint, the engine, server and UI suites and the bench on Node 22
+  and 24 for pushes to `main` and pull requests. Don't add more tooling unless asked.
 
 ## Architecture (easy to break)
 
@@ -75,6 +81,8 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 
 - Commits use Conventional Commits in English, with no AI attribution or
   `Co-Authored-By`; keep tests and docs in the same commit as the behavior.
+- Branch names are English kebab-case with a Conventional prefix
+  (`feat/online-weight-and-cache`), matching the commit type.
 - 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section banners.
 - Keep Spanish domain terms/UI copy (`oros`, `arrastre`, `montar`, `fallar`, `baza`, `piedra`);
   the persisted strings are frozen too (option values, `v: 1` save keys, card ids and asset names),
@@ -89,7 +97,8 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 - CSS is split by area (`base`, `layout`, `table`, `panels`, `overlays`, `responsive`) and the links
   in `index.html` are the cascade order; `responsive.css` loads last. It uses `:root` variables and
   media queries; preserve the animation toggle and `prefers-reduced-motion` behavior.
-- UI/CSS changes need a manual browser check at desktop and narrow widths.
+- UI/CSS changes need `npm run test:ui` for the wiring plus a manual browser check at desktop and
+  narrow widths.
 
 ## Project memory
 

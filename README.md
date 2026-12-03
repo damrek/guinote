@@ -52,7 +52,8 @@ código de cinco letras y un enlace para compartir. Los asientos que queden libr
 IA, y el servidor reparte y decide: tu navegador solo recibe tu mano.
 
 Cómo entrar, asientos, reconexión y red local, en
-**[`docs/manual.md`](docs/manual.md#jugar-online)**.
+**[`docs/manual.md`](docs/manual.md#jugar-online)**. Para publicarlo en internet, con Docker,
+proxy inverso, TLS y límites de uso: **[`docs/deploy.md`](docs/deploy.md)**.
 
 ## Inteligencia artificial
 
@@ -103,8 +104,11 @@ assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online
 docs/ia.md            Cómo juega la IA y qué explica el entrenador
+docs/deploy.md        Publicar el modo online: Docker, proxy, TLS y límites
+Dockerfile            Imagen de producción del servidor online
 tests/validation.js   Comprobaciones automáticas del motor
 tests/server.js       Comprobaciones de salas, filtrado y reconexión
+tests/ui.js           Humo de la interfaz en Chrome headless
 tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
 ```
 
@@ -118,9 +122,13 @@ archivos, sin servidor.
 ```bash
 npm run lint          # ESLint: código muerto, globals sin declarar y errores reales (sin formateo)
 npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
-npm run test:server   # salas, filtrado y reconexión (requiere npm install)
+npm run test:server   # salas, filtrado, reconexión y entrega estática (requiere npm install)
+npm run test:ui       # interfaz real en Chrome headless (requiere npm install y Chrome)
 npm run bench         # enfrentamiento sembrado experto vs normal
 ```
+
+GitHub Actions ejecuta esas mismas comprobaciones (lint, motor, servidor, interfaz y bench) en cada
+push a `main` y en cada pull request, con Node 22 y 24.
 
 `npm run lint` necesita `npm install` (ESLint es solo de desarrollo) y no formatea: las reglas son
 las recomendadas más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
@@ -131,7 +139,10 @@ corre en Node y debe seguir sin DOM.
 el mazo), que cada mano use las 40 cartas y sume 130 puntos, que la IA solo elija cartas legales,
 los cantes, el fin de partida y los casos de asistir, montar y fallar. `npm run test:server`
 comprueba el filtrado por asiento, el giro de equipos, los asientos vacíos, la reconexión con
-token, la expulsión y un flujo real por WebSocket.
+token, la expulsión, un flujo real por WebSocket y la entrega estática (validadores y `304`,
+gzip, caché del arte y `HEAD`). `npm run test:ui` arranca la mesa en Chrome
+headless con un perfil desechable: seis cartas accesibles, el diálogo de opciones, el retorno del
+foco, la persistencia al recargar y una consola sin errores.
 
 ## Créditos
 
@@ -139,3 +150,6 @@ Los naipes son recortes de la [Baraja española completa](https://commons.wikime
 de **Basquetteur** (Wikimedia Commons), publicada bajo
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Las imágenes de
 `assets/cards/` son obra derivada y se distribuyen con la misma licencia.
+
+El código es [MIT](LICENSE); esa licencia cubre el software, no los naipes, que mantienen su
+CC BY-SA 3.0 (la excepción queda anotada en `LICENSE` y en `assets/cards/README.md`).

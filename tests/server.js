@@ -4,10 +4,13 @@
    ========================================================================== */
 "use strict";
 
-const { loadEngine } = require("../tools/load-engine");
+const { loadEngine, ROOT } = require("../tools/load-engine");
 const { Room, RoomRegistry } = require("../server/rooms");
 const { buildView } = require("../server/view");
 const { createServer } = require("../server.js");
+const http = require("http");
+const fs = require("fs");
+const zlib = require("zlib");
 
 const G = loadEngine();
 
@@ -288,10 +291,155 @@ async function fullHandFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   6. Real HTTP server + WebSocket
+   6. Static delivery: validators, 304, gzip, cache policy and HEAD
+   -------------------------------------------------------------------------- */
+async function staticFlow() {
+  const app = createServer({ engine: G, logger: () => {} });
+  const address = await app.listen(0, "127.0.0.1");
+
+  const request = (pathname, options = {}) => new Promise((resolve, reject) => {
+    const req = http.request({
+      host: "127.0.0.1",
+      port: address.port,
+      path: pathname,
+      method: options.method || "GET",
+      headers: options.headers || {}
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        body: Buffer.concat(chunks)
+      }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+
+  const plain = await request("/");
+  assert(plain.status === 200, "index.html se sirve con 200");
+  assert(plain.headers["content-type"].startsWith("text/html"), "index.html lleva su tipo");
+  const indexStat = fs.statSync(ROOT + "/index.html");
+  const expectedEtag = '"' + indexStat.size.toString(16) + "-" +
+    Math.floor(indexStat.mtimeMs).toString(16) + '"';
+  assert(plain.headers.etag === expectedEtag, "el ETag se deriva del tamaño y la fecha");
+  assert(plain.headers["last-modified"], "el HTML lleva Last-Modified");
+  assert(plain.headers["cache-control"] === "no-cache", "el HTML se revalida siempre");
+  assert(plain.headers["x-content-type-options"] === "nosniff", "el HTML conserva nosniff");
+  assert(plain.headers["content-length"] === String(plain.body.length), "el HTML lleva su longitud");
+  assert(plain.headers["content-encoding"] === undefined, "sin Accept-Encoding llega en claro");
+  assert(plain.body.toString("utf8").includes("<html"), "el HTML llega entero");
+
+  const icon = await request("/favicon.ico");
+  assert(icon.status === 200 && icon.headers["content-type"] === "image/x-icon",
+    "el favicon se sirve con su tipo");
+  assert(icon.body[0] === 0 && icon.body[1] === 0 && icon.body[2] === 1,
+    "el favicon es un ICO de verdad");
+  assert(icon.headers["cache-control"] === "no-cache", "el favicon se revalida");
+
+  const zipped = await request("/", { headers: { "Accept-Encoding": "gzip" } });
+  assert(zipped.status === 200, "el HTML comprimido se sirve con 200");
+  assert(zipped.headers["content-encoding"] === "gzip", "con gzip el HTML viene comprimido");
+  assert(/accept-encoding/i.test(zipped.headers.vary || ""), "la respuesta varía por Accept-Encoding");
+  assert(zipped.body.length < plain.body.length, "el HTML comprimido pesa menos");
+  assert(zipped.headers["content-length"] === String(zipped.body.length),
+    "la longitud declarada es la comprimida");
+  assert(zlib.gunzipSync(zipped.body).equals(plain.body), "el gzip descomprime al HTML original");
+
+  const stale = await request("/", { headers: { "If-None-Match": "\"ajena\"" } });
+  assert(stale.status === 200 && stale.body.equals(plain.body), "un validador ajeno no ahorra la descarga");
+
+  const revalidated = await request("/", { headers: { "If-None-Match": plain.headers.etag } });
+  assert(revalidated.status === 304, "If-None-Match repetido responde 304");
+  assert(revalidated.body.length === 0, "el 304 no lleva cuerpo");
+  assert(revalidated.headers["content-length"] === undefined, "el 304 no declara longitud");
+  assert(revalidated.headers.etag === plain.headers.etag, "el 304 repite el ETag");
+  assert(revalidated.headers["transfer-encoding"] === undefined, "el 304 no se trocea");
+  assert(revalidated.headers["last-modified"] === plain.headers["last-modified"],
+    "el 304 repite el Last-Modified");
+  assert(/accept-encoding/i.test(revalidated.headers.vary || ""), "el 304 conserva el Vary");
+
+  const listed = await request("/", {
+    headers: { "If-None-Match": "\"ajena\", " + plain.headers.etag + ", \"otra\"" }
+  });
+  assert(listed.status === 304, "la lista de ETags encuentra el actual");
+  assert((await request("/", { headers: { "If-None-Match": "*" } })).status === 304,
+    "If-None-Match: * también responde 304");
+
+  const since = await request("/", { headers: { "If-Modified-Since": plain.headers["last-modified"] } });
+  assert(since.status === 304 && since.body.length === 0, "If-Modified-Since también responde 304");
+
+  const older = await request("/", {
+    headers: { "If-Modified-Since": new Date(Date.parse(plain.headers["last-modified"]) - 60000).toUTCString() }
+  });
+  assert(older.status === 200, "una fecha anterior obliga a descargar");
+
+  const mentioned = await request("/", {
+    headers: { "If-None-Match": "\"ajena\"", "If-Modified-Since": plain.headers["last-modified"] }
+  });
+  assert(mentioned.status === 200 && mentioned.body.equals(plain.body),
+    "If-None-Match manda sobre If-Modified-Since");
+
+  const css = await request("/css/base.css", { headers: { "Accept-Encoding": "gzip" } });
+  assert(css.status === 200 && css.headers["content-encoding"] === "gzip", "el CSS también se comprime");
+  assert(css.headers["cache-control"] === "no-cache", "el CSS se revalida siempre");
+
+  const small = await request("/src/shared/dom.js", { headers: { "Accept-Encoding": "gzip" } });
+  assert(small.status === 200, "los módulos pequeños se sirven");
+  assert(small.headers["content-encoding"] === undefined, "lo que no llega a 1 KB no se comprime");
+
+  const noGzip = await request("/css/base.css", { headers: { "Accept-Encoding": "identity" } });
+  assert(noGzip.headers["content-encoding"] === undefined, "sin gzip el CSS llega en claro");
+  const refused = await request("/css/base.css", { headers: { "Accept-Encoding": "gzip;q=0" } });
+  assert(refused.headers["content-encoding"] === undefined, "gzip;q=0 no se comprime");
+  const weighted = await request("/css/base.css", { headers: { "Accept-Encoding": "gzip;q=0.5" } });
+  assert(weighted.headers["content-encoding"] === "gzip", "un peso menor que 1 sigue aceptando gzip");
+
+  const art = await request("/assets/cards/oros-1.png", { headers: { "Accept-Encoding": "gzip" } });
+  assert(art.status === 200 && art.headers["content-type"] === "image/png", "el naipe se sirve como PNG");
+  assert(art.headers["content-encoding"] === undefined, "un PNG no se comprime");
+  assert(art.headers["cache-control"] === "public, max-age=31536000, immutable",
+    "el arte bajo assets/ es inmutable");
+  assert(art.body[0] === 0x89 && art.body.toString("ascii", 1, 4) === "PNG", "el naipe llega entero");
+  const artAgain = await request("/assets/cards/oros-1.png", { headers: { "If-None-Match": art.headers.etag } });
+  assert(artAgain.status === 304 && artAgain.body.length === 0, "el naipe también responde 304");
+  assert(artAgain.headers["cache-control"] === art.headers["cache-control"],
+    "el 304 del naipe conserva la política");
+  assert(artAgain.headers["content-length"] === undefined, "el 304 del naipe no declara longitud");
+
+  const artHead = await request("/assets/cards/oros-1.png", {
+    method: "HEAD",
+    headers: { "Accept-Encoding": "gzip" }
+  });
+  assert(artHead.status === 200 && artHead.body.length === 0, "HEAD del naipe no lleva cuerpo");
+  assert(artHead.headers["content-length"] === String(art.body.length),
+    "HEAD del naipe declara la longitud del PNG");
+  const head404 = await request("/assets/cards/no-existe.png", { method: "HEAD" });
+  assert(head404.status === 404 && head404.body.length === 0, "HEAD de un 404 no lleva cuerpo");
+
+  const head = await request("/", { method: "HEAD", headers: { "Accept-Encoding": "gzip" } });
+  assert(head.status === 200, "HEAD responde 200");
+  assert(head.body.length === 0, "HEAD no lleva cuerpo");
+  assert(head.headers["content-length"] === String(zipped.body.length), "HEAD declara la longitud comprimida");
+  assert(head.headers.etag === plain.headers.etag, "HEAD anuncia el validador");
+
+  assert((await request("/server/rooms.js")).status === 404, "el servidor no publica server/");
+  assert((await request("/tests/validation.js")).status === 404, "el servidor no publica tests/");
+  assert((await request("/assets/cards/no-existe.png")).status === 404, "un naipe ausente da 404");
+
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   7. Real HTTP server + WebSocket
    -------------------------------------------------------------------------- */
 async function websocketFlow() {
-  const app = createServer({ engine: G });
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    logger: (level, event, fields) => logs.push({ level, event, ...fields })
+  });
   const address = await app.listen(0, "127.0.0.1");
   const httpBase = "http://127.0.0.1:" + address.port;
   const base = "ws://127.0.0.1:" + address.port + "/ws";
@@ -304,6 +452,17 @@ async function websocketFlow() {
   assert(await status("/assets/cards/oros-1.png") === 200, "el servidor publica los naipes");
   assert(await status("/server/rooms.js") === 404, "el servidor nunca publica server/");
   assert(await status("/tests/validation.js") === 404, "el servidor nunca publica tests/");
+  assert(await status("/assets/../server.js") === 404, "la travesía desde assets/ no sale");
+  assert(await status("/assets/..%2fserver.js") === 404,
+    "un %2f decodificado tampoco escapa de assets/");
+  assert(await status("/css/..%2f..%2fserver.js") === 404, "ni dos saltos desde css/");
+  assert(await status("/assets/..%2Fserver.js") === 404, "el %2F en mayúscula tampoco escapa");
+  assert(await status("/assets/%2e%2e%2fserver.js") === 404, "los puntos codificados tampoco");
+  assert(await status("/assets/..%5cserver.js") === 404, "ni el separador de Windows");
+  assert(await status("/assets/..%252fserver.js") === 404, "ni el doble codificado");
+  assert(await status("/assets/cards/oros-1.png%00") === 400,
+    "un byte nulo se rechaza antes de tocar el disco");
+  assert(await status("/") === 200, "el servidor sigue en pie tras la petición nula");
 
   const open = (url) => new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
@@ -332,6 +491,38 @@ async function websocketFlow() {
   assert(joinedB && joinedB.seat === 1, "el invitado entra en el asiento libre");
   assert(inboxA.some((message) => message.t === "room" && message.room.seats[1].nick === "Beto"),
     "el anfitrión ve entrar al invitado");
+  assert(logs.some((entry) => entry.event === "server.listen" && entry.level === "info"),
+    "el arranque deja un log estructurado");
+  assert(logs.some((entry) => entry.event === "room.create" && entry.code === joined.code),
+    "crear sala deja un log estructurado");
+
+  /* A room that throws must be answered and logged without killing the socket. */
+  const room = app.registry.get(joined.code);
+  const originalChat = room.chatMessage;
+  room.chatMessage = () => { throw new Error("fallo de prueba"); };
+  inboxA.length = 0;
+  clientA.send(JSON.stringify({ t: "chat", text: "hola" }));
+  await wait(120);
+  const failure = inboxA.find((message) => message.t === "error");
+  assert(failure && /Error interno/.test(failure.message), "un fallo interno responde con error");
+  assert(logs.some((entry) => entry.event === "message.failed" && entry.level === "error" &&
+    /fallo de prueba/.test(entry.message)), "el fallo interno se registra con contexto");
+  assert(clientA.readyState === WebSocket.OPEN, "el socket sobrevive al fallo");
+  room.chatMessage = originalChat;
+  clientA.send(JSON.stringify({ t: "chat", text: "sigo" }));
+  await wait(120);
+  assert(inboxA.some((message) => message.t === "chat" && message.message.text === "sigo"),
+    "el chat funciona después del fallo");
+
+  const originalCreate = app.registry.create;
+  app.registry.create = () => { throw new Error("registro roto"); };
+  inboxA.length = 0;
+  clientA.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inboxA.some((message) => message.t === "error"), "un registro que falla responde error");
+  assert(logs.some((entry) => entry.event === "message.failed" && /registro roto/.test(entry.message)),
+    "el fallo del registro también se registra");
+  app.registry.create = originalCreate;
 
   clientA.send(JSON.stringify({ t: "start" }));
   await wait(150);
@@ -354,7 +545,157 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   7. Full room and protocol errors
+   8. Origin check on the WebSocket upgrade
+   -------------------------------------------------------------------------- */
+async function originFlow() {
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    allowedOrigins: ["http://mesa.example"],
+    logger: (level, event, fields) => logs.push({ level, event, ...fields })
+  });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const attempt = (origin) => new Promise((resolve) => {
+    const socket = new WebSocket(base, origin === undefined ? {} : { headers: { Origin: origin } });
+    socket.once("open", () => {
+      socket.close();
+      resolve({ open: true });
+    });
+    socket.once("unexpected-response", (request, response) => {
+      response.resume();
+      resolve({ open: false, status: response.statusCode });
+    });
+    socket.once("error", () => {
+      /* the unexpected-response carries the reason */
+    });
+  });
+
+  const same = await attempt("http://127.0.0.1:" + address.port);
+  assert(same.open, "el mismo origen puede conectarse");
+  const listed = await attempt("http://mesa.example");
+  assert(listed.open, "un origen de ALLOWED_ORIGINS puede conectarse");
+  const foreign = await attempt("http://evil.example");
+  assert(!foreign.open && foreign.status === 401, "un origen ajeno recibe 401");
+  const opaque = await attempt("null");
+  assert(!opaque.open, "un origen opaco se rechaza");
+  const empty = await attempt("");
+  assert(!empty.open, "un origen vacío se rechaza");
+  const wrongPort = await attempt("http://127.0.0.1:1");
+  assert(!wrongPort.open, "otro puerto no es el mismo origen");
+  /* Behind a TLS proxy the app sees http, so the scheme is relaxed for the same host. */
+  const otherScheme = await attempt("https://127.0.0.1:" + address.port);
+  assert(otherScheme.open, "el mismo host con otro esquema conecta (proxy TLS)");
+  const duplicated = await attempt(["http://mesa.example", "http://evil.example"]);
+  assert(!duplicated.open, "dos cabeceras Origin se rechazan");
+  assert(logs.some((entry) => entry.event === "ws.origin_rejected" && entry.level === "warn" &&
+    entry.origin === "http://evil.example"), "el rechazo deja un aviso en el log");
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   9. Rate limits: chat per socket and rooms per address
+   -------------------------------------------------------------------------- */
+async function rateFlow() {
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    logger: (level, event, fields) => logs.push({ level, event, ...fields }),
+    limits: { chat: { windowMs: 60000, max: 3 }, create: { windowMs: 60000, max: 2 } }
+  });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+  const inbox = [];
+  const socket = await new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+  socket.on("message", (raw) => inbox.push(JSON.parse(String(raw))));
+
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "joined"), "la primera sala se crea");
+
+  for (let index = 0; index < 3; index++) {
+    socket.send(JSON.stringify({ t: "chat", text: "m" + index }));
+  }
+  await wait(150);
+  assert(inbox.filter((message) => message.t === "chat").length === 3, "el chat admite su cupo");
+  inbox.length = 0;
+  socket.send(JSON.stringify({ t: "chat", text: "una más" }));
+  await wait(120);
+  const chatLimit = inbox.find((message) => message.t === "error");
+  assert(chatLimit && /demasiado rápido/i.test(chatLimit.message), "el chat corta al pasarse");
+  assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "chat"),
+    "el límite de chat se registra");
+
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.filter((message) => message.t === "joined").length === 1, "la segunda sala aún se crea");
+  inbox.length = 0;
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  const createLimit = inbox.find((message) => message.t === "error");
+  assert(createLimit && /Demasiadas salas/.test(createLimit.message), "crear salas también se corta");
+  assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "create"),
+    "el límite de salas se registra");
+
+  socket.close();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   10. Default limits, as shipped
+   -------------------------------------------------------------------------- */
+async function defaultLimitsFlow() {
+  const app = createServer({ engine: G, logger: () => {} });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+  const inbox = [];
+  const socket = await new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+  socket.on("message", (raw) => inbox.push(JSON.parse(String(raw))));
+
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "joined"), "se entra en la primera sala");
+
+  for (let index = 0; index < 10; index++) {
+    socket.send(JSON.stringify({ t: "chat", text: "c" + index }));
+  }
+  await wait(200);
+  assert(inbox.filter((message) => message.t === "chat").length === 10,
+    "diez mensajes de chat caben en el cupo por defecto");
+  socket.send(JSON.stringify({ t: "chat", text: "once" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "error"), "el undécimo mensaje se corta");
+
+  for (let index = 0; index < 4; index++) {
+    socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+    await wait(60);
+  }
+  await wait(120);
+  assert(inbox.filter((message) => message.t === "joined").length === 5,
+    "cinco salas por minuto caben en el cupo por defecto");
+  inbox.length = 0;
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "error"), "la sexta sala del minuto se corta");
+
+  socket.close();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   11. Full room and protocol errors
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });
@@ -370,7 +711,7 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   8. Classic online: cante, seven and pass travel through the room
+   12. Classic online: cante, seven and pass travel through the room
    -------------------------------------------------------------------------- */
 async function classicFlow() {
   const room = makeRoom({ variant: "clasico", delays: { ai: 2, trick: 2, hand: 60000 } });
@@ -420,7 +761,7 @@ async function classicFlow() {
   room.cancelTimer();
 }
 
-roomFlow().then(fullHandFlow).then(classicFlow).then(websocketFlow).then(
+roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(defaultLimitsFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);

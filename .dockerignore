@@ -1,0 +1,8 @@
+node_modules
+.git
+.github
+tests
+odd
+docs
+assets/screenshots
+*.md

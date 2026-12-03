@@ -15,6 +15,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const { WebSocketServer } = require("ws");
 const { loadEngine, ROOT } = require("./tools/load-engine");
 const { RoomRegistry } = require("./server/rooms");
@@ -23,6 +24,12 @@ const { buildView } = require("./server/view");
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const MAX_PAYLOAD = 8 * 1024;
+const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+/* Basic abuse limits: one socket cannot flood chat, one address cannot create rooms. */
+const RATE_LIMITS = {
+  chat: { windowMs: 10 * 1000, max: 10 },
+  create: { windowMs: 60 * 1000, max: 5 }
+};
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -42,13 +49,55 @@ const MIME = {
 const PUBLIC_DIRS = ["css", "src", "assets"];
 const PUBLIC_FILES = ["index.html", "favicon.ico"];
 
+/* Text types worth compressing; PNG and the other binaries are already packed. */
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg"]);
+const MIN_GZIP = 1024;
+const TEXT_CACHE = "no-cache";
+/* Card art is frozen per filename: a new drawing needs a new name. */
+const ASSET_CACHE = "public, max-age=31536000, immutable";
+
 function resolvePublic(pathname) {
   const rel = pathname.replace(/^\/+/, "");
   if (!rel) return path.join(ROOT, "index.html");
   const top = rel.split("/")[0];
-  if (PUBLIC_DIRS.includes(top) && rel.includes("/")) return path.resolve(ROOT, rel);
+  if (PUBLIC_DIRS.includes(top) && rel.includes("/")) {
+    const root = path.resolve(ROOT, top);
+    const full = path.resolve(ROOT, rel);
+    /* Decoded `%2f` can smuggle `..` past the URL parser: stay inside the folder. */
+    return full.startsWith(root + path.sep) ? full : null;
+  }
   if (PUBLIC_FILES.includes(rel)) return path.resolve(ROOT, rel);
   return null;
+}
+
+function notFound(res) {
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
+}
+
+/* Size and mtime identify the bytes: any edit changes at least one of them. */
+function etagOf(stat) {
+  return '"' + stat.size.toString(16) + "-" + Math.floor(stat.mtimeMs).toString(16) + '"';
+}
+
+function acceptsGzip(req) {
+  const header = req.headers["accept-encoding"];
+  if (!header) return false;
+  return header.split(",").some((part) => {
+    const [coding, ...params] = part.trim().toLowerCase().split(";");
+    if (coding !== "gzip") return false;
+    return !params.some((param) => /^q\s*=\s*0(?:\.0*)?$/.test(param.trim()));
+  });
+}
+
+/* If-None-Match wins over If-Modified-Since, as the RFC orders them. */
+function notModified(req, etag, mtimeMs) {
+  const noneMatch = req.headers["if-none-match"];
+  if (noneMatch) {
+    const tags = noneMatch.split(",").map((tag) => tag.trim());
+    return tags.includes("*") || tags.includes(etag);
+  }
+  const since = Date.parse(req.headers["if-modified-since"] || "");
+  return !Number.isNaN(since) && Math.floor(mtimeMs / 1000) * 1000 <= since;
 }
 
 function serveStatic(req, res) {
@@ -59,23 +108,59 @@ function serveStatic(req, res) {
     res.writeHead(400).end("Petición no válida");
     return;
   }
+  /* A decoded %00 makes fs.stat throw synchronously and would kill the process. */
+  if (pathname.includes("\0")) {
+    res.writeHead(400).end("Petición no válida");
+    return;
+  }
   if (pathname === "/") pathname = "/index.html";
   const full = resolvePublic(pathname);
   if (!full || (!full.startsWith(ROOT + path.sep))) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
+    notFound(res);
     return;
   }
-  fs.readFile(full, (error, data) => {
-    if (error) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
+  fs.stat(full, (statError, stat) => {
+    if (statError || !stat.isFile()) {
+      notFound(res);
       return;
     }
-    res.writeHead(200, {
-      "Content-Type": MIME[path.extname(full).toLowerCase()] || "application/octet-stream",
-      "Cache-Control": "no-cache",
+    const ext = path.extname(full).toLowerCase();
+    const compressible = COMPRESSIBLE.has(ext);
+    const etag = etagOf(stat);
+    const headers = {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": pathname.startsWith("/assets/") ? ASSET_CACHE : TEXT_CACHE,
+      "ETag": etag,
+      "Last-Modified": stat.mtime.toUTCString(),
       "X-Content-Type-Options": "nosniff"
+    };
+    if (compressible) headers.Vary = "Accept-Encoding";
+    if (notModified(req, etag, stat.mtimeMs)) {
+      res.writeHead(304, headers).end();
+      return;
+    }
+    fs.readFile(full, (readError, data) => {
+      if (readError) {
+        notFound(res);
+        return;
+      }
+      const send = (body) => {
+        headers["Content-Length"] = body.length;
+        res.writeHead(200, headers).end(body);
+      };
+      if (!compressible || data.length < MIN_GZIP || !acceptsGzip(req)) {
+        send(data);
+        return;
+      }
+      zlib.gzip(data, (gzipError, body) => {
+        if (gzipError) {
+          send(data);
+          return;
+        }
+        headers["Content-Encoding"] = "gzip";
+        send(body);
+      });
     });
-    res.end(data);
   });
 }
 
@@ -88,17 +173,114 @@ function sendJson(socket, message) {
   }
 }
 
+/* One JSON line per event: stdout for info/debug, stderr for warn/error. */
+function createLogger(level = process.env.LOG_LEVEL) {
+  const threshold = LOG_LEVELS[String(level || "").toLowerCase()] || LOG_LEVELS.info;
+  return (name, event, fields) => {
+    const weight = LOG_LEVELS[name] || LOG_LEVELS.info;
+    if (weight < threshold) return;
+    const line = JSON.stringify(Object.assign({ at: new Date().toISOString(), level: name, event }, fields));
+    (weight >= LOG_LEVELS.warn ? process.stderr : process.stdout).write(line + "\n");
+  };
+}
+
+/* Sliding-window counters; the map prunes itself so IPs do not pile up. */
+function createRateGuard(limits = {}) {
+  const config = {};
+  for (const name of Object.keys(RATE_LIMITS)) {
+    config[name] = Object.assign({}, RATE_LIMITS[name], limits[name]);
+  }
+  const hits = new Map();
+  const guard = {
+    allow(name, key, now = Date.now()) {
+      if (hits.size > 1000) guard.prune(now);
+      const entry = hits.get(key) || { name, times: [] };
+      const window = config[name];
+      entry.times = entry.times.filter((at) => now - at < window.windowMs);
+      if (entry.times.length >= window.max) {
+        hits.set(key, entry);
+        return false;
+      }
+      entry.times.push(now);
+      hits.set(key, entry);
+      return true;
+    },
+    prune(now = Date.now()) {
+      for (const [key, entry] of hits) {
+        const window = config[entry.name];
+        if (!entry.times.length || now - entry.times[entry.times.length - 1] >= window.windowMs) {
+          hits.delete(key);
+        }
+      }
+    }
+  };
+  return guard;
+}
+
+/* Origins arrive as `scheme://host[:port]`; compare them in that shape. */
+function normalizeOrigin(value) {
+  try {
+    return new URL(String(value).trim()).origin.toLowerCase();
+  } catch (error) {
+    return "";
+  }
+}
+
+function allowedOriginsOf(options) {
+  const extra = options.allowedOrigins;
+  const list = Array.isArray(extra)
+    ? extra
+    : String(extra == null ? process.env.ALLOWED_ORIGINS || "" : extra).split(",");
+  return list.map(normalizeOrigin).filter(Boolean);
+}
+
+/* No Origin (CLI, tests), the same host, or an explicitly allowed origin. */
+function originAllowed(req, allowed) {
+  const origin = req.headers.origin;
+  /* No header at all is a native client; an empty or invalid one is not. */
+  if (origin === undefined) return true;
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  if (allowed.includes(normalized)) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch (error) {
+    return false;
+  }
+}
+
 function createServer(options = {}) {
   const G = options.engine || loadEngine();
   const registry = options.registry || new RoomRegistry({ G });
+  const log = options.logger || createLogger();
+  const allowedOrigins = allowedOriginsOf(options);
+  const rate = createRateGuard(options.limits);
+  let connections = 0;
   const server = http.createServer(serveStatic);
-  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_PAYLOAD });
+  const wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: MAX_PAYLOAD,
+    verifyClient: (info) => {
+      if (originAllowed(info.req, allowedOrigins)) return true;
+      log("warn", "ws.origin_rejected", {
+        origin: info.req.headers.origin,
+        host: info.req.headers.host
+      });
+      return false;
+    }
+  });
 
   const sweeper = setInterval(() => registry.sweep(), 60 * 1000);
   if (sweeper.unref) sweeper.unref();
 
-  wss.on("connection", (ws) => {
-    const session = { room: null, seat: null };
+  wss.on("connection", (ws, req) => {
+    const session = {
+      id: ++connections,
+      room: null,
+      seat: null,
+      ip: (req && req.socket && req.socket.remoteAddress) || "desconocida"
+    };
     /* Adapter: rooms speak in objects and here they are serialized to JSON. */
     const link = {
       send: (message) => sendJson(ws, message),
@@ -131,17 +313,13 @@ function createServer(options = {}) {
       room.broadcastRoom();
     };
 
-    ws.on("message", (raw) => {
-      let msg;
-      try {
-        msg = JSON.parse(String(raw));
-      } catch (error) {
-        fail("Mensaje no válido.");
-        return;
-      }
-      if (!msg || typeof msg.t !== "string") return;
-
+    const handle = (msg) => {
       if (msg.t === "create") {
+        if (!rate.allow("create", "ip:" + session.ip)) {
+          log("warn", "rate.limited", { limit: "create" });
+          fail("Demasiadas salas seguidas. Espera un minuto.");
+          return;
+        }
         const created = registry.create({ variant: msg.variant, matchTarget: msg.matchTarget });
         if (!created.ok) {
           fail(created.error);
@@ -152,6 +330,7 @@ function createServer(options = {}) {
           fail(joined.error);
           return;
         }
+        log("info", "room.create", { code: created.room.code, seat: joined.seat });
         enter(created.room, joined.seat, joined.token, false);
         return;
       }
@@ -162,6 +341,11 @@ function createServer(options = {}) {
           fail(joined.error);
           return;
         }
+        log("info", "room.join", {
+          code: joined.room.code,
+          seat: joined.seat,
+          rejoined: !!joined.rejoined
+        });
         enter(joined.room, joined.seat, joined.token, joined.rejoined);
         return;
       }
@@ -178,7 +362,14 @@ function createServer(options = {}) {
         case "sit": result = room.sit(seat, Number(msg.seat)); break;
         case "ready": result = room.setReady(seat, msg.value); break;
         case "nick": result = room.setNick(seat, msg.name); break;
-        case "chat": result = room.chatMessage(seat, msg.text); break;
+        case "chat":
+          if (!rate.allow("chat", "socket:" + session.id)) {
+            log("warn", "rate.limited", { limit: "chat", room: room.code, seat });
+            fail("Vas demasiado rápido. Espera unos segundos.");
+            return;
+          }
+          result = room.chatMessage(seat, msg.text);
+          break;
         case "start": result = room.start(seat); break;
         case "kick": result = room.kick(seat, Number(msg.seat)); break;
         case "play": result = room.play(seat, msg.card); break;
@@ -197,6 +388,29 @@ function createServer(options = {}) {
           return;
       }
       if (!result.ok) fail(result.error);
+    };
+
+    ws.on("message", (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(String(raw));
+      } catch (error) {
+        fail("Mensaje no válido.");
+        return;
+      }
+      if (!msg || typeof msg.t !== "string") return;
+      /* One throwing room must not take the process down with it. */
+      try {
+        handle(msg);
+      } catch (error) {
+        log("error", "message.failed", {
+          type: msg.t,
+          room: session.room ? session.room.code : null,
+          seat: session.seat,
+          message: error && error.message
+        });
+        fail("Error interno.");
+      }
     });
 
     ws.on("close", () => {
@@ -216,7 +430,11 @@ function createServer(options = {}) {
     listen(port = PORT, host = HOST) {
       return new Promise((resolve, reject) => {
         server.once("error", reject);
-        server.listen(port, host, () => resolve(server.address()));
+        server.listen(port, host, () => {
+          const address = server.address();
+          log("info", "server.listen", { address: address.address, port: address.port });
+          resolve(address);
+        });
       });
     },
     close() {
