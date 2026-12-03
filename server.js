@@ -102,6 +102,11 @@ function serveStatic(req, res) {
     res.writeHead(400).end("Petición no válida");
     return;
   }
+  /* A decoded %00 makes fs.stat throw synchronously and would kill the process. */
+  if (pathname.includes("\0")) {
+    res.writeHead(400).end("Petición no válida");
+    return;
+  }
   if (pathname === "/") pathname = "/index.html";
   const full = resolvePublic(pathname);
   if (!full || (!full.startsWith(ROOT + path.sep))) {

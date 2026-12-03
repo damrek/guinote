@@ -4,11 +4,12 @@
    ========================================================================== */
 "use strict";
 
-const { loadEngine } = require("../tools/load-engine");
+const { loadEngine, ROOT } = require("../tools/load-engine");
 const { Room, RoomRegistry } = require("../server/rooms");
 const { buildView } = require("../server/view");
 const { createServer } = require("../server.js");
 const http = require("http");
+const fs = require("fs");
 const zlib = require("zlib");
 
 const G = loadEngine();
@@ -319,7 +320,10 @@ async function staticFlow() {
   const plain = await request("/");
   assert(plain.status === 200, "index.html se sirve con 200");
   assert(plain.headers["content-type"].startsWith("text/html"), "index.html lleva su tipo");
-  assert(/^"[0-9a-f]+-[0-9a-f]+"$/.test(plain.headers.etag || ""), "el HTML lleva ETag de tamaño y fecha");
+  const indexStat = fs.statSync(ROOT + "/index.html");
+  const expectedEtag = '"' + indexStat.size.toString(16) + "-" +
+    Math.floor(indexStat.mtimeMs).toString(16) + '"';
+  assert(plain.headers.etag === expectedEtag, "el ETag se deriva del tamaño y la fecha");
   assert(plain.headers["last-modified"], "el HTML lleva Last-Modified");
   assert(plain.headers["cache-control"] === "no-cache", "el HTML se revalida siempre");
   assert(plain.headers["x-content-type-options"] === "nosniff", "el HTML conserva nosniff");
@@ -344,9 +348,17 @@ async function staticFlow() {
   assert(revalidated.body.length === 0, "el 304 no lleva cuerpo");
   assert(revalidated.headers["content-length"] === undefined, "el 304 no declara longitud");
   assert(revalidated.headers.etag === plain.headers.etag, "el 304 repite el ETag");
+  assert(revalidated.headers["transfer-encoding"] === undefined, "el 304 no se trocea");
   assert(revalidated.headers["last-modified"] === plain.headers["last-modified"],
     "el 304 repite el Last-Modified");
   assert(/accept-encoding/i.test(revalidated.headers.vary || ""), "el 304 conserva el Vary");
+
+  const listed = await request("/", {
+    headers: { "If-None-Match": "\"ajena\", " + plain.headers.etag + ", \"otra\"" }
+  });
+  assert(listed.status === 304, "la lista de ETags encuentra el actual");
+  assert((await request("/", { headers: { "If-None-Match": "*" } })).status === 304,
+    "If-None-Match: * también responde 304");
 
   const since = await request("/", { headers: { "If-Modified-Since": plain.headers["last-modified"] } });
   assert(since.status === 304 && since.body.length === 0, "If-Modified-Since también responde 304");
@@ -372,6 +384,10 @@ async function staticFlow() {
 
   const noGzip = await request("/css/base.css", { headers: { "Accept-Encoding": "identity" } });
   assert(noGzip.headers["content-encoding"] === undefined, "sin gzip el CSS llega en claro");
+  const refused = await request("/css/base.css", { headers: { "Accept-Encoding": "gzip;q=0" } });
+  assert(refused.headers["content-encoding"] === undefined, "gzip;q=0 no se comprime");
+  const weighted = await request("/css/base.css", { headers: { "Accept-Encoding": "gzip;q=0.5" } });
+  assert(weighted.headers["content-encoding"] === "gzip", "un peso menor que 1 sigue aceptando gzip");
 
   const art = await request("/assets/cards/oros-1.png", { headers: { "Accept-Encoding": "gzip" } });
   assert(art.status === 200 && art.headers["content-type"] === "image/png", "el naipe se sirve como PNG");
@@ -383,6 +399,17 @@ async function staticFlow() {
   assert(artAgain.status === 304 && artAgain.body.length === 0, "el naipe también responde 304");
   assert(artAgain.headers["cache-control"] === art.headers["cache-control"],
     "el 304 del naipe conserva la política");
+  assert(artAgain.headers["content-length"] === undefined, "el 304 del naipe no declara longitud");
+
+  const artHead = await request("/assets/cards/oros-1.png", {
+    method: "HEAD",
+    headers: { "Accept-Encoding": "gzip" }
+  });
+  assert(artHead.status === 200 && artHead.body.length === 0, "HEAD del naipe no lleva cuerpo");
+  assert(artHead.headers["content-length"] === String(art.body.length),
+    "HEAD del naipe declara la longitud del PNG");
+  const head404 = await request("/assets/cards/no-existe.png", { method: "HEAD" });
+  assert(head404.status === 404 && head404.body.length === 0, "HEAD de un 404 no lleva cuerpo");
 
   const head = await request("/", { method: "HEAD", headers: { "Accept-Encoding": "gzip" } });
   assert(head.status === 200, "HEAD responde 200");
@@ -418,6 +445,13 @@ async function websocketFlow() {
   assert(await status("/assets/..%2fserver.js") === 404,
     "un %2f decodificado tampoco escapa de assets/");
   assert(await status("/css/..%2f..%2fserver.js") === 404, "ni dos saltos desde css/");
+  assert(await status("/assets/..%2Fserver.js") === 404, "el %2F en mayúscula tampoco escapa");
+  assert(await status("/assets/%2e%2e%2fserver.js") === 404, "los puntos codificados tampoco");
+  assert(await status("/assets/..%5cserver.js") === 404, "ni el separador de Windows");
+  assert(await status("/assets/..%252fserver.js") === 404, "ni el doble codificado");
+  assert(await status("/assets/cards/oros-1.png%00") === 400,
+    "un byte nulo se rechaza antes de tocar el disco");
+  assert(await status("/") === 200, "el servidor sigue en pie tras la petición nula");
 
   const open = (url) => new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
