@@ -79,6 +79,8 @@ technical decisions and recurring gotchas live in `MEMORY.md`.
 
 - Commits use Conventional Commits in English, with no AI attribution or
   `Co-Authored-By`; keep tests and docs in the same commit as the behavior.
+- Branch names are English kebab-case with a Conventional prefix
+  (`feat/online-weight-and-cache`), matching the commit type.
 - 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section banners.
 - Keep Spanish domain terms/UI copy (`oros`, `arrastre`, `montar`, `fallar`, `baza`, `piedra`);
   the persisted strings are frozen too (option values, `v: 1` save keys, card ids and asset names),

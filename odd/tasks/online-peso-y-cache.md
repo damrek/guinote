@@ -2,7 +2,7 @@
 
 Objective: cut what the online mode downloads (validators, gzip, palette card art) without a
 build step or a new dependency, and keep local `file://` play untouched.
-Branch: `feat/online-peso-y-cache` · Delivery: `ask-on-risk` · Test runner: `node tests/server.js`
+Branch: `feat/online-weight-and-cache` · Delivery: `ask-on-risk` · Test runner: `node tests/server.js`
 
 ## Specs
 
