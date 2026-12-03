@@ -570,7 +570,60 @@ async function originFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   9. Full room and protocol errors
+   9. Rate limits: chat per socket and rooms per address
+   -------------------------------------------------------------------------- */
+async function rateFlow() {
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    logger: (level, event, fields) => logs.push({ level, event, ...fields }),
+    limits: { chat: { windowMs: 60000, max: 3 }, create: { windowMs: 60000, max: 2 } }
+  });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+  const inbox = [];
+  const socket = await new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+  socket.on("message", (raw) => inbox.push(JSON.parse(String(raw))));
+
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "joined"), "la primera sala se crea");
+
+  for (let index = 0; index < 3; index++) {
+    socket.send(JSON.stringify({ t: "chat", text: "m" + index }));
+  }
+  await wait(150);
+  assert(inbox.filter((message) => message.t === "chat").length === 3, "el chat admite su cupo");
+  inbox.length = 0;
+  socket.send(JSON.stringify({ t: "chat", text: "una más" }));
+  await wait(120);
+  const chatLimit = inbox.find((message) => message.t === "error");
+  assert(chatLimit && /demasiado rápido/i.test(chatLimit.message), "el chat corta al pasarse");
+  assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "chat"),
+    "el límite de chat se registra");
+
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.filter((message) => message.t === "joined").length === 1, "la segunda sala aún se crea");
+  inbox.length = 0;
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  const createLimit = inbox.find((message) => message.t === "error");
+  assert(createLimit && /Demasiadas salas/.test(createLimit.message), "crear salas también se corta");
+  assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "create"),
+    "el límite de salas se registra");
+
+  socket.close();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   10. Full room and protocol errors
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });
@@ -586,7 +639,7 @@ async function originFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   10. Classic online: cante, seven and pass travel through the room
+   11. Classic online: cante, seven and pass travel through the room
    -------------------------------------------------------------------------- */
 async function classicFlow() {
   const room = makeRoom({ variant: "clasico", delays: { ai: 2, trick: 2, hand: 60000 } });
@@ -636,7 +689,7 @@ async function classicFlow() {
   room.cancelTimer();
 }
 
-roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(
+roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);

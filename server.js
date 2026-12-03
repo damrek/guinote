@@ -25,6 +25,11 @@ const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const MAX_PAYLOAD = 8 * 1024;
 const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+/* Basic abuse limits: one socket cannot flood chat, one address cannot create rooms. */
+const RATE_LIMITS = {
+  chat: { windowMs: 10 * 1000, max: 10 },
+  create: { windowMs: 60 * 1000, max: 5 }
+};
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -179,9 +184,41 @@ function createLogger(level = process.env.LOG_LEVEL) {
   };
 }
 
+/* Sliding-window counters; the map prunes itself so IPs do not pile up. */
+function createRateGuard(limits = {}) {
+  const config = {};
+  for (const name of Object.keys(RATE_LIMITS)) {
+    config[name] = Object.assign({}, RATE_LIMITS[name], limits[name]);
+  }
+  const hits = new Map();
+  const guard = {
+    allow(name, key, now = Date.now()) {
+      if (hits.size > 1000) guard.prune(now);
+      const entry = hits.get(key) || { name, times: [] };
+      const window = config[name];
+      entry.times = entry.times.filter((at) => now - at < window.windowMs);
+      if (entry.times.length >= window.max) {
+        hits.set(key, entry);
+        return false;
+      }
+      entry.times.push(now);
+      hits.set(key, entry);
+      return true;
+    },
+    prune(now = Date.now()) {
+      for (const [key, entry] of hits) {
+        const window = config[entry.name];
+        if (!entry.times.length || now - entry.times[entry.times.length - 1] >= window.windowMs) {
+          hits.delete(key);
+        }
+      }
+    }
+  };
+  return guard;
+}
+
 /* Origins arrive as `scheme://host[:port]`; compare them in that shape. */
-function normalizeOrigin(value) {
-  try {
+function normalizeOrigin(value) {  try {
     return new URL(String(value).trim()).origin.toLowerCase();
   } catch (error) {
     return "";
@@ -215,6 +252,8 @@ function createServer(options = {}) {
   const registry = options.registry || new RoomRegistry({ G });
   const log = options.logger || createLogger();
   const allowedOrigins = allowedOriginsOf(options);
+  const rate = createRateGuard(options.limits);
+  let connections = 0;
   const server = http.createServer(serveStatic);
   const wss = new WebSocketServer({
     server,
@@ -233,8 +272,13 @@ function createServer(options = {}) {
   const sweeper = setInterval(() => registry.sweep(), 60 * 1000);
   if (sweeper.unref) sweeper.unref();
 
-  wss.on("connection", (ws) => {
-    const session = { room: null, seat: null };
+  wss.on("connection", (ws, req) => {
+    const session = {
+      id: ++connections,
+      room: null,
+      seat: null,
+      ip: (req && req.socket && req.socket.remoteAddress) || "desconocida"
+    };
     /* Adapter: rooms speak in objects and here they are serialized to JSON. */
     const link = {
       send: (message) => sendJson(ws, message),
@@ -269,6 +313,11 @@ function createServer(options = {}) {
 
     const handle = (msg) => {
       if (msg.t === "create") {
+        if (!rate.allow("create", "ip:" + session.ip)) {
+          log("warn", "rate.limited", { limit: "create" });
+          fail("Demasiadas salas seguidas. Espera un minuto.");
+          return;
+        }
         const created = registry.create({ variant: msg.variant, matchTarget: msg.matchTarget });
         if (!created.ok) {
           fail(created.error);
@@ -311,8 +360,14 @@ function createServer(options = {}) {
         case "sit": result = room.sit(seat, Number(msg.seat)); break;
         case "ready": result = room.setReady(seat, msg.value); break;
         case "nick": result = room.setNick(seat, msg.name); break;
-        case "chat": result = room.chatMessage(seat, msg.text); break;
-        case "start": result = room.start(seat); break;
+        case "chat":
+          if (!rate.allow("chat", "socket:" + session.id)) {
+            log("warn", "rate.limited", { limit: "chat", room: room.code, seat });
+            fail("Vas demasiado rápido. Espera unos segundos.");
+            return;
+          }
+          result = room.chatMessage(seat, msg.text);
+          break;        case "start": result = room.start(seat); break;
         case "kick": result = room.kick(seat, Number(msg.seat)); break;
         case "play": result = room.play(seat, msg.card); break;
         case "declare": result = room.declare(seat, msg.points, msg.suit); break;
