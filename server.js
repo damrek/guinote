@@ -179,12 +179,56 @@ function createLogger(level = process.env.LOG_LEVEL) {
   };
 }
 
+/* Origins arrive as `scheme://host[:port]`; compare them in that shape. */
+function normalizeOrigin(value) {
+  try {
+    return new URL(String(value).trim()).origin.toLowerCase();
+  } catch (error) {
+    return "";
+  }
+}
+
+function allowedOriginsOf(options) {
+  const extra = options.allowedOrigins;
+  const list = Array.isArray(extra)
+    ? extra
+    : String(extra == null ? process.env.ALLOWED_ORIGINS || "" : extra).split(",");
+  return list.map(normalizeOrigin).filter(Boolean);
+}
+
+/* No Origin (CLI, tests), the same host, or an explicitly allowed origin. */
+function originAllowed(req, allowed) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  if (allowed.includes(normalized)) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch (error) {
+    return false;
+  }
+}
+
 function createServer(options = {}) {
   const G = options.engine || loadEngine();
   const registry = options.registry || new RoomRegistry({ G });
   const log = options.logger || createLogger();
+  const allowedOrigins = allowedOriginsOf(options);
   const server = http.createServer(serveStatic);
-  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_PAYLOAD });
+  const wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: MAX_PAYLOAD,
+    verifyClient: (info) => {
+      if (originAllowed(info.req, allowedOrigins)) return true;
+      log("warn", "ws.origin_rejected", {
+        origin: info.req.headers.origin,
+        host: info.req.headers.host
+      });
+      return false;
+    }
+  });
 
   const sweeper = setInterval(() => registry.sweep(), 60 * 1000);
   if (sweeper.unref) sweeper.unref();

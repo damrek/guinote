@@ -528,7 +528,49 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   8. Full room and protocol errors
+   8. Origin check on the WebSocket upgrade
+   -------------------------------------------------------------------------- */
+async function originFlow() {
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    allowedOrigins: ["http://mesa.example"],
+    logger: (level, event, fields) => logs.push({ level, event, ...fields })
+  });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const attempt = (origin) => new Promise((resolve) => {
+    const socket = new WebSocket(base, origin === undefined ? {} : { headers: { Origin: origin } });
+    socket.once("open", () => {
+      socket.close();
+      resolve({ open: true });
+    });
+    socket.once("unexpected-response", (request, response) => {
+      response.resume();
+      resolve({ open: false, status: response.statusCode });
+    });
+    socket.once("error", () => {
+      /* the unexpected-response carries the reason */
+    });
+  });
+
+  const same = await attempt("http://127.0.0.1:" + address.port);
+  assert(same.open, "el mismo origen puede conectarse");
+  const listed = await attempt("http://mesa.example");
+  assert(listed.open, "un origen de ALLOWED_ORIGINS puede conectarse");
+  const foreign = await attempt("http://evil.example");
+  assert(!foreign.open && foreign.status === 401, "un origen ajeno recibe 401");
+  const opaque = await attempt("null");
+  assert(!opaque.open, "un origen opaco se rechaza");
+  assert(logs.some((entry) => entry.event === "ws.origin_rejected" && entry.level === "warn" &&
+    entry.origin === "http://evil.example"), "el rechazo deja un aviso en el log");
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   9. Full room and protocol errors
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });
@@ -544,7 +586,7 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   9. Classic online: cante, seven and pass travel through the room
+   10. Classic online: cante, seven and pass travel through the room
    -------------------------------------------------------------------------- */
 async function classicFlow() {
   const room = makeRoom({ variant: "clasico", delays: { ai: 2, trick: 2, hand: 60000 } });
@@ -594,7 +636,7 @@ async function classicFlow() {
   room.cancelTimer();
 }
 
-roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(
+roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);
