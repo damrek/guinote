@@ -15,6 +15,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const { WebSocketServer } = require("ws");
 const { loadEngine, ROOT } = require("./tools/load-engine");
 const { RoomRegistry } = require("./server/rooms");
@@ -42,6 +43,13 @@ const MIME = {
 const PUBLIC_DIRS = ["css", "src", "assets"];
 const PUBLIC_FILES = ["index.html", "favicon.ico"];
 
+/* Text types worth compressing; PNG and the other binaries are already packed. */
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg"]);
+const MIN_GZIP = 1024;
+const TEXT_CACHE = "no-cache";
+/* Card art is frozen per filename: a new drawing needs a new name. */
+const ASSET_CACHE = "public, max-age=31536000, immutable";
+
 function resolvePublic(pathname) {
   const rel = pathname.replace(/^\/+/, "");
   if (!rel) return path.join(ROOT, "index.html");
@@ -56,6 +64,36 @@ function resolvePublic(pathname) {
   return null;
 }
 
+function notFound(res) {
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
+}
+
+/* Size and mtime identify the bytes: any edit changes at least one of them. */
+function etagOf(stat) {
+  return '"' + stat.size.toString(16) + "-" + Math.floor(stat.mtimeMs).toString(16) + '"';
+}
+
+function acceptsGzip(req) {
+  const header = req.headers["accept-encoding"];
+  if (!header) return false;
+  return header.split(",").some((part) => {
+    const [coding, ...params] = part.trim().toLowerCase().split(";");
+    if (coding !== "gzip") return false;
+    return !params.some((param) => /^q\s*=\s*0(?:\.0*)?$/.test(param.trim()));
+  });
+}
+
+/* If-None-Match wins over If-Modified-Since, as the RFC orders them. */
+function notModified(req, etag, mtimeMs) {
+  const noneMatch = req.headers["if-none-match"];
+  if (noneMatch) {
+    const tags = noneMatch.split(",").map((tag) => tag.trim());
+    return tags.includes("*") || tags.includes(etag);
+  }
+  const since = Date.parse(req.headers["if-modified-since"] || "");
+  return !Number.isNaN(since) && Math.floor(mtimeMs / 1000) * 1000 <= since;
+}
+
 function serveStatic(req, res) {
   let pathname;
   try {
@@ -67,20 +105,51 @@ function serveStatic(req, res) {
   if (pathname === "/") pathname = "/index.html";
   const full = resolvePublic(pathname);
   if (!full || (!full.startsWith(ROOT + path.sep))) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
+    notFound(res);
     return;
   }
-  fs.readFile(full, (error, data) => {
-    if (error) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
+  fs.stat(full, (statError, stat) => {
+    if (statError || !stat.isFile()) {
+      notFound(res);
       return;
     }
-    res.writeHead(200, {
-      "Content-Type": MIME[path.extname(full).toLowerCase()] || "application/octet-stream",
-      "Cache-Control": "no-cache",
+    const ext = path.extname(full).toLowerCase();
+    const compressible = COMPRESSIBLE.has(ext);
+    const etag = etagOf(stat);
+    const headers = {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": pathname.startsWith("/assets/") ? ASSET_CACHE : TEXT_CACHE,
+      "ETag": etag,
+      "Last-Modified": stat.mtime.toUTCString(),
       "X-Content-Type-Options": "nosniff"
+    };
+    if (compressible) headers.Vary = "Accept-Encoding";
+    if (notModified(req, etag, stat.mtimeMs)) {
+      res.writeHead(304, headers).end();
+      return;
+    }
+    fs.readFile(full, (readError, data) => {
+      if (readError) {
+        notFound(res);
+        return;
+      }
+      const send = (body) => {
+        headers["Content-Length"] = body.length;
+        res.writeHead(200, headers).end(body);
+      };
+      if (!compressible || data.length < MIN_GZIP || !acceptsGzip(req)) {
+        send(data);
+        return;
+      }
+      zlib.gzip(data, (gzipError, body) => {
+        if (gzipError) {
+          send(data);
+          return;
+        }
+        headers["Content-Encoding"] = "gzip";
+        send(body);
+      });
     });
-    res.end(data);
   });
 }
 

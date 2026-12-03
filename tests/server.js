@@ -8,6 +8,8 @@ const { loadEngine } = require("../tools/load-engine");
 const { Room, RoomRegistry } = require("../server/rooms");
 const { buildView } = require("../server/view");
 const { createServer } = require("../server.js");
+const http = require("http");
+const zlib = require("zlib");
 
 const G = loadEngine();
 
@@ -288,7 +290,115 @@ async function fullHandFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   6. Real HTTP server + WebSocket
+   6. Static delivery: validators, 304, gzip, cache policy and HEAD
+   -------------------------------------------------------------------------- */
+async function staticFlow() {
+  const app = createServer({ engine: G });
+  const address = await app.listen(0, "127.0.0.1");
+
+  const request = (pathname, options = {}) => new Promise((resolve, reject) => {
+    const req = http.request({
+      host: "127.0.0.1",
+      port: address.port,
+      path: pathname,
+      method: options.method || "GET",
+      headers: options.headers || {}
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        body: Buffer.concat(chunks)
+      }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+
+  const plain = await request("/");
+  assert(plain.status === 200, "index.html se sirve con 200");
+  assert(plain.headers["content-type"].startsWith("text/html"), "index.html lleva su tipo");
+  assert(/^"[0-9a-f]+-[0-9a-f]+"$/.test(plain.headers.etag || ""), "el HTML lleva ETag de tamaño y fecha");
+  assert(plain.headers["last-modified"], "el HTML lleva Last-Modified");
+  assert(plain.headers["cache-control"] === "no-cache", "el HTML se revalida siempre");
+  assert(plain.headers["x-content-type-options"] === "nosniff", "el HTML conserva nosniff");
+  assert(plain.headers["content-length"] === String(plain.body.length), "el HTML lleva su longitud");
+  assert(plain.headers["content-encoding"] === undefined, "sin Accept-Encoding llega en claro");
+  assert(plain.body.toString("utf8").includes("<html"), "el HTML llega entero");
+
+  const zipped = await request("/", { headers: { "Accept-Encoding": "gzip" } });
+  assert(zipped.status === 200, "el HTML comprimido se sirve con 200");
+  assert(zipped.headers["content-encoding"] === "gzip", "con gzip el HTML viene comprimido");
+  assert(/accept-encoding/i.test(zipped.headers.vary || ""), "la respuesta varía por Accept-Encoding");
+  assert(zipped.body.length < plain.body.length, "el HTML comprimido pesa menos");
+  assert(zipped.headers["content-length"] === String(zipped.body.length),
+    "la longitud declarada es la comprimida");
+  assert(zlib.gunzipSync(zipped.body).equals(plain.body), "el gzip descomprime al HTML original");
+
+  const stale = await request("/", { headers: { "If-None-Match": "\"ajena\"" } });
+  assert(stale.status === 200 && stale.body.equals(plain.body), "un validador ajeno no ahorra la descarga");
+
+  const revalidated = await request("/", { headers: { "If-None-Match": plain.headers.etag } });
+  assert(revalidated.status === 304, "If-None-Match repetido responde 304");
+  assert(revalidated.body.length === 0, "el 304 no lleva cuerpo");
+  assert(revalidated.headers["content-length"] === undefined, "el 304 no declara longitud");
+  assert(revalidated.headers.etag === plain.headers.etag, "el 304 repite el ETag");
+  assert(revalidated.headers["last-modified"] === plain.headers["last-modified"],
+    "el 304 repite el Last-Modified");
+  assert(/accept-encoding/i.test(revalidated.headers.vary || ""), "el 304 conserva el Vary");
+
+  const since = await request("/", { headers: { "If-Modified-Since": plain.headers["last-modified"] } });
+  assert(since.status === 304 && since.body.length === 0, "If-Modified-Since también responde 304");
+
+  const older = await request("/", {
+    headers: { "If-Modified-Since": new Date(Date.parse(plain.headers["last-modified"]) - 60000).toUTCString() }
+  });
+  assert(older.status === 200, "una fecha anterior obliga a descargar");
+
+  const mentioned = await request("/", {
+    headers: { "If-None-Match": "\"ajena\"", "If-Modified-Since": plain.headers["last-modified"] }
+  });
+  assert(mentioned.status === 200 && mentioned.body.equals(plain.body),
+    "If-None-Match manda sobre If-Modified-Since");
+
+  const css = await request("/css/base.css", { headers: { "Accept-Encoding": "gzip" } });
+  assert(css.status === 200 && css.headers["content-encoding"] === "gzip", "el CSS también se comprime");
+  assert(css.headers["cache-control"] === "no-cache", "el CSS se revalida siempre");
+
+  const small = await request("/src/shared/dom.js", { headers: { "Accept-Encoding": "gzip" } });
+  assert(small.status === 200, "los módulos pequeños se sirven");
+  assert(small.headers["content-encoding"] === undefined, "lo que no llega a 1 KB no se comprime");
+
+  const noGzip = await request("/css/base.css", { headers: { "Accept-Encoding": "identity" } });
+  assert(noGzip.headers["content-encoding"] === undefined, "sin gzip el CSS llega en claro");
+
+  const art = await request("/assets/cards/oros-1.png", { headers: { "Accept-Encoding": "gzip" } });
+  assert(art.status === 200 && art.headers["content-type"] === "image/png", "el naipe se sirve como PNG");
+  assert(art.headers["content-encoding"] === undefined, "un PNG no se comprime");
+  assert(art.headers["cache-control"] === "public, max-age=31536000, immutable",
+    "el arte bajo assets/ es inmutable");
+  assert(art.body[0] === 0x89 && art.body.toString("ascii", 1, 4) === "PNG", "el naipe llega entero");
+  const artAgain = await request("/assets/cards/oros-1.png", { headers: { "If-None-Match": art.headers.etag } });
+  assert(artAgain.status === 304 && artAgain.body.length === 0, "el naipe también responde 304");
+  assert(artAgain.headers["cache-control"] === art.headers["cache-control"],
+    "el 304 del naipe conserva la política");
+
+  const head = await request("/", { method: "HEAD", headers: { "Accept-Encoding": "gzip" } });
+  assert(head.status === 200, "HEAD responde 200");
+  assert(head.body.length === 0, "HEAD no lleva cuerpo");
+  assert(head.headers["content-length"] === String(zipped.body.length), "HEAD declara la longitud comprimida");
+  assert(head.headers.etag === plain.headers.etag, "HEAD anuncia el validador");
+
+  assert((await request("/server/rooms.js")).status === 404, "el servidor no publica server/");
+  assert((await request("/tests/validation.js")).status === 404, "el servidor no publica tests/");
+  assert((await request("/assets/cards/no-existe.png")).status === 404, "un naipe ausente da 404");
+
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   7. Real HTTP server + WebSocket
    -------------------------------------------------------------------------- */
 async function websocketFlow() {
   const app = createServer({ engine: G });
@@ -358,7 +468,7 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   7. Full room and protocol errors
+   8. Full room and protocol errors
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });
@@ -374,7 +484,7 @@ async function websocketFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   8. Classic online: cante, seven and pass travel through the room
+   9. Classic online: cante, seven and pass travel through the room
    -------------------------------------------------------------------------- */
 async function classicFlow() {
   const room = makeRoom({ variant: "clasico", delays: { ai: 2, trick: 2, hand: 60000 } });
@@ -424,7 +534,7 @@ async function classicFlow() {
   room.cancelTimer();
 }
 
-roomFlow().then(fullHandFlow).then(classicFlow).then(websocketFlow).then(
+roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);

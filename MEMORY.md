@@ -40,10 +40,10 @@ Never task state.
   `handPoints` so an abandoned hand cannot contaminate the score.
 - Seeds: the UI path always has a numeric `seed` and each hand deals through
   `dealRng(handNumber)` = `mulberry32(mixSeed(seed, handNumber))`, so a seed plus hand
-  number reproduces the layout. `new Game({ rng })` (tests) deals from that rng and
-  keeps `seed` null; `newMatch({ seed })` pins, `{ seed: null }` redraws, omitting the
-  key keeps the constructor seed. `replayHand()` re-deals the hand from the seed and
-  reverts its points while `playing` or `trickEnd`.
+  number reproduces the layout (never deal from `this.rng`: «Repetir mano» breaks).
+  `new Game({ rng })` (tests) deals from that rng and keeps `seed` null; `newMatch({ seed })`
+  pins, `{ seed: null }` redraws, omitting the key keeps the constructor seed.
+  `replayHand()` re-deals from the seed and reverts its points while `playing` or `trickEnd`.
 - Classic: `declarePair(0, points, suit)` is validated by `availableDeclarations(0)`
   (`{points, suit}`, `canteEnd` only, winning team, one per trick); the seven is
   swapped in `trickEnd` before the draw. `declaredCalls` is per team, resets each
@@ -93,9 +93,8 @@ Never task state.
   `ui.js` (`bindDrawer`/`setDrawer`): `.open`, `aria-hidden`, `aria-expanded`, focus to
   the close button and back to `#btnPanel`, Escape only with no overlay open. It is not
   a modal, so AI turns keep running behind it.
-- Headless Chrome checks live in `tests/ui.js` (`npm run test:ui`): throwaway profile,
-  kill the real Chrome binary (the `google-chrome` wrapper leaves it alive), delete the
-  profile, and leave neither Chrome nor `node server.js` running.
+- Headless Chrome checks live in `tests/ui.js` (`npm run test:ui`): throwaway profile, kill the
+  real Chrome binary (the wrapper leaves it alive), delete the profile, leave no server running.
 - Cards: `--card-w` is `clamp(76px,7.6vw,118px)` and `--trick-w`
   `clamp(64px,6.6vw,96px)`, both ×`--card-scale` (the phones' block overrides both
   clamps). `.hand .card` needs `flex:0 1 var(--card-w); min-width:0` (the img keeps
@@ -167,6 +166,10 @@ Never task state.
   `server/view.js` the per-seat view, and `tools/load-engine.js` evaluates the same
   six `src/engine` modules in a `vm` context, so rules, deal and AI are literally the same.
   `ws` is the only dependency, server-side only; local play still opens from `file://`.
+- Static delivery: `ETag` (size+mtime) and `Last-Modified` answer `If-None-Match` /
+  `If-Modified-Since` with `304`; html/js/css/json/svg ≥1 KB go gzip with `Vary:
+  Accept-Encoding`; text is `no-cache`, `/assets/` is `immutable` (new art needs a new
+  filename), and the whitelist rejects a decoded `%2f` that escapes its folder.
 - `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
   viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
   `cantePoints`, `sungCantes`, `sungCanteSuits`...), rewriting log text (Nosotros/Rivales) so it cannot
@@ -184,16 +187,13 @@ Never task state.
   socket in `{send: (m) => sendJson(ws, m), close}`. Without it `ws.send(object)` throws
   and `Room.send`'s `try/catch` swallows it in silence (the host was not updated when
   someone joined).
-- Trap: the lobby confused "no connection yet" with "no server" and disabled the
-  buttons; use `G.Net.canConnect()`, not `available()` on an instance that does not
-  exist yet.
+- Trap: the lobby confused "no connection yet" with "no server"; use `G.Net.canConnect()`,
+  not `available()` on an instance that does not exist yet.
 - `npm run test:server` covers per-seat filtering, team rotation, seats/chat/kick, a
   full 130-point hand, the classic online cante/exchange/pass, token reconnect and a
   real WebSocket flow; the full-hand loop must also run in `trickEnd` and `canteEnd`.
 
 ## Known traps
 
-- Adding an engine file means registering it in `index.html` and
-  `tests/validation.js`, in dependency order (AGENTS.md repeats it because it bites).
-- Never deal from `this.rng` directly in `startHand()`: the deal must go through
-  `dealRng()` or seeded reproduction and «Repetir mano» break.
+- Adding an engine file means registering it in `index.html` and `tests/validation.js`,
+  in dependency order (AGENTS.md repeats it because it bites).

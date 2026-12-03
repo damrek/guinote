@@ -119,7 +119,7 @@ archivos, sin servidor.
 ```bash
 npm run lint          # ESLint: código muerto, globals sin declarar y errores reales (sin formateo)
 npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
-npm run test:server   # salas, filtrado y reconexión (requiere npm install)
+npm run test:server   # salas, filtrado, reconexión y entrega estática (requiere npm install)
 npm run test:ui       # interfaz real en Chrome headless (requiere npm install y Chrome)
 npm run bench         # enfrentamiento sembrado experto vs normal
 ```
@@ -136,7 +136,8 @@ corre en Node y debe seguir sin DOM.
 el mazo), que cada mano use las 40 cartas y sume 130 puntos, que la IA solo elija cartas legales,
 los cantes, el fin de partida y los casos de asistir, montar y fallar. `npm run test:server`
 comprueba el filtrado por asiento, el giro de equipos, los asientos vacíos, la reconexión con
-token, la expulsión y un flujo real por WebSocket. `npm run test:ui` arranca la mesa en Chrome
+token, la expulsión, un flujo real por WebSocket y la entrega estática (validadores y `304`,
+gzip, caché del arte y `HEAD`). `npm run test:ui` arranca la mesa en Chrome
 headless con un perfil desechable: seis cartas accesibles, el diálogo de opciones, el retorno del
 foco, la persistencia al recargar y una consola sin errores.
 
