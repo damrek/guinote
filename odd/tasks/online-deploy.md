@@ -49,10 +49,10 @@ flows still pass.
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2, S7 | inline | pending | — |
-| T2 | S3, S7 | inline | pending | — |
-| T3 | S4, S7 | inline | pending | — |
-| T4 | S5, S6 | inline | pending | — |
+| T1 | S1, S2, S7 | inline | done | `bd3bda3` |
+| T2 | S3, S7 | inline | done | `af29f33` |
+| T3 | S4, S7 | inline | done | `1b18a7b` |
+| T4 | S5, S6 | inline | done | `4a18668` |
 | T5 | verification | verifier | pending | — |
 
 ## Log
@@ -69,3 +69,14 @@ guard, so a throw inside the message handler is uncaught; there is no `Origin` v
 rate limit. `ws` is the only runtime dependency; `tools/load-engine.js` is needed at runtime
 because the server reuses `src/engine` in a `vm`; `docker` is available locally, so the image can
 be built and smoked.
+
+**L4.** Docker smoke (real build, not just a file): `docker build` succeeded on
+`node:22-alpine`; `HEAD /` answers `200` with `ETag`/`Last-Modified`/`Vary` and 44,562 bytes,
+`curl --compressed` downloads 9,440, the card answers `immutable`, `id -u` is 1000 inside the
+container, the health-check command returns 200, a WebSocket with `Origin: http://evil.example`
+gets **401** and logs `ws.origin_rejected`, a same-origin socket creates a room and the container
+logs `server.listen` and `room.create` as JSON. Container and image removed afterwards.
+
+**L5.** Local suites after the four commits: lint clean; `npm test` OK · 247774 comprobaciones ·
+80 partidas · 507 manos · 5870 bazas · 17634 sondas; `npm run test:server` OK · 250
+comprobaciones (was 171 before point 4, 232 before this feature); `npm run test:ui` OK · 15.
