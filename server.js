@@ -24,6 +24,7 @@ const { buildView } = require("./server/view");
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const MAX_PAYLOAD = 8 * 1024;
+const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -167,9 +168,21 @@ function sendJson(socket, message) {
   }
 }
 
+/* One JSON line per event: stdout for info/debug, stderr for warn/error. */
+function createLogger(level = process.env.LOG_LEVEL) {
+  const threshold = LOG_LEVELS[String(level || "").toLowerCase()] || LOG_LEVELS.info;
+  return (name, event, fields) => {
+    const weight = LOG_LEVELS[name] || LOG_LEVELS.info;
+    if (weight < threshold) return;
+    const line = JSON.stringify(Object.assign({ at: new Date().toISOString(), level: name, event }, fields));
+    (weight >= LOG_LEVELS.warn ? process.stderr : process.stdout).write(line + "\n");
+  };
+}
+
 function createServer(options = {}) {
   const G = options.engine || loadEngine();
   const registry = options.registry || new RoomRegistry({ G });
+  const log = options.logger || createLogger();
   const server = http.createServer(serveStatic);
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_PAYLOAD });
 
@@ -210,16 +223,7 @@ function createServer(options = {}) {
       room.broadcastRoom();
     };
 
-    ws.on("message", (raw) => {
-      let msg;
-      try {
-        msg = JSON.parse(String(raw));
-      } catch (error) {
-        fail("Mensaje no válido.");
-        return;
-      }
-      if (!msg || typeof msg.t !== "string") return;
-
+    const handle = (msg) => {
       if (msg.t === "create") {
         const created = registry.create({ variant: msg.variant, matchTarget: msg.matchTarget });
         if (!created.ok) {
@@ -231,6 +235,7 @@ function createServer(options = {}) {
           fail(joined.error);
           return;
         }
+        log("info", "room.create", { code: created.room.code, seat: joined.seat });
         enter(created.room, joined.seat, joined.token, false);
         return;
       }
@@ -241,6 +246,11 @@ function createServer(options = {}) {
           fail(joined.error);
           return;
         }
+        log("info", "room.join", {
+          code: joined.room.code,
+          seat: joined.seat,
+          rejoined: !!joined.rejoined
+        });
         enter(joined.room, joined.seat, joined.token, joined.rejoined);
         return;
       }
@@ -276,6 +286,29 @@ function createServer(options = {}) {
           return;
       }
       if (!result.ok) fail(result.error);
+    };
+
+    ws.on("message", (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(String(raw));
+      } catch (error) {
+        fail("Mensaje no válido.");
+        return;
+      }
+      if (!msg || typeof msg.t !== "string") return;
+      /* One throwing room must not take the process down with it. */
+      try {
+        handle(msg);
+      } catch (error) {
+        log("error", "message.failed", {
+          type: msg.t,
+          room: session.room ? session.room.code : null,
+          seat: session.seat,
+          message: error && error.message
+        });
+        fail("Error interno.");
+      }
     });
 
     ws.on("close", () => {
@@ -295,7 +328,11 @@ function createServer(options = {}) {
     listen(port = PORT, host = HOST) {
       return new Promise((resolve, reject) => {
         server.once("error", reject);
-        server.listen(port, host, () => resolve(server.address()));
+        server.listen(port, host, () => {
+          const address = server.address();
+          log("info", "server.listen", { address: address.address, port: address.port });
+          resolve(address);
+        });
       });
     },
     close() {

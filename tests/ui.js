@@ -163,7 +163,7 @@ function stopChrome(chrome) {
 
 async function main() {
   const chromePath = findChrome();
-  const app = createServer({ engine: G });
+  const app = createServer({ engine: G, logger: () => {} });
   let cdp = null;
   let chrome = null;
   let sandbox = null;

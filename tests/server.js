@@ -294,7 +294,7 @@ async function fullHandFlow() {
    6. Static delivery: validators, 304, gzip, cache policy and HEAD
    -------------------------------------------------------------------------- */
 async function staticFlow() {
-  const app = createServer({ engine: G });
+  const app = createServer({ engine: G, logger: () => {} });
   const address = await app.listen(0, "127.0.0.1");
 
   const request = (pathname, options = {}) => new Promise((resolve, reject) => {
@@ -428,7 +428,11 @@ async function staticFlow() {
    7. Real HTTP server + WebSocket
    -------------------------------------------------------------------------- */
 async function websocketFlow() {
-  const app = createServer({ engine: G });
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    logger: (level, event, fields) => logs.push({ level, event, ...fields })
+  });
   const address = await app.listen(0, "127.0.0.1");
   const httpBase = "http://127.0.0.1:" + address.port;
   const base = "ws://127.0.0.1:" + address.port + "/ws";
@@ -480,6 +484,28 @@ async function websocketFlow() {
   assert(joinedB && joinedB.seat === 1, "el invitado entra en el asiento libre");
   assert(inboxA.some((message) => message.t === "room" && message.room.seats[1].nick === "Beto"),
     "el anfitrión ve entrar al invitado");
+  assert(logs.some((entry) => entry.event === "server.listen" && entry.level === "info"),
+    "el arranque deja un log estructurado");
+  assert(logs.some((entry) => entry.event === "room.create" && entry.code === joined.code),
+    "crear sala deja un log estructurado");
+
+  /* A room that throws must be answered and logged without killing the socket. */
+  const room = app.registry.get(joined.code);
+  const originalChat = room.chatMessage;
+  room.chatMessage = () => { throw new Error("fallo de prueba"); };
+  inboxA.length = 0;
+  clientA.send(JSON.stringify({ t: "chat", text: "hola" }));
+  await wait(120);
+  const failure = inboxA.find((message) => message.t === "error");
+  assert(failure && /Error interno/.test(failure.message), "un fallo interno responde con error");
+  assert(logs.some((entry) => entry.event === "message.failed" && entry.level === "error" &&
+    /fallo de prueba/.test(entry.message)), "el fallo interno se registra con contexto");
+  assert(clientA.readyState === WebSocket.OPEN, "el socket sobrevive al fallo");
+  room.chatMessage = originalChat;
+  clientA.send(JSON.stringify({ t: "chat", text: "sigo" }));
+  await wait(120);
+  assert(inboxA.some((message) => message.t === "chat" && message.message.text === "sigo"),
+    "el chat funciona después del fallo");
 
   clientA.send(JSON.stringify({ t: "start" }));
   await wait(150);
