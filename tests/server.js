@@ -304,6 +304,10 @@ async function websocketFlow() {
   assert(await status("/assets/cards/oros-1.png") === 200, "el servidor publica los naipes");
   assert(await status("/server/rooms.js") === 404, "el servidor nunca publica server/");
   assert(await status("/tests/validation.js") === 404, "el servidor nunca publica tests/");
+  assert(await status("/assets/../server.js") === 404, "la travesía desde assets/ no sale");
+  assert(await status("/assets/..%2fserver.js") === 404,
+    "un %2f decodificado tampoco escapa de assets/");
+  assert(await status("/css/..%2f..%2fserver.js") === 404, "ni dos saltos desde css/");
 
   const open = (url) => new Promise((resolve, reject) => {
     const socket = new WebSocket(url);

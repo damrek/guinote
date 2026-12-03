@@ -46,7 +46,12 @@ function resolvePublic(pathname) {
   const rel = pathname.replace(/^\/+/, "");
   if (!rel) return path.join(ROOT, "index.html");
   const top = rel.split("/")[0];
-  if (PUBLIC_DIRS.includes(top) && rel.includes("/")) return path.resolve(ROOT, rel);
+  if (PUBLIC_DIRS.includes(top) && rel.includes("/")) {
+    const root = path.resolve(ROOT, top);
+    const full = path.resolve(ROOT, rel);
+    /* Decoded `%2f` can smuggle `..` past the URL parser: stay inside the folder. */
+    return full.startsWith(root + path.sep) ? full : null;
+  }
   if (PUBLIC_FILES.includes(rel)) return path.resolve(ROOT, rel);
   return null;
 }
