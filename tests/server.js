@@ -331,6 +331,13 @@ async function staticFlow() {
   assert(plain.headers["content-encoding"] === undefined, "sin Accept-Encoding llega en claro");
   assert(plain.body.toString("utf8").includes("<html"), "el HTML llega entero");
 
+  const icon = await request("/favicon.ico");
+  assert(icon.status === 200 && icon.headers["content-type"] === "image/x-icon",
+    "el favicon se sirve con su tipo");
+  assert(icon.body[0] === 0 && icon.body[1] === 0 && icon.body[2] === 1,
+    "el favicon es un ICO de verdad");
+  assert(icon.headers["cache-control"] === "no-cache", "el favicon se revalida");
+
   const zipped = await request("/", { headers: { "Accept-Encoding": "gzip" } });
   assert(zipped.status === 200, "el HTML comprimido se sirve con 200");
   assert(zipped.headers["content-encoding"] === "gzip", "con gzip el HTML viene comprimido");

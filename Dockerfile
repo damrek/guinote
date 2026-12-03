@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-COPY index.html server.js ./
+COPY index.html server.js favicon.ico ./
 COPY css ./css
 COPY src ./src
 COPY assets ./assets
