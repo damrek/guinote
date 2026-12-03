@@ -169,7 +169,8 @@ Never task state.
 - Static delivery: `ETag` (size+mtime) and `Last-Modified` answer `If-None-Match` /
   `If-Modified-Since` with `304`; html/js/css/json/svg ≥1 KB go gzip with `Vary:
   Accept-Encoding`; text is `no-cache`, `/assets/` is `immutable` (new art needs a new
-  filename), and the whitelist rejects a decoded `%2f` that escapes its folder.
+  filename), the whitelist rejects a decoded `%2f` that escapes its folder, and a decoded
+  `%00` is a 400 before `fs.stat` (it throws and kills the process).
 - `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
   viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
   `cantePoints`, `sungCantes`, `sungCanteSuits`...), rewriting log text (Nosotros/Rivales) so it cannot
