@@ -507,6 +507,16 @@ async function websocketFlow() {
   assert(inboxA.some((message) => message.t === "chat" && message.message.text === "sigo"),
     "el chat funciona después del fallo");
 
+  const originalCreate = app.registry.create;
+  app.registry.create = () => { throw new Error("registro roto"); };
+  inboxA.length = 0;
+  clientA.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inboxA.some((message) => message.t === "error"), "un registro que falla responde error");
+  assert(logs.some((entry) => entry.event === "message.failed" && /registro roto/.test(entry.message)),
+    "el fallo del registro también se registra");
+  app.registry.create = originalCreate;
+
   clientA.send(JSON.stringify({ t: "start" }));
   await wait(150);
   const stateA = inboxA.filter((message) => message.t === "state").pop();
@@ -564,6 +574,15 @@ async function originFlow() {
   assert(!foreign.open && foreign.status === 401, "un origen ajeno recibe 401");
   const opaque = await attempt("null");
   assert(!opaque.open, "un origen opaco se rechaza");
+  const empty = await attempt("");
+  assert(!empty.open, "un origen vacío se rechaza");
+  const wrongPort = await attempt("http://127.0.0.1:1");
+  assert(!wrongPort.open, "otro puerto no es el mismo origen");
+  /* Behind a TLS proxy the app sees http, so the scheme is relaxed for the same host. */
+  const otherScheme = await attempt("https://127.0.0.1:" + address.port);
+  assert(otherScheme.open, "el mismo host con otro esquema conecta (proxy TLS)");
+  const duplicated = await attempt(["http://mesa.example", "http://evil.example"]);
+  assert(!duplicated.open, "dos cabeceras Origin se rechazan");
   assert(logs.some((entry) => entry.event === "ws.origin_rejected" && entry.level === "warn" &&
     entry.origin === "http://evil.example"), "el rechazo deja un aviso en el log");
   await app.close();
@@ -623,7 +642,53 @@ async function rateFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   10. Full room and protocol errors
+   10. Default limits, as shipped
+   -------------------------------------------------------------------------- */
+async function defaultLimitsFlow() {
+  const app = createServer({ engine: G, logger: () => {} });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+  const inbox = [];
+  const socket = await new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+  socket.on("message", (raw) => inbox.push(JSON.parse(String(raw))));
+
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "joined"), "se entra en la primera sala");
+
+  for (let index = 0; index < 10; index++) {
+    socket.send(JSON.stringify({ t: "chat", text: "c" + index }));
+  }
+  await wait(200);
+  assert(inbox.filter((message) => message.t === "chat").length === 10,
+    "diez mensajes de chat caben en el cupo por defecto");
+  socket.send(JSON.stringify({ t: "chat", text: "once" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "error"), "el undécimo mensaje se corta");
+
+  for (let index = 0; index < 4; index++) {
+    socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+    await wait(60);
+  }
+  await wait(120);
+  assert(inbox.filter((message) => message.t === "joined").length === 5,
+    "cinco salas por minuto caben en el cupo por defecto");
+  inbox.length = 0;
+  socket.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  assert(inbox.some((message) => message.t === "error"), "la sexta sala del minuto se corta");
+
+  socket.close();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   11. Full room and protocol errors
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });
@@ -639,7 +704,7 @@ async function rateFlow() {
 }
 
 /* --------------------------------------------------------------------------
-   11. Classic online: cante, seven and pass travel through the room
+   12. Classic online: cante, seven and pass travel through the room
    -------------------------------------------------------------------------- */
 async function classicFlow() {
   const room = makeRoom({ variant: "clasico", delays: { ai: 2, trick: 2, hand: 60000 } });
@@ -689,7 +754,7 @@ async function classicFlow() {
   room.cancelTimer();
 }
 
-roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(
+roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(defaultLimitsFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);

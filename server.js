@@ -218,7 +218,8 @@ function createRateGuard(limits = {}) {
 }
 
 /* Origins arrive as `scheme://host[:port]`; compare them in that shape. */
-function normalizeOrigin(value) {  try {
+function normalizeOrigin(value) {
+  try {
     return new URL(String(value).trim()).origin.toLowerCase();
   } catch (error) {
     return "";
@@ -236,7 +237,8 @@ function allowedOriginsOf(options) {
 /* No Origin (CLI, tests), the same host, or an explicitly allowed origin. */
 function originAllowed(req, allowed) {
   const origin = req.headers.origin;
-  if (!origin) return true;
+  /* No header at all is a native client; an empty or invalid one is not. */
+  if (origin === undefined) return true;
   const normalized = normalizeOrigin(origin);
   if (!normalized) return false;
   if (allowed.includes(normalized)) return true;
@@ -367,7 +369,8 @@ function createServer(options = {}) {
             return;
           }
           result = room.chatMessage(seat, msg.text);
-          break;        case "start": result = room.start(seat); break;
+          break;
+        case "start": result = room.start(seat); break;
         case "kick": result = room.kick(seat, Number(msg.seat)); break;
         case "play": result = room.play(seat, msg.card); break;
         case "declare": result = room.declare(seat, msg.points, msg.suit); break;
