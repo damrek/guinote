@@ -49,9 +49,11 @@ the repository root, so `decodeURIComponent` cannot turn a `%2f` into a path esc
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2, S3, S4, S6, S8 | inline | done | `static delivery` commit |
-| T2 | S5 | inline | done | `palette art` commit |
-| T3 | S7 | inline | done | same commit as T1 |
+| T1 | S1, S2, S3, S4, S6, S8 | inline | done | `f41c8aa` (S8) + `4331781` (S1-S4, S6) |
+| — | verification | verifier | done | PASS S1-S8, no blockers |
+| T2 | S5 | inline | done | `9fd0532` |
+| T3 | S7 | inline | done | `4331781` |
+| T4 | S8, S6 | inline | done | `ff2a891` (NUL crash, found by the verifier) |
 
 ## Log
 
@@ -84,3 +86,25 @@ On reload every text resource answers `304` (24 of 24, ~300 bytes of headers eac
 immutable card art comes from cache with 0 wire bytes. Baseline was 605,358 and 605,045.
 `assets/cards` is 1,254,729 → 332,874 bytes (41 files); transparency survives as a 256-entry
 `tRNS` table with ~2,500 anti-aliased edge pixels per card.
+
+**L6.** Final local checks on `9fd0532`: `npm run lint` clean; `npm test` OK · 247774
+comprobaciones · 80 partidas · 507 manos · 5870 bazas · 17634 sondas; `npm run test:server`
+OK · 217 comprobaciones; `npm run test:ui` OK · 15 comprobaciones (the headless page loads the
+palette art through gzip and the 304 path). No engine file and no file:// code were touched, and
+there is still no new dependency or build step.
+
+**L7.** Independent verifier (`gentle-ai-verify`, read-only, scratch copies of `e91df31` and the
+candidate): **PASS on S1-S8, no candidate-caused blockers**. It mutation-tested the suite
+(constant ETag, disabled 304, disabled gzip, reverted folder check, `no-cache` on assets → each
+one fails a named assertion), tried 49 escape paths (all 404, every 200 `sha256` matches its own
+disk file), and confirmed HEAD parity, gzip weights and the ETag derivation.
+
+It found a pre-existing remote crash: `/assets/cards/oros-1.png%00` reached `fs.stat`, which
+throws synchronously on a null byte and killed the process (the old handler crashed from
+`fs.readFile` the same way). Fixed in `ff2a891` with a decoded-NUL check before the disk is
+touched, and the suite grew to 232 assertions pinning that 400, the ETag derivation, the
+`If-None-Match` list and `*`, gzip `q` weights, and HEAD of an asset and of a 404.
+
+Advisories kept as documented behaviour: `If-None-Match: W/"tag"` is not matched with weak
+comparison, so it costs a 200 instead of a 304, and `Accept-Encoding: *` is answered with
+identity even though gzip would be permitted. Neither breaks a browser.
