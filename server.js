@@ -19,7 +19,6 @@ const zlib = require("zlib");
 const { WebSocketServer } = require("ws");
 const { loadEngine, ROOT } = require("./tools/load-engine");
 const { RoomRegistry } = require("./server/rooms");
-const { buildView } = require("./server/view");
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -30,6 +29,8 @@ const RATE_LIMITS = {
   chat: { windowMs: 10 * 1000, max: 10 },
   create: { windowMs: 60 * 1000, max: 5 }
 };
+const MAX_PER_IP = 12;
+const HEARTBEAT_MS = 30 * 1000;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -251,10 +252,18 @@ function originAllowed(req, allowed) {
 
 function createServer(options = {}) {
   const G = options.engine || loadEngine();
-  const registry = options.registry || new RoomRegistry({ G });
   const log = options.logger || createLogger();
+  const registry = options.registry || new RoomRegistry({
+    G,
+    afkMs: options.afkMs,
+    maxRooms: options.maxRooms,
+    log: (name, event, fields) => log(name, event, fields)
+  });
   const allowedOrigins = allowedOriginsOf(options);
   const rate = createRateGuard(options.limits);
+  const heartbeatMs = options.heartbeatMs || HEARTBEAT_MS;
+  const maxPerIp = options.maxConnectionsPerIp || MAX_PER_IP;
+  const perIp = new Map();
   let connections = 0;
   const server = http.createServer(serveStatic);
   const wss = new WebSocketServer({
@@ -274,12 +283,56 @@ function createServer(options = {}) {
   const sweeper = setInterval(() => registry.sweep(), 60 * 1000);
   if (sweeper.unref) sweeper.unref();
 
+  /* A half-open socket (asleep phone, NAT) never sends FIN: ping it and drop
+     the ones that stop answering so the room can hand the seat to the AI. */
+  const heartbeat = setInterval(() => {
+    for (const client of wss.clients) {
+      if (client.isAlive === false) {
+        client.terminate();
+        continue;
+      }
+      client.isAlive = false;
+      try {
+        client.ping();
+      } catch (error) {
+        /* the close event will clean it up */
+      }
+    }
+  }, heartbeatMs);
+  if (heartbeat.unref) heartbeat.unref();
+
   wss.on("connection", (ws, req) => {
+    const ip = (req && req.socket && req.socket.remoteAddress) || "desconocida";
+    const opened = (perIp.get(ip) || 0) + 1;
+    perIp.set(ip, opened);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const left = (perIp.get(ip) || 1) - 1;
+      if (left > 0) perIp.set(ip, left);
+      else perIp.delete(ip);
+    };
+    ws.isAlive = true;
+    ws.on("pong", () => {
+      ws.isAlive = true;
+    });
+    if (opened > maxPerIp) {
+      log("warn", "ws.too_many", { ip, open: opened });
+      try {
+        ws.close(1013, "Demasiadas conexiones");
+      } catch (error) {
+        /* already closed */
+      }
+      ws.on("close", release);
+      return;
+    }
+
     const session = {
       id: ++connections,
       room: null,
       seat: null,
-      ip: (req && req.socket && req.socket.remoteAddress) || "desconocida"
+      ip
     };
     /* Adapter: rooms speak in objects and here they are serialized to JSON. */
     const link = {
@@ -308,7 +361,7 @@ function createServer(options = {}) {
         link: "/?sala=" + room.code
       });
       if (room.status === "waiting") sendJson(ws, { t: "room", room: room.snapshot(seat) });
-      else sendJson(ws, { t: "state", view: buildView(room.game, seat) });
+      else sendJson(ws, { t: "state", view: room.viewFor(seat) });
       for (const entry of room.chat.slice(-10)) sendJson(ws, { t: "chat", message: entry });
       room.broadcastRoom();
     };
@@ -414,8 +467,16 @@ function createServer(options = {}) {
     });
 
     ws.on("close", () => {
-      if (session.room && session.seat != null) {
+      release();
+      if (!session.room || session.seat == null) return;
+      try {
         session.room.leave(session.seat, link);
+      } catch (error) {
+        log("error", "room.leave_failed", {
+          room: session.room.code,
+          seat: session.seat,
+          message: error && error.message
+        });
       }
     });
     ws.on("error", () => {
@@ -439,7 +500,11 @@ function createServer(options = {}) {
     },
     close() {
       clearInterval(sweeper);
-      for (const room of registry.rooms.values()) room.cancelTimer();
+      clearInterval(heartbeat);
+      for (const room of registry.rooms.values()) {
+        room.cancelTimer();
+        room.clearPending();
+      }
       return new Promise((resolve) => {
         wss.close(() => server.close(() => resolve()));
         for (const client of wss.clients) {

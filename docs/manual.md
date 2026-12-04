@@ -60,6 +60,9 @@ En el modo online:
 - **El servidor reparte y decide**: tu navegador solo recibe tu mano, nunca las cartas ajenas ni
   el mazo oculto.
 - Si recargas o se cae la conexión, vuelves a tu asiento con tu mano mientras la IA te cubre.
+- Si te toca y no juegas en **45 segundos**, la mesa te avisa con una cuenta atrás y la IA juega
+  por ti hasta que vuelvas o hagas una jugada. El servidor manda un *ping* periódico, así que una
+  conexión muerta no bloquea a los demás.
 - En red local el servidor escucha en toda la red: abre `http://TU-IP-LAN:8787` desde el móvil u
   otro ordenador. Con `HOST=127.0.0.1` solo acepta esa máquina; el puerto se cambia con
   `PORT=3000 npm start`.

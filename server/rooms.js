@@ -15,6 +15,8 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 5;
 const CHAT_LIMIT = 40;
 const CHAT_MAX = 140;
+/* A connected human who does not act for this long is played by the AI. */
+const AFK_MS = 45 * 1000;
 const NICKS = ["Bruno", "Nuria", "Carla", "Anfitrión"];
 
 const SEAT_LABELS = ["Abajo", "Izquierda", "Arriba", "Derecha"];
@@ -40,11 +42,15 @@ class Room {
     this.variant = options.variant === "clasico" ? "clasico" : "mesa";
     this.matchTarget = this.G.Game.matchTargetOf(options.matchTarget);
     this.delays = Object.assign({ ai: 900, trick: 1400, hand: 8000 }, options.delays || {});
+    this.afkMs = options.afkMs == null ? AFK_MS : options.afkMs;
+    this.log = typeof options.log === "function" ? options.log : function () {};
     this.seats = [null, null, null, null];
     this.status = "waiting";
     this.game = null;
     this.chat = [];
     this.timer = null;
+    this.pending = null;
+    this.halted = false;
     this.emptySince = null;
   }
 
@@ -115,6 +121,22 @@ class Room {
     this.send(seatIndex, { t: "error", message });
   }
 
+  /**
+   * View of the match for one seat plus the room-only status the engine cannot
+   * know: which seats are AFK and how long the current human has left.
+   */
+  viewFor(viewerSeat) {
+    const view = buildView(this.game, viewerSeat);
+    view.afk = [0, 1, 2, 3].map((id) => {
+      const seat = this.seats[(id + viewerSeat) % 4];
+      return !!(seat && seat.afk);
+    });
+    view.turnRemainingMs = this.pending
+      ? Math.max(0, this.pending.deadline - Date.now())
+      : null;
+    return view;
+  }
+
   broadcast() {
     for (let index = 0; index < this.seats.length; index++) {
       const seat = this.seats[index];
@@ -122,7 +144,7 @@ class Room {
       if (this.status === "waiting") {
         this.send(index, { t: "room", room: this.snapshot(index) });
       } else if (this.game) {
-        this.send(index, { t: "state", view: buildView(this.game, index) });
+        this.send(index, { t: "state", view: this.viewFor(index) });
       }
     }
   }
@@ -145,6 +167,16 @@ class Room {
 
   /* ------------------------------ seats ---------------------------------- */
 
+  /** Keeps the engine player in sync with the seat that occupies it. */
+  syncPlayer(seatIndex) {
+    const seat = this.seats[seatIndex];
+    const player = this.game && this.game.players[seatIndex];
+    if (!seat || !player) return;
+    player.name = seat.nick;
+    player.initial = this.G.Names.initial(seat.nick);
+    player.isHuman = true;
+  }
+
   join(options) {
     const token = options.token;
     const socket = options.socket;
@@ -155,6 +187,9 @@ class Room {
         const seat = this.seats[index];
         seat.socket = socket;
         seat.connected = true;
+        seat.afk = false;
+        if (this.pending && this.pending.seat === index) this.clearPending();
+        this.syncPlayer(index);
         this.emptySince = null;
         return { ok: true, seat: index, token, rejoined: true };
       }
@@ -169,8 +204,11 @@ class Room {
       nick: cleanNick(options.nick, NICKS[free]),
       ready: false,
       socket,
-      connected: true
+      connected: true,
+      afk: false
     };
+    /* Joining a match already in progress takes over the free seat. */
+    this.syncPlayer(free);
     this.emptySince = null;
     return { ok: true, seat: free, token: newToken, rejoined: false };
   }
@@ -182,6 +220,7 @@ class Room {
     if (socket && seat.socket && seat.socket !== socket) return;
     seat.socket = null;
     seat.connected = false;
+    if (this.pending && this.pending.seat === seatIndex) this.clearPending();
     if (this.connectedSeats().length === 0) {
       this.emptySince = Date.now();
     }
@@ -195,13 +234,7 @@ class Room {
     const seat = this.seats[seatIndex];
     if (!seat) return { ok: false, error: "Ese asiento no es tuyo." };
     seat.nick = cleanNick(raw, seat.nick);
-    if (this.game) {
-      const player = this.game.players[seatIndex];
-      if (player) {
-        player.name = seat.nick;
-        player.initial = this.G.Names.initial(seat.nick);
-      }
-    }
+    this.syncPlayer(seatIndex);
     this.broadcast();
     return { ok: true };
   }
@@ -230,10 +263,18 @@ class Room {
     return { ok: true };
   }
 
+  /** Any human sign of life cancels the AFK state and its countdown. */
+  touch(seatIndex) {
+    const seat = this.seats[seatIndex];
+    if (seat) seat.afk = false;
+    if (this.pending && this.pending.seat === seatIndex) this.clearPending();
+  }
+
   chatMessage(seatIndex, raw) {
     const seat = this.seats[seatIndex];
     const text = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
     if (!seat || !text) return { ok: false, error: "Mensaje vacío." };
+    this.touch(seatIndex);
     const entry = { seat: seatIndex, nick: seat.nick, text, at: Date.now() };
     this.chat.push(entry);
     if (this.chat.length > CHAT_LIMIT) this.chat.shift();
@@ -246,6 +287,7 @@ class Room {
     if (target === seatIndex) return { ok: false, error: "No puedes expulsarte a ti mismo." };
     const seat = this.seats[target];
     if (!seat) return { ok: false, error: "Ese asiento ya está libre." };
+    if (this.pending && this.pending.seat === target) this.clearPending();
     if (seat.socket) {
       try {
         seat.socket.send({ t: "kicked" });
@@ -276,7 +318,13 @@ class Room {
     game.newMatch({ variant: this.variant, matchTarget: this.matchTarget });
     this.game = game;
     this.status = "playing";
-    for (const seat of this.seats) if (seat) seat.ready = false;
+    this.halted = false;
+    this.clearPending();
+    for (const seat of this.seats) {
+      if (!seat) continue;
+      seat.ready = false;
+      seat.afk = false;
+    }
     this.broadcast();
     this.pump();
     return { ok: true };
@@ -287,6 +335,9 @@ class Room {
     if (this.game.turn !== seatIndex) return { ok: false, error: "No es tu turno." };
     const result = this.game.playCard(seatIndex, String(cardId || ""));
     if (!result.ok) return result;
+    this.touch(seatIndex);
+    /* A human who comes back before the AI's timer fires takes over the turn. */
+    this.cancelTimer();
     this.broadcast();
     this.pump();
     return { ok: true };
@@ -296,6 +347,7 @@ class Room {
     if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
     const result = this.game.declarePair(seatIndex, Number(points), suit);
     if (!result.ok) return result;
+    this.touch(seatIndex);
     this.broadcast();
     this.pump();
     return { ok: true };
@@ -305,6 +357,7 @@ class Room {
     if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
     const result = this.game.exchangeSeven(seatIndex);
     if (!result.ok) return result;
+    this.touch(seatIndex);
     this.broadcast();
     this.pump();
     return { ok: true };
@@ -316,6 +369,7 @@ class Room {
     if (!player) return { ok: false, error: "Ese asiento no existe." };
     this.game.autoExchangeSeven(player.team, { skipSeats: this.connectedHumans(player.team) });
     const result = this.game.passExchange(seatIndex);
+    this.touch(seatIndex);
     this.broadcast();
     this.pump();
     return result;
@@ -327,6 +381,7 @@ class Room {
     if (!player) return { ok: false, error: "Ese asiento no existe." };
     this.game.autoDeclareTeam(player.team, { skipSeats: this.connectedHumans(player.team) });
     const result = this.game.passCante(seatIndex);
+    this.touch(seatIndex);
     this.broadcast();
     this.pump();
     return result;
@@ -347,7 +402,9 @@ class Room {
       return { ok: false, error: "Ese asiento no está conectado." };
     }
     if (this.game.phase !== "handEnd") return { ok: false, error: "La mano todavía no ha terminado." };
+    this.touch(seatIndex);
     this.cancelTimer();
+    this.clearPending();
     this.game.nextHand();
     this.broadcast();
     this.pump();
@@ -357,7 +414,10 @@ class Room {
   newMatch(seatIndex) {
     if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede empezar otra partida." };
     if (!this.game) return { ok: false, error: "La partida no está en marcha." };
+    this.touch(seatIndex);
     this.cancelTimer();
+    this.clearPending();
+    this.halted = false;
     this.game.newMatch({ variant: this.variant, matchTarget: this.matchTarget });
     this.status = "playing";
     this.broadcast();
@@ -385,29 +445,102 @@ class Room {
     }
   }
 
+  clearPending() {
+    if (this.pending && this.pending.timer) clearTimeout(this.pending.timer);
+    this.pending = null;
+  }
+
+  /**
+   * A connected human's turn: the table waits for them, but only for `afkMs`.
+   * When the deadline passes the seat is marked AFK and the AI takes over.
+   */
+  awaitHuman(seatIndex, kind) {
+    if (this.pending && this.pending.seat === seatIndex && this.pending.kind === kind) return;
+    this.clearPending();
+    const deadline = Date.now() + this.afkMs;
+    const timer = setTimeout(() => this.afkTimeout(seatIndex, kind), this.afkMs);
+    if (timer.unref) timer.unref();
+    this.pending = { seat: seatIndex, kind, deadline, timer };
+    this.broadcast();
+  }
+
+  afkTimeout(seatIndex, kind) {
+    if (!this.pending || this.pending.seat !== seatIndex || this.pending.kind !== kind) return;
+    this.pending = null;
+    const seat = this.seats[seatIndex];
+    const player = this.game && this.game.players[seatIndex];
+    if (seat && seat.connected && player) {
+      seat.afk = true;
+      this.log("warn", "room.afk", { room: this.code, seat: seatIndex, kind });
+      this.game.addLog(
+        "<b>" + player.name + "</b> no responde: juega la IA.",
+        player.team === 0 ? "us" : "them"
+      );
+    }
+    this.broadcast();
+    this.pump();
+  }
+
+  /** Stops the room instead of letting a bad timer kill the process. */
+  halt(error) {
+    if (this.halted) return;
+    this.halted = true;
+    this.cancelTimer();
+    this.clearPending();
+    this.log("error", "room.halted", {
+      room: this.code,
+      message: error && error.message
+    });
+    for (let index = 0; index < this.seats.length; index++) {
+      this.send(index, {
+        t: "error",
+        message: "La partida se ha detenido por un error interno."
+      });
+    }
+  }
+
   schedule(ms, action) {
     this.cancelTimer();
     this.timer = setTimeout(() => {
       this.timer = null;
-      action();
-      this.pump();
+      if (this.halted) return;
+      try {
+        action();
+        this.pump();
+      } catch (error) {
+        this.halt(error);
+      }
     }, ms);
     if (this.timer.unref) this.timer.unref();
   }
 
-  /** The AI covers any seat without a connected human and closes the tricks. */
+  /** The AI covers every seat without an active human and closes the tricks. */
   pump() {
+    if (this.halted) return;
+    try {
+      this.pumpUnsafe();
+    } catch (error) {
+      this.halt(error);
+    }
+  }
+
+  pumpUnsafe() {
     if (!this.game || this.status !== "playing" || this.timer) return;
     const game = this.game;
 
     if (game.phase === "playing") {
       const actor = game.players[game.turn];
       const seat = this.seats[actor.id];
-      if (seat && seat.connected) return;
+      if (seat && seat.connected && !seat.afk) {
+        this.awaitHuman(actor.id, "play");
+        return;
+      }
+      this.clearPending();
       this.schedule(this.delays.ai, () => {
         if (this.game.phase !== "playing") return;
         const current = this.game.players[this.game.turn];
-        if (this.seats[current.id] && this.seats[current.id].connected) return;
+        const currentSeat = this.seats[current.id];
+        if (currentSeat && currentSeat.connected && !currentSeat.afk) return;
         const card = this.game.ai.choose(current);
         this.game.playCard(current.id, card.id);
         this.broadcast();
@@ -418,9 +551,17 @@ class Room {
     if (game.phase === "trickEnd") {
       const winner = game.trickWinner && game.players[game.trickWinner.playerId];
       if (winner) {
-        const humans = this.connectedHumans(winner.team);
-        if (humans.some((id) => game.canExchangeSeven(id))) return;
-        game.autoExchangeSeven(winner.team, { skipSeats: humans });
+        const present = this.connectedHumans(winner.team)
+          .filter((id) => !this.seats[id].afk);
+        const waiting = present.find((id) => game.canExchangeSeven(id));
+        if (waiting != null) {
+          this.awaitHuman(waiting, "exchange");
+          return;
+        }
+        this.clearPending();
+        game.autoExchangeSeven(winner.team, {
+          skipSeats: this.connectedHumans(winner.team).filter((id) => !this.seats[id].afk)
+        });
       }
       this.broadcast();
       this.schedule(this.delays.trick, () => {
@@ -433,9 +574,15 @@ class Room {
     if (game.phase === "canteEnd") {
       const team = game.lastTrickTeam;
       if (team != null) {
-        const humans = this.connectedHumans(team);
-        if (humans.some((id) => game.availableDeclarations(id).length > 0)) return;
-        game.autoDeclareTeam(team, { skipSeats: humans });
+        const present = this.connectedHumans(team)
+          .filter((id) => !this.seats[id].afk);
+        const waiting = present.find((id) => game.availableDeclarations(id).length > 0);
+        if (waiting != null) {
+          this.awaitHuman(waiting, "cante");
+          return;
+        }
+        this.clearPending();
+        game.autoDeclareTeam(team, { skipSeats: present });
       }
       game.closeTrick();
       this.broadcast();
@@ -444,6 +591,7 @@ class Room {
     }
 
     if (game.phase === "handEnd") {
+      this.clearPending();
       this.schedule(this.delays.hand, () => {
         if (this.game.phase !== "handEnd") return;
         this.game.nextHand();
@@ -453,6 +601,7 @@ class Room {
     }
 
     if (game.phase === "matchEnd") {
+      this.clearPending();
       this.status = "finished";
       this.cancelTimer();
     }
@@ -465,6 +614,8 @@ class RoomRegistry {
     this.rooms = new Map();
     this.maxRooms = options.maxRooms || 200;
     this.idleMs = options.idleMs == null ? 30 * 60 * 1000 : options.idleMs;
+    this.afkMs = options.afkMs;
+    this.log = options.log;
   }
 
   create(options = {}) {
@@ -476,7 +627,9 @@ class RoomRegistry {
       G: this.G,
       variant: options.variant,
       matchTarget: options.matchTarget,
-      delays: options.delays
+      delays: options.delays,
+      afkMs: this.afkMs,
+      log: this.log
     });
     this.rooms.set(code, room);
     return { ok: true, room };
@@ -505,6 +658,7 @@ class RoomRegistry {
       if (room.emptySince == null) room.emptySince = now;
       if (now - room.emptySince > this.idleMs) {
         room.cancelTimer();
+        room.clearPending();
         this.rooms.delete(code);
       }
     }

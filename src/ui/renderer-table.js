@@ -122,6 +122,7 @@
     status.textContent = this.opponentStatusText(player, game, active);
   },
   opponentStatusText(player, game, active) {
+    if (this.onlineAfk && this.onlineAfk[player.id] && game.phase === "playing") return "Ausente";
     if (active) return "Pensando";
     if (
       game.phase === "trickEnd" &&
@@ -454,24 +455,50 @@
     this.el.totalUs.textContent = String(game.totalPoints[0]);
     this.el.totalThem.textContent = String(game.totalPoints[1]);
   },
+  /**
+   * Room-only status the engine cannot know: a lost socket and the AFK seat
+   * that is about to be played by the AI. `remainingMs` is the server's wait.
+   */
+  setOnlineStatus(afk, remainingMs, offline) {
+    this.onlineAfk = afk || null;
+    this.onlineOffline = !!offline;
+    this.onlineTurnSeconds = typeof remainingMs === "number"
+      ? Math.max(0, Math.ceil(remainingMs / 1000))
+      : null;
+    if (this.game) this.renderStatus(this.game);
+  },
+  onlineCountdown() {
+    if (this.onlineTurnSeconds == null) return "";
+    return " · la IA juega en " + this.onlineTurnSeconds + " s";
+  },
   renderStatus(game) {
     let main = "La mesa está lista";
     let sub = "Pulsa «Nueva partida»";
     let tone = "";
 
-    if (game.phase === "idle") {
+    if (this.onlineOffline) {
+      main = "Sin conexión";
+      sub = "Reconectando con la mesa…";
+      tone = "warn";
+    } else if (game.phase === "idle") {
       main = "La mesa está lista";
       sub = "Pulsa «Nueva partida»";
     } else if (game.phase === "playing") {
       const player = game.players[game.turn];
+      const absent = !!(this.onlineAfk && this.onlineAfk[player.id]);
       if (player.isHuman) {
-        main = "Tu turno";
-        sub = "Mano " + game.handNumber + " · Baza " + game.currentTrickNumber +
-          " de " + game.totalTricks;
+        main = absent ? "Juega la IA por ti" : "Tu turno";
+        sub = absent
+          ? "No has respondido" + this.onlineCountdown()
+          : "Mano " + game.handNumber + " · Baza " + game.currentTrickNumber +
+            " de " + game.totalTricks + this.onlineCountdown();
         tone = "warn";
       } else {
-        main = "Turno de " + player.name;
-        sub = game.stockExhausted ? "Arrastre · pensando carta" : "Fase libre · pensando carta";
+        main = "Turno de " + player.name + (absent ? " · ausente" : "");
+        sub = absent
+          ? "La IA juega por " + player.name + this.onlineCountdown()
+          : (game.stockExhausted ? "Arrastre · pensando carta" : "Fase libre · pensando carta");
+        if (absent) tone = "warn";
       }
     } else if (game.phase === "trickEnd" && game.trickWinner) {
       const winner = game.players[game.trickWinner.playerId];
