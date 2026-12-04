@@ -47,7 +47,8 @@ async function waitFor(check, message, timeout = WAIT) {
     }
     await wait(100);
   }
-  throw new Error("Tiempo agotado: " + message + (last ? " · " + last : ""));
+  const text = typeof message === "function" ? message() : message;
+  throw new Error("Tiempo agotado: " + text + (last ? " · " + last : ""));
 }
 
 /** First Chrome/Chromium found on this machine. */
@@ -189,6 +190,7 @@ async function main() {
   const app = createServer({ engine: G, logger: () => {} });
   let cdp = null;
   let chrome = null;
+  let chromeFd = null;
   let sandbox = null;
   let watchdog = null;
 
@@ -201,6 +203,14 @@ async function main() {
       await stopChrome(chrome);
       await wait(300);
       chrome = null;
+    }
+    if (chromeFd !== null) {
+      try {
+        fs.closeSync(chromeFd);
+      } catch (error) {
+        /* already closed */
+      }
+      chromeFd = null;
     }
     if (sandbox && fs.existsSync(sandbox)) {
       fs.rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
@@ -222,6 +232,27 @@ async function main() {
     const tmp = path.join(sandbox, "tmp");
     for (const dir of [profile, home, tmp]) fs.mkdirSync(dir, { recursive: true });
 
+    let chromeVersion = "desconocida";
+    try {
+      chromeVersion = execFileSync(chromePath, ["--version"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"]
+      }).trim();
+    } catch (error) {
+      /* some wrappers do not answer --version; the path still goes in the error */
+    }
+    const chromeLog = path.join(sandbox, "chrome.log");
+    chromeFd = fs.openSync(chromeLog, "w");
+    const chromeInfo = () => {
+      let output = "";
+      try {
+        output = fs.readFileSync(chromeLog, "utf8").trim().split("\n").slice(-8).join(" | ");
+      } catch (error) {
+        /* no output yet */
+      }
+      return chromePath + " (" + chromeVersion + ")" + (output ? " · salida: " + output : "");
+    };
+
     chrome = spawn(chromePath, [
       "--headless=new",
       "--disable-gpu",
@@ -232,7 +263,7 @@ async function main() {
       ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
       "about:blank"
     ], {
-      stdio: "ignore",
+      stdio: ["ignore", chromeFd, chromeFd],
       env: {
         ...process.env,
         HOME: home,
@@ -250,10 +281,13 @@ async function main() {
     /* Chrome publishes the chosen debugging port in the profile. */
     const portFile = path.join(profile, "DevToolsActivePort");
     const port = await waitFor(() => {
+      if (chrome.exitCode !== null || chrome.signalCode !== null) {
+        throw new Error("Chrome terminó antes de publicar el puerto: " + chromeInfo());
+      }
       if (!fs.existsSync(portFile)) return false;
       const lines = fs.readFileSync(portFile, "utf8").split("\n");
       return lines.length > 1 && Number(lines[0]) > 0 ? Number(lines[0]) : false;
-    }, "Chrome no publica DevToolsActivePort");
+    }, () => "Chrome no publica DevToolsActivePort · " + chromeInfo());
 
     let page = null;
     await waitFor(async () => {
