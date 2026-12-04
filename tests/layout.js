@@ -56,4 +56,12 @@ assert(!header.includes("hand-score"), "la cabecera no usa la clase del cajón")
 assert(header.every((name) => !drawer.includes(name)),
   "cabecera y cajón no comparten clases: " + header.join(" ") + " / " + drawer.join(" "));
 
+/* The strict CSP forbids inline styles: markup must not carry style attributes
+   (runtime animation variables are set through CSSOM, which CSP allows). */
+assert(!/\bstyle\s*=\s*["']/i.test(html), "index.html no usa atributos style inline");
+for (const name of fs.readdirSync(path.join(ROOT, "src/ui")).filter((file) => file.endsWith(".js"))) {
+  const source = fs.readFileSync(path.join(ROOT, "src/ui", name), "utf8");
+  assert(!/\bstyle\s*=\s*["']/i.test(source), "sin atributos style inline en src/ui/" + name);
+}
+
 console.log("OK · " + assertions + " comprobaciones de maquetación");

@@ -216,7 +216,7 @@
         ? active.dataset.cardId
         : null;
 
-    const html = hand.map((card, index) => {
+    const html = hand.map((card) => {
       const classes = ["card", "suit-" + card.suit, "card-btn"];
       const isNew = !previous.has(card.id);
       if (isNew && this.animations) classes.push("enter");
@@ -241,7 +241,7 @@
 
       return '<button type="button" class="' + classes.join(" ") +
         '" data-card-id="' + card.id + '" aria-label="' + label +
-        '"' + disabledAttr + ' title="' + title + '" style="--i:' + index + '">' +
+        '"' + disabledAttr + ' title="' + title + '">' +
         cardFaceHTML(card) + "</button>";
     }).join("");
 

@@ -86,10 +86,23 @@ recibe `401` y un `ws.origin_rejected` en el registro. Detrás del proxy, `Host`
 público, así que lo normal es no configurar nada; `ALLOWED_ORIGINS` es para cuando el navegador
 llega por otro dominio (por ejemplo, un frontal estático aparte).
 
+## Cabeceras
+
+Cada respuesta (200, 304, 400 y 404) lleva una CSP estricta: `default-src 'self'`, scripts y
+estilos solo del propio origen y **sin `unsafe-inline`**, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer` y una `Permissions-Policy` que apaga cámara, micrófono y
+geolocalización. `connect-src` deja pasar `ws:` y `wss:` para el socket de las salas. Si algún día
+sirves arte o conectas a otro dominio, amplía `img-src`/`connect-src` en `securityHeaders()`
+(`server.js`); un `<script>` o un `style="..."` inline dejará de funcionar.
+
 ## Límites
 
 - **Chat:** 10 mensajes cada 10 segundos por conexión.
 - **Salas:** 5 creaciones por minuto y dirección de cliente.
+- **Entradas:** 30 intentos de unirse por minuto y dirección de cliente.
+- **Conexiones:** 12 WebSockets simultáneos por dirección; el resto se cierra con `1013`.
+- El servidor manda un *ping* cada 30 s y cierra el socket que no contesta: una conexión muerta no
+  bloquea la mesa. Si un humano no actúa en 45 s, la IA juega ese asiento hasta que vuelva.
 - El registro de salas se barre solo y hay un máximo de 200 salas abiertas.
 
 El límite de salas usa la dirección de la conexión. Detrás de un proxy esa dirección es la del

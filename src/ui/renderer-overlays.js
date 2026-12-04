@@ -142,9 +142,8 @@
       }
     }
 
-    this.el.confetti.innerHTML = isMatch && winner === 0
-      ? this.makeConfetti()
-      : "";
+    if (isMatch && winner === 0) this.el.confetti.replaceChildren(this.makeConfetti());
+    else this.el.confetti.replaceChildren();
 
     this.el.overlayResult.classList.add("open");
     this.el.overlayResult.setAttribute("aria-hidden", "false");
@@ -160,21 +159,21 @@
     this.resultHandlers = null;
     this.resultIsMatch = false;
   },
+  /** Builds the confetti with CSSOM: the page allows no inline style attribute. */
   makeConfetti() {
     const colors = ["#e8c56a", "#6fdec0", "#f6efdc", "#c79a3f", "#ff9c96"];
-    let html = "";
+    const fragment = document.createDocumentFragment();
     for (let i = 0; i < 34; i++) {
-      const left = (Math.random() * 100).toFixed(2);
-      const duration = (2.4 + Math.random() * 2.1).toFixed(2);
-      const delay = (Math.random() * 1.4).toFixed(2);
-      const width = (4 + Math.random() * 5).toFixed(1);
-      const height = (6 + Math.random() * 8).toFixed(1);
-      const color = colors[Math.floor(Math.random() * colors.length)];
-      html += '<i style="left:' + left + "%;--dur:" + duration + "s;--delay:" +
-        delay + "s;width:" + width + "px;height:" + height + "px;background:" +
-        color + '"></i>';
+      const piece = document.createElement("i");
+      piece.style.left = (Math.random() * 100).toFixed(2) + "%";
+      piece.style.setProperty("--dur", (2.4 + Math.random() * 2.1).toFixed(2) + "s");
+      piece.style.setProperty("--delay", (Math.random() * 1.4).toFixed(2) + "s");
+      piece.style.width = (4 + Math.random() * 5).toFixed(1) + "px";
+      piece.style.height = (6 + Math.random() * 8).toFixed(1) + "px";
+      piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+      fragment.appendChild(piece);
     }
-    return html;
+    return fragment;
   },
   });
 })(window.Guinote = window.Guinote || {});

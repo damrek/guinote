@@ -327,6 +327,14 @@ async function staticFlow() {
   assert(plain.headers["last-modified"], "el HTML lleva Last-Modified");
   assert(plain.headers["cache-control"] === "no-cache", "el HTML se revalida siempre");
   assert(plain.headers["x-content-type-options"] === "nosniff", "el HTML conserva nosniff");
+  assert(/default-src 'self'/.test(plain.headers["content-security-policy"] || ""),
+    "el HTML lleva una CSP estricta");
+  assert(!/unsafe-inline|unsafe-eval/.test(plain.headers["content-security-policy"] || ""),
+    "la CSP no permite código ni estilos inline");
+  assert(plain.headers["x-frame-options"] === "DENY", "el HTML no se puede enmarcar");
+  assert(plain.headers["referrer-policy"] === "no-referrer", "el HTML no filtra el referente");
+  assert(/camera=\(\)/.test(plain.headers["permissions-policy"] || ""),
+    "el HTML apaga permisos que no usa");
   assert(plain.headers["content-length"] === String(plain.body.length), "el HTML lleva su longitud");
   assert(plain.headers["content-encoding"] === undefined, "sin Accept-Encoding llega en claro");
   assert(plain.body.toString("utf8").includes("<html"), "el HTML llega entero");
@@ -358,6 +366,8 @@ async function staticFlow() {
   assert(revalidated.headers["transfer-encoding"] === undefined, "el 304 no se trocea");
   assert(revalidated.headers["last-modified"] === plain.headers["last-modified"],
     "el 304 repite el Last-Modified");
+  assert(revalidated.headers["content-security-policy"] === plain.headers["content-security-policy"],
+    "el 304 también lleva la CSP");
   assert(/accept-encoding/i.test(revalidated.headers.vary || ""), "el 304 conserva el Vary");
 
   const listed = await request("/", {
@@ -426,7 +436,10 @@ async function staticFlow() {
 
   assert((await request("/server/rooms.js")).status === 404, "el servidor no publica server/");
   assert((await request("/tests/validation.js")).status === 404, "el servidor no publica tests/");
-  assert((await request("/assets/cards/no-existe.png")).status === 404, "un naipe ausente da 404");
+  const absent = await request("/assets/cards/no-existe.png");
+  assert(absent.status === 404, "un naipe ausente da 404");
+  assert(/default-src 'self'/.test(absent.headers["content-security-policy"] || ""),
+    "el 404 también lleva la CSP");
 
   await app.close();
 }
@@ -605,7 +618,8 @@ async function rateFlow() {
     logger: (level, event, fields) => logs.push({ level, event, ...fields }),
     limits: {
       chat: { windowMs: 60000, max: 3 },
-      create: { windowMs: 60000, max: 2 }
+      create: { windowMs: 60000, max: 2 },
+      join: { windowMs: 60000, max: 2 }
     }
   });
   const address = await app.listen(0, "127.0.0.1");
@@ -646,6 +660,16 @@ async function rateFlow() {
   assert(createLimit && /Demasiadas salas/.test(createLimit.message), "crear salas también se corta");
   assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "create"),
     "el límite de salas se registra");
+
+  inbox.length = 0;
+  for (let index = 0; index < 3; index++) {
+    socket.send(JSON.stringify({ t: "hello", code: "NOPEX", nick: "X" }));
+  }
+  await wait(150);
+  assert(inbox.some((message) => message.t === "error" && /intentos de entrada/i.test(message.message)),
+    "entrar en salas también se corta");
+  assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "join"),
+    "el límite de entradas se registra");
 
   socket.close();
   await app.close();

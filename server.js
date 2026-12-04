@@ -27,8 +27,10 @@ const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
 /* Basic abuse limits: one socket cannot flood chat, one address cannot create rooms. */
 const RATE_LIMITS = {
   chat: { windowMs: 10 * 1000, max: 10 },
-  create: { windowMs: 60 * 1000, max: 5 }
+  create: { windowMs: 60 * 1000, max: 5 },
+  join: { windowMs: 60 * 1000, max: 30 }
 };
+const MAX_RATE_KEYS = 4096;
 const MAX_PER_IP = 12;
 const HEARTBEAT_MS = 30 * 1000;
 
@@ -56,6 +58,34 @@ const MIN_GZIP = 1024;
 const TEXT_CACHE = "no-cache";
 /* Card art is frozen per filename: a new drawing needs a new name. */
 const ASSET_CACHE = "public, max-age=31536000, immutable";
+
+/* The page loads only local scripts and styles, with no inline code or style
+   attributes (the client sets its animation variables through CSSOM). */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "font-src 'self'",
+  "connect-src 'self' ws: wss:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'"
+].join("; ");
+
+/* Applied to every static response, including 304 and errors. */
+function securityHeaders() {
+  return {
+    "Content-Security-Policy": CSP,
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY"
+  };
+}
 
 function resolvePublic(pathname) {
   const rel = pathname.replace(/^\/+/, "");
@@ -102,6 +132,9 @@ function notModified(req, etag, mtimeMs) {
 }
 
 function serveStatic(req, res) {
+  for (const [name, value] of Object.entries(securityHeaders())) {
+    res.setHeader(name, value);
+  }
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
@@ -132,8 +165,7 @@ function serveStatic(req, res) {
       "Content-Type": MIME[ext] || "application/octet-stream",
       "Cache-Control": pathname.startsWith("/assets/") ? ASSET_CACHE : TEXT_CACHE,
       "ETag": etag,
-      "Last-Modified": stat.mtime.toUTCString(),
-      "X-Content-Type-Options": "nosniff"
+      "Last-Modified": stat.mtime.toUTCString()
     };
     if (compressible) headers.Vary = "Accept-Encoding";
     if (notModified(req, etag, stat.mtimeMs)) {
@@ -185,8 +217,9 @@ function createLogger(level = process.env.LOG_LEVEL) {
   };
 }
 
-/* Sliding-window counters; the map prunes itself so IPs do not pile up. */
-function createRateGuard(limits = {}) {
+/* Sliding-window counters; the map prunes itself and is capped so a flood of
+   distinct keys cannot grow it without bound. */
+function createRateGuard(limits = {}, maxKeys = MAX_RATE_KEYS) {
   const config = {};
   for (const name of Object.keys(RATE_LIMITS)) {
     config[name] = Object.assign({}, RATE_LIMITS[name], limits[name]);
@@ -194,7 +227,13 @@ function createRateGuard(limits = {}) {
   const hits = new Map();
   const guard = {
     allow(name, key, now = Date.now()) {
-      if (hits.size > 1000) guard.prune(now);
+      if (hits.size > maxKeys) {
+        guard.prune(now);
+        for (const stale of hits.keys()) {
+          if (hits.size <= maxKeys) break;
+          hits.delete(stale);
+        }
+      }
       const entry = hits.get(key) || { name, times: [] };
       const window = config[name];
       entry.times = entry.times.filter((at) => now - at < window.windowMs);
@@ -389,6 +428,11 @@ function createServer(options = {}) {
       }
 
       if (msg.t === "hello") {
+        if (!rate.allow("join", "ip:" + session.ip)) {
+          log("warn", "rate.limited", { limit: "join" });
+          fail("Demasiados intentos de entrada. Espera un minuto.");
+          return;
+        }
         const joined = registry.join({ code: msg.code, token: msg.token, nick: msg.nick, socket: link });
         if (!joined.ok) {
           fail(joined.error);
