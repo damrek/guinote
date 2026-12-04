@@ -102,15 +102,12 @@ Never task state.
   back `back.png`) rendered by `renderer.cardFaceHTML` as `<img>`; SVG suit symbols
   serve chips, medallions and panels. `.card` uses `aspect-ratio:208 / 319` and hand
   height calcs `--card-w * 1.534`. Panels have no padding; rows add it.
-- `#handTools` sits in `.hand-head` above `#humanHand` and shows the chips from
-  `renderer.renderHandTools`: trump side (`guinote.options.handOrder`, default `left`),
-  `Cambiar el siete`/`No cambiar`, `Cantar 40`, `Cantar 20 en <palo>` and `Pasar`.
-  `Game.compareCards` is the shared comparator (`renderHand` sorts a copy, the engine
-  keeps its order) and `ui.js` delegates clicks by `data-action`.
-- `renderer.setStones` writes `role="img"` and `aria-label="N de M piedras"`, so a new
-  stone container goes through it (`stonesHTML` only draws dots). `renderScore`
-  refreshes `#tanteoTarget`/`#stonesTarget` from `game.matchTarget` on every render:
-  never leave the target readable only from the initial HTML.
+- `#handTools` sits in `.hand-head` and shows the chips from `renderer.renderHandTools`:
+  hand order, `Cambiar el siete`/`No cambiar`, `Cantar 40`, `Cantar 20 en <palo>` and `Pasar`.
+  `Game.compareCards` is the shared comparator and `ui.js` delegates clicks by `data-action`.
+- `renderer.setStones` writes `role="img"` and `aria-label="N de M piedras"`; a new stone
+  container goes through it, and `renderScore` refreshes `#tanteoTarget`/`#stonesTarget`
+  from `game.matchTarget` on every render, never only from the initial HTML.
 - `.pod.side` is 62px under 700px (56 under 380), so `.pod-meta` wraps and
   `.pod-status` is 100% wide, or «En espera» / «Gana la baza» clip mid-word.
 - The coach floats over the felt (absolute; top-left on wide screens, docked above
@@ -124,27 +121,24 @@ Never task state.
 - `src/ui/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no files): the
   `AudioContext` appears on the first gesture (the sound toggle), cues are wrapped so
   audio cannot break the table, it loads before `ui.js`, and `options.sound` is off.
+- Every response carries the strict CSP from `securityHeaders()` (no `unsafe-inline`): never emit
+  `style="..."`. Variables on generated nodes go through `el.style` (CSSOM) and the hand stagger
+  is `.hand .card:nth-child(1..6)`; `tests/layout.js` fails on an inline style attribute in
+  `index.html` or `src/ui/`, and the UI suite boots the page under the real CSP.
 - `localStorage`: `guinote.match` (`toState()`/`fromState()`, schema `v: 1`; the read
   returns null unless the 40-card invariant, phase and seed hold and `boot()` restores it
   silently), plus `guinote.options`/`names`/`rooms`. Identifiers are English but every
   persisted literal is frozen (option values, save keys, card ids, asset names);
   `toState`/`hydrate` translate at the boundary.
-- The gear dialog (`overlayOptions`, opened by `renderer.openOptions`) persists
-  `{fontSize, cardSize, animations, animationSpeed}` in `guinote.options` as
-  `data-font-size` / `data-card-size` / `data-anim-speed` on `<html>`: text sizes use
-  `calc(... * var(--text-scale))`, cards `--card-scale`, card-face art fonts stay
-  fixed, and keeping the dialog in `renderer.overlayOpen()` pauses turns. Animation
-  speed has four levels (`lenta`, `normal`, `rapida`, `muy-rapida`) scaling
-  `--anim-time` (`1.4`, `1`, `0.7`, `0.45`); `ui.js` applies the same factors to
-  AI/trick pauses with 300/480ms floors, `renderer.setAnimations(on, animTime)` scales
-  the played-pod and wrong-card timeouts, the chips disable with animations off, and
-  the 5-second countdown (`autoShrink`) is deliberately not scaled.
-- Seat names are edited inline (Enter or `blur` confirm, Escape cancels) and `G.Names`
-  is the only sanitiser: `clean` trims to 14 characters, flattens spaces, strips `<>`,
-  `initial` feeds the avatar, `apply`/`read` move the map in `guinote.names`, never in
-  `guinote.match`; `boot()` and the constructor reapply it after `new Game()` and
-  `fromState()`. `renderer.renderNames()` repaints names, initials and the partner;
-  names reaching `innerHTML` go through `escapeHtml`, and `settled` guards `blur`.
+- The gear dialog persists `{fontSize, cardSize, animations, animationSpeed}` in
+  `guinote.options` as `data-font-size`/`data-card-size`/`data-anim-speed` on `<html>`:
+  `--text-scale`, `--card-scale` and `--anim-time` (`1.4`, `1`, `0.7`, `0.45`) carry them;
+  `ui.js` applies the same animation factors to AI/trick pauses (300/480 ms floors), the
+  5 s countdown is deliberately not scaled, and keeping the dialog open pauses turns.
+- Seat names are edited inline (Enter/`blur` confirm, Escape cancels) and `G.Names` is the
+  only sanitiser (`clean` 14 chars, no `<>`, `initial`, `apply`/`read` in `guinote.names`);
+  `boot()` reapplies them after `new Game()`/`fromState()`, `renderNames()` repaints, and
+  names reaching `innerHTML` go through `escapeHtml`.
 - The «La mesa» text cites players through `[data-rule-seat]`, filled by
   `ui.js#renderRuleNames()` from `game.players` at boot, on rename, on restore and on
   every online view: never hardcode Nuria/Bruno/Carla there.
@@ -161,38 +155,42 @@ Never task state.
 
 ## Online (servidor autoritativo)
 
-- `server.js` serves HTTP and the `/ws` WebSocket, `server/rooms.js` holds the rooms,
-  `server/view.js` the per-seat view, and `tools/load-engine.js` evaluates the same
-  six `src/engine` modules in a `vm` context, so rules, deal and AI are literally the same.
-  `ws` is the only dependency, server-side only; local play still opens from `file://`.
+- `server.js` serves HTTP and `/ws` (heartbeat, per-IP cap, rate limits), `server/session.js`
+  maps a socket to join/actions, `server/rooms.js` holds the rooms and `server/view.js` the
+  per-seat view; `tools/load-engine.js` evaluates the same six `src/engine` modules in a `vm`
+  context, so rules, deal and AI are literally the same. `ws` is the only dependency.
 - Static delivery: `ETag` (size+mtime) and `Last-Modified` answer `If-None-Match` /
   `If-Modified-Since` with `304`; html/js/css/json/svg ≥1 KB go gzip with `Vary:
   Accept-Encoding`; text is `no-cache`, `/assets/` is `immutable` (new art needs a new
   filename), the whitelist rejects a decoded `%2f` that escapes its folder, and a decoded
-  `%00` is a 400 before `fs.stat` (it throws and kills the process). Deploy: `Dockerfile` +
-  `docs/deploy.md` (proxy `/ws` upgrade; limits key on the proxy address; new public root
-  files need the Dockerfile COPY list).
-- `buildView(game, viewerId)` rotates seats `(id - viewer + 4) % 4` and, for an odd
-  viewer, swaps the teams and the team-indexed pairs (`stones`, `handPoints`,
-  `cantePoints`, `sungCantes`, `sungCanteSuits`...), rewriting log text (Nosotros/Rivales) so it cannot
-  lie. Foreign hands never travel (only `handCount`), the deck only as `stockCount`,
-  and from the history only `public` draws.
-- `Game.fromView` rebuilds a real `Game`: foreign hands and the stock become
-  `null`-filled arrays of the right length, so `hand.length`, `stockRemaining` and
-  `stockExhausted` stay truthful and `Rules.legalInfo` / `availableDeclarations` work.
-  It shares `Game.hydrate` with `fromState`; names travel in the view, not in the save.
-- `Room.pump()` plays seats without a connected human, closes tricks and the cante
-  window, waiting on a connected human's exchange or cante; `nextHand`/`newMatch`
-  cancel the timer. Reconnection uses a per-room token in `guinote.rooms`, and
-  `leave()` only releases the seat if the leaving socket is still the current one.
-- Trap: `Room.send` passes objects and Node's `ws` demands text, so the server wraps the
+  `%00` is a 400 before `fs.stat`. Every response carries `securityHeaders()`: strict CSP
+  (no `unsafe-inline`), `X-Frame-Options: DENY`, `no-referrer` and a closed `Permissions-Policy`.
+  Deploy: `Dockerfile` + `docs/deploy.md` (proxy `/ws` upgrade; limits key on the proxy
+  address; new public root files need the Dockerfile COPY list).
+- `buildView` rotates seats `(id - viewer + 4) % 4` and, for an odd viewer, swaps teams and
+  team-indexed pairs (`stones`, `handPoints`, `cantePoints`, sung cantes...), rewriting log text
+  (Nosotros/Rivales) so it cannot lie. Foreign hands never travel (only `handCount`), the deck
+  only as `stockCount`, and only `public` draws. `Room.viewFor` adds the rotated `afk[]` and
+  `turnRemainingMs` (the AFK wait).
+- `Game.fromView` rebuilds a real `Game`: foreign hands and the stock become `null`-filled
+  arrays of the right length, so sizes stay truthful and `Rules.legalInfo` /
+  `availableDeclarations` work. It shares `Game.hydrate` with `fromState`; names travel in the
+  view, not in the save.
+- `Room.pump()` plays seats without an active human and closes tricks/cantes. A connected human
+  waits at most `afkMs` (45 s): `awaitHuman` marks `seat.afk`, the AI covers that seat until the
+  human acts or rejoins, and any action/`join` clears it. `schedule`/`pump` are guarded: a throw
+  calls `halt()` (log `room.halted`, `{t:"error"}`) instead of killing the process. Late joiners
+  take the free seat with nick/initial/`isHuman` synced (`syncPlayer`).
+- Reconnection uses a per-room token in `guinote.rooms` and the URL carries `?sala=CODE`, so a
+  reload rejoins the same seat; `leave()` only releases the seat if the socket is still current.
+- Trap: `Room.send` passes objects and Node's `ws` demands text, so `server/session.js` wraps the
   socket in `{send: (m) => sendJson(ws, m), close}`. Without it `ws.send(object)` throws
   and `Room.send`'s `try/catch` swallows it in silence.
 - Trap: the lobby confused "no connection yet" with "no server"; use `G.Net.canConnect()`,
   not `available()` on an instance that does not exist yet.
-- `npm run test:server` covers per-seat filtering, team rotation, seats/chat/kick, a
-  full 130-point hand, the classic online cante/exchange/pass, token reconnect and a
-  real WebSocket flow; the full-hand loop must also run in `trickEnd` and `canteEnd`.
+- `npm run test:server` covers per-seat filtering, team rotation, seats/chat/kick, late join,
+  AFK/heartbeat/caps, a full 130-point hand, the classic cante/exchange/pass, token reconnect
+  and a real WebSocket flow; the full-hand loop must also run in `trickEnd` and `canteEnd`.
 
 ## Known traps
 
