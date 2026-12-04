@@ -71,6 +71,10 @@
       this.countdownTimer = null;
       this.countdownValue = TIMING.countdownSeconds;
       this.resultShown = false;
+      this.onlineAfk = null;
+      this.onlineOffline = false;
+      this.turnDeadline = null;
+      this.turnClock = null;
       this.options = Options.read();
       this.coachCollapsed = coachStartsCollapsed();
       this.sound = new G.Sound();
@@ -453,14 +457,52 @@
       this.lobby.send({ t: "nick", name });
     }
 
+    /** Socket state from the lobby: the table warns instead of freezing silently. */
+    setOnlineConnection(connected) {
+      if (this.mode !== "online") return;
+      this.onlineOffline = !connected;
+      this.renderer.setOnlineStatus(this.onlineAfk, null, this.onlineOffline);
+    }
+
+    /** Ticks the AFK countdown the server sends with every state. */
+    syncOnlineClock(remainingMs) {
+      this.turnDeadline = typeof remainingMs === "number"
+        ? Date.now() + remainingMs
+        : null;
+      if (this.turnClock) {
+        clearInterval(this.turnClock);
+        this.turnClock = null;
+      }
+      if (this.turnDeadline == null) return;
+      this.turnClock = setInterval(() => {
+        const seconds = Math.max(0, Math.ceil((this.turnDeadline - Date.now()) / 1000));
+        this.renderer.setOnlineStatus(this.onlineAfk, seconds * 1000, this.onlineOffline);
+      }, 500);
+    }
+
+    stopOnlineClock() {
+      if (this.turnClock) {
+        clearInterval(this.turnClock);
+        this.turnClock = null;
+      }
+      this.turnDeadline = null;
+    }
+
     /** The server sends my seat's view; here the match is rebuilt from it. */
     onOnlineState(view) {
       const next = G.Game.fromView(view);
       if (!next) return;
       const first = this.mode !== "online";
       this.mode = "online";
+      this.onlineOffline = false;
+      this.onlineAfk = view.afk || null;
+      this.syncOnlineClock(view.turnRemainingMs);
+      this.renderer.setOnlineStatus(this.onlineAfk, view.turnRemainingMs, false);
       this.game = next;
       if (first) {
+        /* The local turn loop must stop: its game object no longer exists. */
+        this.runToken += 1;
+        this.busy = false;
         this.stopCountdown();
         this.resultShown = false;
         this.renderer.hideResult();
@@ -481,7 +523,13 @@
 
     leaveOnline() {
       this.mode = "local";
+      this.runToken += 1;
+      this.busy = false;
       this.stopCountdown();
+      this.stopOnlineClock();
+      this.onlineAfk = null;
+      this.onlineOffline = false;
+      this.renderer.setOnlineStatus(null, null, false);
       this.resultShown = false;
       this.renderer.hideResult();
       this.game = new G.Game();

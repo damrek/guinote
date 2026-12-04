@@ -60,7 +60,11 @@
       });
       this.socket.addEventListener("close", () => {
         this.emit("close");
-        if (this.closed || this.retries >= MAX_RETRIES) return;
+        if (this.closed) return;
+        if (this.retries >= MAX_RETRIES) {
+          this.emit("giveup");
+          return;
+        }
         this.retries += 1;
         this.timer = setTimeout(() => this.open(), RETRY_MS);
       });
