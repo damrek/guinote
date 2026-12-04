@@ -19,17 +19,22 @@ const zlib = require("zlib");
 const { WebSocketServer } = require("ws");
 const { loadEngine, ROOT } = require("./tools/load-engine");
 const { RoomRegistry } = require("./server/rooms");
-const { buildView } = require("./server/view");
+const { attachSession } = require("./server/session");
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const MAX_PAYLOAD = 8 * 1024;
 const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
-/* Basic abuse limits: one socket cannot flood chat, one address cannot create rooms. */
+/* Basic abuse limits: one socket cannot flood chat, one address cannot create
+   or join rooms without bound. */
 const RATE_LIMITS = {
   chat: { windowMs: 10 * 1000, max: 10 },
-  create: { windowMs: 60 * 1000, max: 5 }
+  create: { windowMs: 60 * 1000, max: 5 },
+  join: { windowMs: 60 * 1000, max: 30 }
 };
+const MAX_RATE_KEYS = 4096;
+const HEARTBEAT_MS = 30 * 1000;
+const MAX_PER_IP = 12;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -55,6 +60,34 @@ const MIN_GZIP = 1024;
 const TEXT_CACHE = "no-cache";
 /* Card art is frozen per filename: a new drawing needs a new name. */
 const ASSET_CACHE = "public, max-age=31536000, immutable";
+
+/* The page loads only local scripts and styles, with no inline code or style
+   attributes (the client sets its animation variables through CSSOM). */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "font-src 'self'",
+  "connect-src 'self' ws: wss:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'"
+].join("; ");
+
+/* Applied to every static response, including 304 and errors. */
+function securityHeaders() {
+  return {
+    "Content-Security-Policy": CSP,
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY"
+  };
+}
 
 function resolvePublic(pathname) {
   const rel = pathname.replace(/^\/+/, "");
@@ -101,6 +134,9 @@ function notModified(req, etag, mtimeMs) {
 }
 
 function serveStatic(req, res) {
+  for (const [name, value] of Object.entries(securityHeaders())) {
+    res.setHeader(name, value);
+  }
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
@@ -131,8 +167,7 @@ function serveStatic(req, res) {
       "Content-Type": MIME[ext] || "application/octet-stream",
       "Cache-Control": pathname.startsWith("/assets/") ? ASSET_CACHE : TEXT_CACHE,
       "ETag": etag,
-      "Last-Modified": stat.mtime.toUTCString(),
-      "X-Content-Type-Options": "nosniff"
+      "Last-Modified": stat.mtime.toUTCString()
     };
     if (compressible) headers.Vary = "Accept-Encoding";
     if (notModified(req, etag, stat.mtimeMs)) {
@@ -164,15 +199,6 @@ function serveStatic(req, res) {
   });
 }
 
-function sendJson(socket, message) {
-  if (!socket || socket.readyState !== 1) return;
-  try {
-    socket.send(JSON.stringify(message));
-  } catch (error) {
-    /* broken socket: the close event will handle it */
-  }
-}
-
 /* One JSON line per event: stdout for info/debug, stderr for warn/error. */
 function createLogger(level = process.env.LOG_LEVEL) {
   const threshold = LOG_LEVELS[String(level || "").toLowerCase()] || LOG_LEVELS.info;
@@ -184,8 +210,9 @@ function createLogger(level = process.env.LOG_LEVEL) {
   };
 }
 
-/* Sliding-window counters; the map prunes itself so IPs do not pile up. */
-function createRateGuard(limits = {}) {
+/* Sliding-window counters; the map prunes itself and is capped so a flood of
+   distinct keys cannot grow it without bound. */
+function createRateGuard(limits = {}, maxKeys = MAX_RATE_KEYS) {
   const config = {};
   for (const name of Object.keys(RATE_LIMITS)) {
     config[name] = Object.assign({}, RATE_LIMITS[name], limits[name]);
@@ -193,7 +220,13 @@ function createRateGuard(limits = {}) {
   const hits = new Map();
   const guard = {
     allow(name, key, now = Date.now()) {
-      if (hits.size > 1000) guard.prune(now);
+      if (hits.size > maxKeys) {
+        guard.prune(now);
+        for (const stale of hits.keys()) {
+          if (hits.size <= maxKeys) break;
+          hits.delete(stale);
+        }
+      }
       const entry = hits.get(key) || { name, times: [] };
       const window = config[name];
       entry.times = entry.times.filter((at) => now - at < window.windowMs);
@@ -251,10 +284,18 @@ function originAllowed(req, allowed) {
 
 function createServer(options = {}) {
   const G = options.engine || loadEngine();
-  const registry = options.registry || new RoomRegistry({ G });
   const log = options.logger || createLogger();
+  const registry = options.registry || new RoomRegistry({
+    G,
+    afkMs: options.afkMs,
+    maxRooms: options.maxRooms,
+    log: (name, event, fields) => log(name, event, fields)
+  });
   const allowedOrigins = allowedOriginsOf(options);
   const rate = createRateGuard(options.limits);
+  const heartbeatMs = options.heartbeatMs || HEARTBEAT_MS;
+  const maxPerIp = options.maxConnectionsPerIp || MAX_PER_IP;
+  const perIp = new Map();
   let connections = 0;
   const server = http.createServer(serveStatic);
   const wss = new WebSocketServer({
@@ -274,152 +315,34 @@ function createServer(options = {}) {
   const sweeper = setInterval(() => registry.sweep(), 60 * 1000);
   if (sweeper.unref) sweeper.unref();
 
+  /* A half-open socket (asleep phone, NAT) never sends FIN: ping it and drop
+     the ones that stop answering so the room can hand the seat to the AI. */
+  const heartbeat = setInterval(() => {
+    for (const client of wss.clients) {
+      if (client.isAlive === false) {
+        client.terminate();
+        continue;
+      }
+      client.isAlive = false;
+      try {
+        client.ping();
+      } catch (error) {
+        /* the close event will clean it up */
+      }
+    }
+  }, heartbeatMs);
+  if (heartbeat.unref) heartbeat.unref();
+
   wss.on("connection", (ws, req) => {
-    const session = {
-      id: ++connections,
-      room: null,
-      seat: null,
-      ip: (req && req.socket && req.socket.remoteAddress) || "desconocida"
-    };
-    /* Adapter: rooms speak in objects and here they are serialized to JSON. */
-    const link = {
-      send: (message) => sendJson(ws, message),
-      close: () => {
-        try {
-          ws.close();
-        } catch (error) {
-          /* already closed */
-        }
-      }
-    };
-    session.link = link;
-
-    const fail = (message) => sendJson(ws, { t: "error", message });
-
-    const enter = (room, seat, token, rejoined) => {
-      session.room = room;
-      session.seat = seat;
-      sendJson(ws, {
-        t: "joined",
-        code: room.code,
-        seat,
-        token,
-        rejoined: !!rejoined,
-        link: "/?sala=" + room.code
-      });
-      if (room.status === "waiting") sendJson(ws, { t: "room", room: room.snapshot(seat) });
-      else sendJson(ws, { t: "state", view: buildView(room.game, seat) });
-      for (const entry of room.chat.slice(-10)) sendJson(ws, { t: "chat", message: entry });
-      room.broadcastRoom();
-    };
-
-    const handle = (msg) => {
-      if (msg.t === "create") {
-        if (!rate.allow("create", "ip:" + session.ip)) {
-          log("warn", "rate.limited", { limit: "create" });
-          fail("Demasiadas salas seguidas. Espera un minuto.");
-          return;
-        }
-        const created = registry.create({ variant: msg.variant, matchTarget: msg.matchTarget });
-        if (!created.ok) {
-          fail(created.error);
-          return;
-        }
-        const joined = created.room.join({ nick: msg.nick, socket: link });
-        if (!joined.ok) {
-          fail(joined.error);
-          return;
-        }
-        log("info", "room.create", { code: created.room.code, seat: joined.seat });
-        enter(created.room, joined.seat, joined.token, false);
-        return;
-      }
-
-      if (msg.t === "hello") {
-        const joined = registry.join({ code: msg.code, token: msg.token, nick: msg.nick, socket: link });
-        if (!joined.ok) {
-          fail(joined.error);
-          return;
-        }
-        log("info", "room.join", {
-          code: joined.room.code,
-          seat: joined.seat,
-          rejoined: !!joined.rejoined
-        });
-        enter(joined.room, joined.seat, joined.token, joined.rejoined);
-        return;
-      }
-
-      const room = session.room;
-      const seat = session.seat;
-      if (!room || seat == null) {
-        fail("Entra en una sala primero.");
-        return;
-      }
-
-      let result;
-      switch (msg.t) {
-        case "sit": result = room.sit(seat, Number(msg.seat)); break;
-        case "ready": result = room.setReady(seat, msg.value); break;
-        case "nick": result = room.setNick(seat, msg.name); break;
-        case "chat":
-          if (!rate.allow("chat", "socket:" + session.id)) {
-            log("warn", "rate.limited", { limit: "chat", room: room.code, seat });
-            fail("Vas demasiado rápido. Espera unos segundos.");
-            return;
-          }
-          result = room.chatMessage(seat, msg.text);
-          break;
-        case "start": result = room.start(seat); break;
-        case "kick": result = room.kick(seat, Number(msg.seat)); break;
-        case "play": result = room.play(seat, msg.card); break;
-        case "declare": result = room.declare(seat, msg.points, msg.suit); break;
-        case "exchange": result = room.exchange(seat); break;
-        case "passExchange": result = room.passExchange(seat); break;
-        case "passCante": result = room.passCante(seat); break;
-        case "nextHand": result = room.nextHand(seat); break;
-        case "newMatch": result = room.newMatch(seat); break;
-        case "config": result = room.setConfig(seat, msg.matchTarget); break;
-        case "ping":
-          sendJson(ws, { t: "pong" });
-          return;
-        default:
-          fail("Acción desconocida.");
-          return;
-      }
-      if (!result.ok) fail(result.error);
-    };
-
-    ws.on("message", (raw) => {
-      let msg;
-      try {
-        msg = JSON.parse(String(raw));
-      } catch (error) {
-        fail("Mensaje no válido.");
-        return;
-      }
-      if (!msg || typeof msg.t !== "string") return;
-      /* One throwing room must not take the process down with it. */
-      try {
-        handle(msg);
-      } catch (error) {
-        log("error", "message.failed", {
-          type: msg.t,
-          room: session.room ? session.room.code : null,
-          seat: session.seat,
-          message: error && error.message
-        });
-        fail("Error interno.");
-      }
-    });
-
-    ws.on("close", () => {
-      if (session.room && session.seat != null) {
-        session.room.leave(session.seat, link);
-      }
-    });
-    ws.on("error", () => {
-      /* a broken client must not bring the room down */
+    attachSession({
+      ws,
+      req,
+      registry,
+      rate,
+      log,
+      perIp,
+      maxPerIp,
+      nextId: () => ++connections
     });
   });
 
@@ -439,7 +362,11 @@ function createServer(options = {}) {
     },
     close() {
       clearInterval(sweeper);
-      for (const room of registry.rooms.values()) room.cancelTimer();
+      clearInterval(heartbeat);
+      for (const room of registry.rooms.values()) {
+        room.cancelTimer();
+        room.clearPending();
+      }
       return new Promise((resolve) => {
         wss.close(() => server.close(() => resolve()));
         for (const client of wss.clients) {

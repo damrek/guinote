@@ -137,6 +137,29 @@ async function pressKey(cdp, key, code, keyCode, modifiers = 0) {
   await cdp.send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
 }
 
+/** A second human for the online flow: a real WebSocket, not a browser tab. */
+function playerSocket(url) {
+  const socket = new WsClient(url);
+  const messages = [];
+  socket.on("message", (raw) => {
+    try {
+      messages.push(JSON.parse(String(raw)));
+    } catch (error) {
+      /* ignore malformed frames */
+    }
+  });
+  const ready = new Promise((resolve, reject) => {
+    socket.once("open", resolve);
+    socket.once("error", reject);
+  });
+  return {
+    messages,
+    ready,
+    send: (message) => socket.send(JSON.stringify(message)),
+    close: () => socket.close()
+  };
+}
+
 /** Kills Chrome and waits for it to exit before the profile is removed. */
 function stopChrome(chrome) {
   return new Promise((resolve) => {
@@ -259,6 +282,10 @@ async function main() {
     assert(labelled, "cada carta tiene aria-label");
     const phase = await evaluate(cdp, "window.Guinote.app.game.phase");
     assert(phase === "playing", "la partida arranca en fase playing");
+    const cardRadius = await evaluate(cdp,
+      "getComputedStyle(document.querySelector('#humanHand .card')).borderRadius"
+    );
+    assert(cardRadius && cardRadius !== "0px", "la hoja de estilos se aplica bajo la CSP estricta");
 
     /* Options overlay: opens, moves focus in, changes the text size. */
     await evaluate(cdp,
@@ -329,13 +356,102 @@ async function main() {
     await waitFor(() => evaluate(cdp, "document.querySelectorAll('#trickArea .trick-slot').length >= 2"),
       "la IA no juega tras la carta humana", 5000);
 
+    /* Online: create a room, a second human joins, both play, reload rejoins. */
+    await evaluate(cdp, "document.getElementById('btnOnline').click()");
+    await waitFor(() => evaluate(cdp, "document.getElementById('overlayLobby').classList.contains('open')"),
+      "no se abre la sala de espera");
+    await evaluate(cdp, "document.getElementById('lobbyCreate').click()");
+    await waitFor(() => evaluate(cdp, "!!(window.Guinote.app.lobby && window.Guinote.app.lobby.code)"),
+      "no se crea la sala");
+    const roomCode = await evaluate(cdp, "window.Guinote.app.lobby.code");
+    assert(/^[A-Z2-9]{5}$/.test(roomCode), "la sala tiene un código de cinco caracteres");
+    const urlKeepsRoom = await evaluate(cdp, "location.search.indexOf('sala=' + window.Guinote.app.lobby.code) >= 0");
+    assert(urlKeepsRoom, "la URL recuerda la sala para poder recargar");
+
+    const guest = playerSocket("ws://127.0.0.1:" + address.port + "/ws");
+    await guest.ready;
+    guest.send({ t: "hello", code: roomCode, nick: "Beto" });
+    await waitFor(() => guest.messages.some((message) => message.t === "joined" && message.seat === 1),
+      "el segundo humano no entra");
+
+    await evaluate(cdp, "document.getElementById('lobbyStartBtn').click()");
+    await waitFor(() => evaluate(cdp, "window.Guinote.app.mode === 'online' && window.Guinote.app.game.phase === 'playing'"),
+      "la partida online no arranca", 8000);
+    await waitFor(() => evaluate(cdp, "document.querySelectorAll('#humanHand button[data-card-id]').length === 6"),
+      "la mesa online no reparte seis cartas");
+
+    const foreignHand = await evaluate(cdp,
+      "window.Guinote.app.game.players[1].hand.every((card) => card === null)"
+    );
+    assert(foreignHand, "el navegador no recibe la mano del invitado");
+    const guestName = await evaluate(cdp, "window.Guinote.app.game.players[1].name");
+    assert(guestName === "Beto", "el invitado conserva su nombre en la mesa");
+
+    await waitFor(() => evaluate(cdp, "window.Guinote.app.game.turn === 0"),
+      "el anfitrión no recibe su turno", 8000);
+    await evaluate(cdp, "document.querySelector('#humanHand button[data-card-id]').click()");
+    await waitFor(() => evaluate(cdp, "window.Guinote.app.game.players[0].hand.length === 5"),
+      "la jugada del anfitrión no llega al servidor");
+
+    const guestTurn = await waitFor(() => {
+      const state = guest.messages.filter((message) => message.t === "state").pop();
+      return state && state.view.turn === 0 ? state.view : false;
+    }, "el invitado no recibe su turno", 8000);
+    const guestGame = G.Game.fromView(guestTurn);
+    const guestCard = G.Rules.legalCards(guestGame, guestGame.players[0])[0];
+    guest.send({ t: "play", card: guestCard.id });
+    await waitFor(() => evaluate(cdp,
+      "window.Guinote.app.game.players[1].hand.length === 5 || window.Guinote.app.game.trick.length >= 2"),
+    "la jugada del invitado no llega al navegador", 8000);
+
+    loaded = loads();
+    await cdp.send("Page.reload", { ignoreCache: false });
+    await waitFor(() => loads() > loaded, "la página no recarga en online");
+    await waitFor(() => evaluate(cdp, booted), "la página no rearranca en online");
+    await waitFor(() => evaluate(cdp, "window.Guinote.app.mode === 'online'"),
+      "la recarga no vuelve a la mesa online", 8000);
+    const sameSeat = await evaluate(cdp, "window.Guinote.app.lobby.seat === 0");
+    assert(sameSeat, "la recarga recupera el mismo asiento");
+    const keptRoom = await evaluate(cdp, "location.search.indexOf('sala=' + window.Guinote.app.lobby.code) >= 0");
+    assert(keptRoom, "la URL sigue llevando la sala tras recargar");
+    guest.close();
+
+    /* Retry exhaustion: reopening Online must still be able to create a room. */
+    const previousCode = await evaluate(cdp, "window.Guinote.app.lobby.code");
+    await evaluate(cdp, `(function () {
+      const net = window.Guinote.app.lobby.net;
+      net.retries = 30;
+      net.socket.close();
+      return true;
+    })()`);
+    await waitFor(() => evaluate(cdp, "window.Guinote.app.lobby.net === null"),
+      "el agotamiento de reintentos no reinicia el transporte");
+    await evaluate(cdp, "document.getElementById('btnOnline').click()");
+    await evaluate(cdp, "document.getElementById('lobbyCreate').click()");
+    await waitFor(() => evaluate(cdp,
+      "window.Guinote.app.lobby.code && window.Guinote.app.lobby.code !== '" + previousCode + "'"),
+      "no se puede crear sala tras agotar reintentos");
+    await waitFor(() => evaluate(cdp,
+      "!!(window.Guinote.app.lobby.net && window.Guinote.app.lobby.net.socket && window.Guinote.app.lobby.net.socket.readyState === 1)"),
+      "la sala no vuelve a conectar tras agotar reintentos");
+
     /* No uncaught exception or console.error in the whole run. */
     const exceptions = cdp.events.filter((event) => event.method === "Runtime.exceptionThrown");
-    assert(exceptions.length === 0, "sin excepciones en la página");
+    const firstException = exceptions[0] && exceptions[0].params.exceptionDetails;
+    const exceptionText = firstException
+      ? (firstException.exception && firstException.exception.description) || firstException.text || ""
+      : "";
+    assert(exceptions.length === 0, "sin excepciones en la página" +
+      (exceptionText ? ": " + exceptionText.split("\n")[0] : ""));
     const consoleErrors = cdp.events.filter((event) =>
       event.method === "Runtime.consoleAPICalled" && event.params.type === "error"
     );
-    assert(consoleErrors.length === 0, "sin console.error en la página");
+    const firstConsole = consoleErrors[0] && consoleErrors[0].params.args;
+    const consoleText = firstConsole && firstConsole[0]
+      ? (firstConsole[0].value || firstConsole[0].description || "")
+      : "";
+    assert(consoleErrors.length === 0, "sin console.error en la página" +
+      (consoleText ? ": " + String(consoleText).split("\n")[0] : ""));
 
     console.log("OK · " + assertions + " comprobaciones de interfaz");
   } finally {

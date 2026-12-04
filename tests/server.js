@@ -327,6 +327,14 @@ async function staticFlow() {
   assert(plain.headers["last-modified"], "el HTML lleva Last-Modified");
   assert(plain.headers["cache-control"] === "no-cache", "el HTML se revalida siempre");
   assert(plain.headers["x-content-type-options"] === "nosniff", "el HTML conserva nosniff");
+  assert(/default-src 'self'/.test(plain.headers["content-security-policy"] || ""),
+    "el HTML lleva una CSP estricta");
+  assert(!/unsafe-inline|unsafe-eval/.test(plain.headers["content-security-policy"] || ""),
+    "la CSP no permite código ni estilos inline");
+  assert(plain.headers["x-frame-options"] === "DENY", "el HTML no se puede enmarcar");
+  assert(plain.headers["referrer-policy"] === "no-referrer", "el HTML no filtra el referente");
+  assert(/camera=\(\)/.test(plain.headers["permissions-policy"] || ""),
+    "el HTML apaga permisos que no usa");
   assert(plain.headers["content-length"] === String(plain.body.length), "el HTML lleva su longitud");
   assert(plain.headers["content-encoding"] === undefined, "sin Accept-Encoding llega en claro");
   assert(plain.body.toString("utf8").includes("<html"), "el HTML llega entero");
@@ -358,6 +366,8 @@ async function staticFlow() {
   assert(revalidated.headers["transfer-encoding"] === undefined, "el 304 no se trocea");
   assert(revalidated.headers["last-modified"] === plain.headers["last-modified"],
     "el 304 repite el Last-Modified");
+  assert(revalidated.headers["content-security-policy"] === plain.headers["content-security-policy"],
+    "el 304 también lleva la CSP");
   assert(/accept-encoding/i.test(revalidated.headers.vary || ""), "el 304 conserva el Vary");
 
   const listed = await request("/", {
@@ -426,7 +436,10 @@ async function staticFlow() {
 
   assert((await request("/server/rooms.js")).status === 404, "el servidor no publica server/");
   assert((await request("/tests/validation.js")).status === 404, "el servidor no publica tests/");
-  assert((await request("/assets/cards/no-existe.png")).status === 404, "un naipe ausente da 404");
+  const absent = await request("/assets/cards/no-existe.png");
+  assert(absent.status === 404, "un naipe ausente da 404");
+  assert(/default-src 'self'/.test(absent.headers["content-security-policy"] || ""),
+    "el 404 también lleva la CSP");
 
   await app.close();
 }
@@ -603,7 +616,11 @@ async function rateFlow() {
   const app = createServer({
     engine: G,
     logger: (level, event, fields) => logs.push({ level, event, ...fields }),
-    limits: { chat: { windowMs: 60000, max: 3 }, create: { windowMs: 60000, max: 2 } }
+    limits: {
+      chat: { windowMs: 60000, max: 3 },
+      create: { windowMs: 60000, max: 2 },
+      join: { windowMs: 60000, max: 2 }
+    }
   });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
@@ -643,6 +660,16 @@ async function rateFlow() {
   assert(createLimit && /Demasiadas salas/.test(createLimit.message), "crear salas también se corta");
   assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "create"),
     "el límite de salas se registra");
+
+  inbox.length = 0;
+  for (let index = 0; index < 3; index++) {
+    socket.send(JSON.stringify({ t: "hello", code: "NOPEX", nick: "X" }));
+  }
+  await wait(150);
+  assert(inbox.some((message) => message.t === "error" && /intentos de entrada/i.test(message.message)),
+    "entrar en salas también se corta");
+  assert(logs.some((entry) => entry.event === "rate.limited" && entry.limit === "join"),
+    "el límite de entradas se registra");
 
   socket.close();
   await app.close();
@@ -761,7 +788,203 @@ async function classicFlow() {
   room.cancelTimer();
 }
 
-roomFlow().then(fullHandFlow).then(classicFlow).then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(defaultLimitsFlow).then(
+/* --------------------------------------------------------------------------
+   13. AFK: the table warns, waits and then the AI plays for the absent seat
+   -------------------------------------------------------------------------- */
+async function afkFlow() {
+  const logs = [];
+  const room = makeRoom({
+    afkMs: 40,
+    delays: { ai: 4, trick: 4, hand: 60000 },
+    log: (level, event, fields) => logs.push({ level, event, ...fields })
+  });
+  const socket = fakeSocket();
+  room.join({ nick: "Ana", socket });
+  room.start(0);
+  await wait(20);
+
+  const waiting = socket.last("state").view;
+  assert(room.pending && room.pending.seat === 0, "la mesa espera al humano");
+  assert(typeof waiting.turnRemainingMs === "number" && waiting.turnRemainingMs <= 40,
+    "la vista anuncia cuánto queda antes de que juegue la IA");
+
+  await wait(250);
+  assert(room.seats[0].afk === true, "el asiento que no responde queda ausente");
+  assert(socket.last("state").view.afk[0] === true, "la vista marca el asiento ausente");
+  assert(room.game.players[0].hand.length < 6, "la IA juega por el asiento ausente");
+  assert(logs.some((entry) => entry.event === "room.afk" && entry.seat === 0),
+    "el traspaso a la IA se registra");
+
+  const back = fakeSocket();
+  const rejoin = room.join({ token: room.seats[0].token, socket: back });
+  assert(rejoin.ok && rejoin.rejoined, "el token devuelve al asiento ausente");
+  assert(room.seats[0].afk === false, "volver quita la ausencia");
+
+  /* A late human takes the free seat with their own name, not the AI's. */
+  const late = room.join({ nick: "Beto", socket: fakeSocket() });
+  assert(late.ok && late.seat === 1, "un humano entra con la partida en marcha");
+  assert(room.game.players[1].name === "Beto" && room.game.players[1].initial === "B",
+    "el motor adopta el nombre del recién llegado");
+  assert(room.game.players[1].isHuman === true, "el asiento ocupado pasa a ser humano");
+
+  room.halted = true;
+  room.cancelTimer();
+  room.clearPending();
+}
+
+/* --------------------------------------------------------------------------
+   14. A throwing timer halts the room instead of killing the process
+   -------------------------------------------------------------------------- */
+async function crashFlow() {
+  const logs = [];
+  const room = makeRoom({
+    delays: { ai: 4, trick: 4, hand: 60000 },
+    log: (level, event, fields) => logs.push({ level, event, ...fields })
+  });
+  const first = fakeSocket();
+  const second = fakeSocket();
+  room.join({ nick: "Ana", socket: first });
+  room.join({ nick: "Beto", socket: second });
+  room.start(0);
+  room.leave(0, first);
+  room.game.ai.choose = () => { throw new Error("motor roto"); };
+
+  await wait(40);
+  assert(room.halted === true, "la sala se detiene en vez de tumbar el proceso");
+  const warning = second.last("error");
+  assert(warning && /error interno/i.test(warning.message),
+    "los clientes conectados reciben el aviso");
+  assert(logs.some((entry) => entry.event === "room.halted" && /motor roto/.test(entry.message)),
+    "el fallo del timer se registra con su causa");
+  room.cancelTimer();
+  room.clearPending();
+}
+
+/* --------------------------------------------------------------------------
+   15. Heartbeat: a silent socket is dropped, a live one stays
+   -------------------------------------------------------------------------- */
+async function heartbeatFlow() {
+  const app = createServer({ engine: G, logger: () => {}, heartbeatMs: 40 });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const silent = await new Promise((resolve, reject) => {
+    const client = new WebSocket(base, { autoPong: false });
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+  const closed = new Promise((resolve) => silent.once("close", resolve));
+  const outcome = await Promise.race([closed, wait(700).then(() => "timeout")]);
+  assert(outcome !== "timeout", "un socket que no contesta al ping se cierra solo");
+
+  const alive = await new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+  await wait(150);
+  assert(alive.readyState === WebSocket.OPEN, "un cliente que responde sigue conectado");
+
+  alive.close();
+  silent.terminate();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   16. Per-IP connection cap
+   -------------------------------------------------------------------------- */
+async function connectionCapFlow() {
+  const logs = [];
+  const app = createServer({
+    engine: G,
+    logger: (level, event, fields) => logs.push({ level, event, ...fields }),
+    maxConnectionsPerIp: 2
+  });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const open = () => new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+
+  const first = await open();
+  const second = await open();
+  const third = new WebSocket(base);
+  const closed = new Promise((resolve) => third.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    third.once("open", resolve);
+    third.once("error", reject);
+  });
+  const code = await Promise.race([closed, wait(600).then(() => "timeout")]);
+  assert(code === 1013, "la conexión que pasa el tope se cierra con 1013");
+  assert(logs.some((entry) => entry.event === "ws.too_many"),
+    "el exceso de conexiones se registra");
+
+  first.close();
+  second.close();
+  third.terminate();
+  await app.close();
+}
+
+/* --------------------------------------------------------------------------
+   17. Rejoining with the token while the countdown runs must re-arm it
+   -------------------------------------------------------------------------- */
+async function rejoinCountdownFlow() {
+  const registry = new RoomRegistry({ G, afkMs: 200 });
+  const app = createServer({ engine: G, registry, logger: () => {} });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const open = () => new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+
+  const first = await open();
+  const inboxA = [];
+  first.on("message", (raw) => inboxA.push(JSON.parse(String(raw))));
+  first.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  const joined = inboxA.find((message) => message.t === "joined");
+  assert(joined && joined.token, "la sala entrega un token al crear");
+  const room = registry.get(joined.code);
+  room.delays.ai = 4;
+  room.delays.trick = 4;
+
+  first.send(JSON.stringify({ t: "start" }));
+  await wait(120);
+  assert(room.pending && room.pending.seat === 0, "el humano tiene una cuenta atrás al empezar");
+
+  /* A reload or a second tab takes the seat while the countdown is active. */
+  const second = await open();
+  const inboxB = [];
+  second.on("message", (raw) => inboxB.push(JSON.parse(String(raw))));
+  second.send(JSON.stringify({ t: "hello", code: joined.code, token: joined.token, nick: "Ana" }));
+  await wait(40);
+  assert(inboxB[0] && inboxB[0].t === "joined" && inboxB[0].rejoined,
+    "el token devuelve al asiento antes de cualquier estado");
+  assert(room.pending && room.pending.seat === 0, "el reencuentro rearma la cuenta atrás");
+  assert(room.pending.deadline > Date.now(), "el plazo de la cuenta atrás sigue futuro");
+
+  /* If the returning client never acts, the AI still takes over. */
+  await wait(400);
+  assert(room.seats[0].afk === true, "el asiento que no responde queda ausente");
+  assert(room.game.players[0].hand.length < 6, "la IA juega por el asiento ausente");
+
+  first.close();
+  second.close();
+  await app.close();
+}
+
+roomFlow().then(fullHandFlow).then(classicFlow).then(afkFlow).then(crashFlow)
+  .then(heartbeatFlow).then(connectionCapFlow).then(rejoinCountdownFlow)
+  .then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(defaultLimitsFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
     process.exit(0);

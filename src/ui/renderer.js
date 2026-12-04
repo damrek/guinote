@@ -49,6 +49,9 @@
       this.confirmCallback = null;
       this.lastFocus = null;
       this.toastTimer = null;
+      this.onlineAfk = null;
+      this.onlineOffline = false;
+      this.onlineTurnSeconds = null;
 
       this.el = {
         humanBar: byId("humanBar"),

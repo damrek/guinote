@@ -189,7 +189,8 @@
     connect(code, auto) {
       this.code = String(code || "").toUpperCase();
       this.autojoin = !!auto;
-      if (this.net && this.net.available() && this.net.socket) {
+      if (this.net && this.net.available() && this.net.socket &&
+        this.net.socket.readyState === 1) {
         this.onOpen();
         return;
       }
@@ -197,7 +198,8 @@
       this.net = new G.Net({
         open: () => this.onOpen(),
         message: (message) => this.onMessage(message),
-        close: () => this.onClose()
+        close: () => this.onClose(),
+        giveup: () => this.onGiveUp()
       });
       if (!this.net.available()) {
         this.renderOffline();
@@ -207,6 +209,7 @@
     }
 
     onOpen() {
+      this.app.setOnlineConnection(true);
       if (this.pendingCreate) {
         this.pendingCreate = false;
         this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue(), variant: this.variantValue() });
@@ -283,6 +286,10 @@
           this.net.token = message.token;
           this.net.code = message.code;
           saveRoomToken(message.code, message.token);
+          /* Reloading must return to this seat: boot() reads ?sala= from the URL. */
+          if (location.search.indexOf("sala=" + this.code) < 0) {
+            history.replaceState(null, "", location.pathname + "?sala=" + this.code);
+          }
           if (this.el.start) this.el.start.hidden = true;
           if (this.el.room) this.el.room.hidden = false;
           this.showSection("room");
@@ -323,10 +330,29 @@
     }
 
     onClose() {
+      this.app.setOnlineConnection(false);
       if (this.room || this.seat != null) {
         if (this.el.status) this.el.status.textContent = "Reconectando…";
         this.app.lobbyStatus("Reconectando…");
       }
+    }
+
+    onGiveUp() {
+      /* Drop the dead socket so Create/Join reconnect; close first so its
+         "Reconectando…" message precedes this warning. */
+      if (this.net) {
+        this.net.close();
+        this.net = null;
+      }
+      this.app.setOnlineConnection(false);
+      if (this.el.status) this.el.status.textContent = "Sin conexión";
+      this.app.lobbyStatus("Sin conexión");
+      this.app.notify(
+        "Sin conexión",
+        "El servidor no responde. Abre «Online» para volver a intentarlo.",
+        "warn",
+        4000
+      );
     }
 
     /* ----------------------------- painting -------------------------------- */
@@ -380,7 +406,7 @@
           return '<li class="lobby-seat' + (seat.seat === this.seat ? " me" : "") +
             '" data-team="' + seat.team + '">' +
             '<span class="lobby-where">' + seat.label + " · Pareja " + (seat.team === 0 ? "A" : "B") + "</span>" +
-            '<span class="lobby-nick">' + this.escape(seat.free ? "Asiento libre" : seat.nick) + "</span>" +
+            '<span class="lobby-nick">' + escapeHtml(seat.free ? "Asiento libre" : seat.nick) + "</span>" +
             '<span class="lobby-tags">' + tags.join("") + "</span>" +
             '<span class="lobby-actions">' + action + "</span>" +
             "</li>";

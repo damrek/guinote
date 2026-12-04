@@ -499,6 +499,12 @@
   transition:transform calc(.18s * var(--anim-time)) cubic-bezier(.2,.8,.2,1),filter calc(.18s * var(--anim-time)),box-shadow calc(.18s * var(--anim-time));
   -webkit-tap-highlight-color:transparent;
 }
+.hand .card:nth-child(1){--i:0}
+.hand .card:nth-child(2){--i:1}
+.hand .card:nth-child(3){--i:2}
+.hand .card:nth-child(4){--i:3}
+.hand .card:nth-child(5){--i:4}
+.hand .card:nth-child(6){--i:5}
 .hand .card.enter{animation:handDeal calc(.42s * var(--anim-time)) cubic-bezier(.2,.85,.25,1) backwards;animation-delay:calc(var(--i,0) * 40ms * var(--anim-time))}
 @keyframes handDeal{from{transform:translateY(28px) rotate(-2deg) scale(.86)}to{transform:translateY(0) rotate(0) scale(1)}}
 .hand .card.playable{cursor:pointer}
