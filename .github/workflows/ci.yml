@@ -30,5 +30,13 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run test:server
+      # The runner image bumped Chrome 158.0.8127.36 -> .88 and broke
+      # DevToolsActivePort discovery; use the last build proven in CI.
+      - uses: browser-actions/setup-chrome@v2
+        id: setup-chrome
+        with:
+          chrome-version: 158.0.8127.36
       - run: npm run test:ui
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
       - run: npm run bench
