@@ -10,6 +10,9 @@ const { loadEngine } = require("../tools/load-engine");
 
 const G = loadEngine();
 const PAIRS = Number(process.argv[2]) || 12;
+/* A seeded sample must not hide a regression: the expert level has measured
+   95.8 % over these pairs, so 85 % is a floor, not a target. */
+const MIN_WIN_RATE = 85;
 
 function playMatch(seed, levels) {
   const game = new G.Game({ seed });
@@ -69,11 +72,14 @@ const winRate = ((expertWins / matches) * 100).toFixed(1);
 console.log(
   "experto vs normal · " + matches + " partidas (" + PAIRS + " pares) en " + seconds + " s\n" +
   "  victorias: experto " + expertWins + " – normal " + normalWins +
-  " (" + winRate + "%)\n" +
+  " (" + winRate + "%, mínimo " + MIN_WIN_RATE + "%)\n" +
   "  piedras:   experto " + expertStones + " – normal " + normalStones
 );
 
-if (expertWins <= normalWins) {
-  console.error("AVISO: el nivel experto no supera al normal en esta muestra.");
+const failures = [];
+if (Number(winRate) < MIN_WIN_RATE) failures.push("victorias por debajo del mínimo");
+if (expertStones <= normalStones) failures.push("piedras insuficientes");
+if (failures.length > 0) {
+  console.error("FALLO: el nivel experto ha perdido fuerza (" + failures.join(", ") + ").");
   process.exitCode = 1;
 }
