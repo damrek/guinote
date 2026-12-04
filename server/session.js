@@ -83,6 +83,8 @@ function attachSession(options) {
     else sendJson(ws, { t: "state", view: room.viewFor(seat) });
     for (const entry of room.chat.slice(-10)) sendJson(ws, { t: "chat", message: entry });
     room.broadcastRoom();
+    /* Re-arm a rejoin's AFK timer, but after `joined`: pump() can broadcast a state. */
+    room.pump();
   };
 
   const handle = (msg) => {

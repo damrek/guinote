@@ -930,8 +930,60 @@ async function connectionCapFlow() {
   await app.close();
 }
 
+/* --------------------------------------------------------------------------
+   17. Rejoining with the token while the countdown runs must re-arm it
+   -------------------------------------------------------------------------- */
+async function rejoinCountdownFlow() {
+  const registry = new RoomRegistry({ G, afkMs: 200 });
+  const app = createServer({ engine: G, registry, logger: () => {} });
+  const address = await app.listen(0, "127.0.0.1");
+  const base = "ws://127.0.0.1:" + address.port + "/ws";
+  const WebSocket = require("ws");
+
+  const open = () => new Promise((resolve, reject) => {
+    const client = new WebSocket(base);
+    client.once("open", () => resolve(client));
+    client.once("error", reject);
+  });
+
+  const first = await open();
+  const inboxA = [];
+  first.on("message", (raw) => inboxA.push(JSON.parse(String(raw))));
+  first.send(JSON.stringify({ t: "create", nick: "Ana" }));
+  await wait(120);
+  const joined = inboxA.find((message) => message.t === "joined");
+  assert(joined && joined.token, "la sala entrega un token al crear");
+  const room = registry.get(joined.code);
+  room.delays.ai = 4;
+  room.delays.trick = 4;
+
+  first.send(JSON.stringify({ t: "start" }));
+  await wait(120);
+  assert(room.pending && room.pending.seat === 0, "el humano tiene una cuenta atrás al empezar");
+
+  /* A reload or a second tab takes the seat while the countdown is active. */
+  const second = await open();
+  const inboxB = [];
+  second.on("message", (raw) => inboxB.push(JSON.parse(String(raw))));
+  second.send(JSON.stringify({ t: "hello", code: joined.code, token: joined.token, nick: "Ana" }));
+  await wait(40);
+  assert(inboxB[0] && inboxB[0].t === "joined" && inboxB[0].rejoined,
+    "el token devuelve al asiento antes de cualquier estado");
+  assert(room.pending && room.pending.seat === 0, "el reencuentro rearma la cuenta atrás");
+  assert(room.pending.deadline > Date.now(), "el plazo de la cuenta atrás sigue futuro");
+
+  /* If the returning client never acts, the AI still takes over. */
+  await wait(400);
+  assert(room.seats[0].afk === true, "el asiento que no responde queda ausente");
+  assert(room.game.players[0].hand.length < 6, "la IA juega por el asiento ausente");
+
+  first.close();
+  second.close();
+  await app.close();
+}
+
 roomFlow().then(fullHandFlow).then(classicFlow).then(afkFlow).then(crashFlow)
-  .then(heartbeatFlow).then(connectionCapFlow)
+  .then(heartbeatFlow).then(connectionCapFlow).then(rejoinCountdownFlow)
   .then(staticFlow).then(websocketFlow).then(originFlow).then(rateFlow).then(defaultLimitsFlow).then(
   () => {
     console.log("OK · " + assertions + " comprobaciones del servidor online");
