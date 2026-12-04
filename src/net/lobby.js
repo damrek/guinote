@@ -189,7 +189,8 @@
     connect(code, auto) {
       this.code = String(code || "").toUpperCase();
       this.autojoin = !!auto;
-      if (this.net && this.net.available() && this.net.socket) {
+      if (this.net && this.net.available() && this.net.socket &&
+        this.net.socket.readyState === 1) {
         this.onOpen();
         return;
       }
@@ -337,6 +338,12 @@
     }
 
     onGiveUp() {
+      /* Drop the dead socket so Create/Join reconnect; close first so its
+         "Reconectando…" message precedes this warning. */
+      if (this.net) {
+        this.net.close();
+        this.net = null;
+      }
       this.app.setOnlineConnection(false);
       if (this.el.status) this.el.status.textContent = "Sin conexión";
       this.app.lobbyStatus("Sin conexión");

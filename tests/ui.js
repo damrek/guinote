@@ -416,6 +416,25 @@ async function main() {
     assert(keptRoom, "la URL sigue llevando la sala tras recargar");
     guest.close();
 
+    /* Retry exhaustion: reopening Online must still be able to create a room. */
+    const previousCode = await evaluate(cdp, "window.Guinote.app.lobby.code");
+    await evaluate(cdp, `(function () {
+      const net = window.Guinote.app.lobby.net;
+      net.retries = 30;
+      net.socket.close();
+      return true;
+    })()`);
+    await waitFor(() => evaluate(cdp, "window.Guinote.app.lobby.net === null"),
+      "el agotamiento de reintentos no reinicia el transporte");
+    await evaluate(cdp, "document.getElementById('btnOnline').click()");
+    await evaluate(cdp, "document.getElementById('lobbyCreate').click()");
+    await waitFor(() => evaluate(cdp,
+      "window.Guinote.app.lobby.code && window.Guinote.app.lobby.code !== '" + previousCode + "'"),
+      "no se puede crear sala tras agotar reintentos");
+    await waitFor(() => evaluate(cdp,
+      "!!(window.Guinote.app.lobby.net && window.Guinote.app.lobby.net.socket && window.Guinote.app.lobby.net.socket.readyState === 1)"),
+      "la sala no vuelve a conectar tras agotar reintentos");
+
     /* No uncaught exception or console.error in the whole run. */
     const exceptions = cdp.events.filter((event) => event.method === "Runtime.exceptionThrown");
     const firstException = exceptions[0] && exceptions[0].params.exceptionDetails;
