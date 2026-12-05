@@ -396,6 +396,13 @@ class Room {
       .map((player) => player.id);
   }
 
+  /** Seats a connected, non-AFK human currently controls. */
+  activeSeats() {
+    return this.seats
+      .map((seat, index) => (seat && seat.connected && !seat.afk ? index : -1))
+      .filter((index) => index >= 0);
+  }
+
   nextHand(seatIndex) {
     if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
     if (!this.seats[seatIndex] || !this.seats[seatIndex].connected) {
@@ -524,74 +531,46 @@ class Room {
     }
   }
 
+  /** Delay before a scheduled step; the exchange and the cante run at once. */
+  delayFor(step) {
+    return step.action === "play" ? this.delays.ai : this.delays.trick;
+  }
+
+  /** Steps the old pump applied inside the same tick, before re-pumping. */
+  runsNow(step, phase) {
+    if (step.action === "exchange" || step.action === "declare") return true;
+    return step.action === "closeTrick" && phase === "canteEnd";
+  }
+
+  /** Applies one automatic step and broadcasts; returns false when it went stale. */
+  applyAuto(step) {
+    const applied = this.G.MatchRunner.applyStep(this.game, step, {
+      activeSeats: this.activeSeats()
+    });
+    if (!applied.ok && applied.changed) return false;
+    if (!applied.ok) throw new Error(applied.error || "Paso automático rechazado.");
+    this.broadcast();
+    return true;
+  }
+
   pumpUnsafe() {
     if (!this.game || this.status !== "playing" || this.timer) return;
     const game = this.game;
+    const step = this.G.MatchRunner.nextStep(game, { activeSeats: this.activeSeats() });
 
-    if (game.phase === "playing") {
-      const actor = game.players[game.turn];
-      const seat = this.seats[actor.id];
-      if (seat && seat.connected && !seat.afk) {
-        this.awaitHuman(actor.id, "play");
+    if (step.kind === "wait") {
+      /* Keep the frozen AFK kind for the cante window: it is logged and compared. */
+      this.awaitHuman(step.seat, step.action === "declare" ? "cante" : step.action);
+      return;
+    }
+
+    if (step.kind === "end") {
+      this.clearPending();
+      if (game.phase === "matchEnd") {
+        this.status = "finished";
+        this.cancelTimer();
         return;
       }
-      this.clearPending();
-      this.schedule(this.delays.ai, () => {
-        if (this.game.phase !== "playing") return;
-        const current = this.game.players[this.game.turn];
-        const currentSeat = this.seats[current.id];
-        if (currentSeat && currentSeat.connected && !currentSeat.afk) return;
-        const card = this.game.ai.choose(current);
-        this.game.playCard(current.id, card.id);
-        this.broadcast();
-      });
-      return;
-    }
-
-    if (game.phase === "trickEnd") {
-      const winner = game.trickWinner && game.players[game.trickWinner.playerId];
-      if (winner) {
-        const present = this.connectedHumans(winner.team)
-          .filter((id) => !this.seats[id].afk);
-        const waiting = present.find((id) => game.canExchangeSeven(id));
-        if (waiting != null) {
-          this.awaitHuman(waiting, "exchange");
-          return;
-        }
-        this.clearPending();
-        game.autoExchangeSeven(winner.team, {
-          skipSeats: this.connectedHumans(winner.team).filter((id) => !this.seats[id].afk)
-        });
-      }
-      this.broadcast();
-      this.schedule(this.delays.trick, () => {
-        if (this.game.phase === "trickEnd") this.game.completeTrick();
-        this.broadcast();
-      });
-      return;
-    }
-
-    if (game.phase === "canteEnd") {
-      const team = game.lastTrickTeam;
-      if (team != null) {
-        const present = this.connectedHumans(team)
-          .filter((id) => !this.seats[id].afk);
-        const waiting = present.find((id) => game.availableDeclarations(id).length > 0);
-        if (waiting != null) {
-          this.awaitHuman(waiting, "cante");
-          return;
-        }
-        this.clearPending();
-        game.autoDeclareTeam(team, { skipSeats: present });
-      }
-      game.closeTrick();
-      this.broadcast();
-      this.pump();
-      return;
-    }
-
-    if (game.phase === "handEnd") {
-      this.clearPending();
       this.schedule(this.delays.hand, () => {
         if (this.game.phase !== "handEnd") return;
         this.game.nextHand();
@@ -600,11 +579,26 @@ class Room {
       return;
     }
 
-    if (game.phase === "matchEnd") {
-      this.clearPending();
-      this.status = "finished";
-      this.cancelTimer();
+    if (step.kind !== "auto") return;
+
+    this.clearPending();
+    const phaseBefore = game.phase;
+
+    if (this.runsNow(step, phaseBefore)) {
+      this.applyAuto(step);
+      this.pump();
+      return;
     }
+
+    this.schedule(this.delayFor(step), () => {
+      /* A rejoin or an AFK change during the delay must win: re-read the seats. */
+      const applied = this.G.MatchRunner.applyStep(this.game, step, {
+        activeSeats: this.activeSeats()
+      });
+      if (!applied.ok && applied.changed) return;
+      if (!applied.ok) throw new Error(applied.error || "Paso automático rechazado.");
+      this.broadcast();
+    });
   }
 }
 

@@ -9,6 +9,9 @@
 
   const TIMING = G.UI.TIMING;
 
+  /* Locally only seat 0 is a person; seats 1-3 and the partner are automatic. */
+  const LOCAL_ACTIVE_SEATS = [0];
+
   Object.assign(G.UI.prototype, {
   /** Plays the automatic turns until a human must act or the hand closes. */
   async advance() {
@@ -27,101 +30,59 @@
 
         this.renderer.render(this.game);
         const game = this.game;
+        const step = G.MatchRunner.nextStep(game, { activeSeats: LOCAL_ACTIVE_SEATS });
 
-        if (game.phase === "playing") {
-          const player = game.players[game.turn];
-
-          if (player.isHuman) {
-            this.busy = false;
-            return;
-          }
-
-          const pace = this.animationTime();
-          await this.sleep(Math.max(
-            TIMING.aiDelayFloor,
-            (TIMING.aiDelayMin + Math.random() * TIMING.aiDelaySpread) * pace
-          ));
-          if (token !== this.runToken) return;
-          if (this.renderer.overlayOpen()) continue;
-          if (game.phase !== "playing" || game.players[game.turn].isHuman) continue;
-
-          const actor = game.players[game.turn];
-          const card = game.ai.choose(actor);
-          const result = game.playCard(actor.id, card.id);
-
-          if (!result.ok) {
-            console.error("Jugada de IA rechazada:", result.error);
-            this.renderer.showToast("Error de la IA", result.error || "", "warn", 2500);
-            return;
-          }
-
-          this.renderer.flashSeat(actor.id);
-          this.sound.play("card");
-          this.persist();
-          this.renderer.render(game);
-          continue;
-        }
-
-        if (game.phase === "trickEnd") {
-          this.renderer.render(game);
-          if (game.canExchangeSeven(0)) {
-            this.busy = false;
-            return;
-          }
-          game.autoExchangeSeven(1);
-          game.autoExchangeSeven(0);
-          this.persist();
-          this.renderer.render(game);
-          await this.sleep(Math.max(TIMING.trickPauseFloor, TIMING.trickPause * this.animationTime()));
-          if (token !== this.runToken) return;
-          if (this.renderer.overlayOpen()) continue;
-          if (game.phase !== "trickEnd") continue;
-
-          const info = game.completeTrick();
-          if (!info) return;
-
-          this.sound.play(info.winner.player.team === 0 ? "trickUs" : "trickThem");
-          this.persist();
-          this.renderer.render(game);
-          if (info.points > 0) this.renderer.toastTrick(info);
-
-          if (info.summary) {
-            this.showHandResult(info.summary);
-            return;
-          }
-          continue;
-        }
-
-        if (game.phase === "canteEnd") {
-          this.renderer.render(game);
-          if (game.availableDeclarations(0).length > 0) {
-            this.busy = false;
-            return;
-          }
-          game.autoDeclareTeam(0);
-          game.autoDeclareTeam(1);
-          const closed = game.closeTrick();
-          this.persist();
-          this.renderer.render(game);
-          if (closed && closed.summary) {
-            this.showHandResult(closed.summary);
-            return;
-          }
-          continue;
-        }
-
-        if (game.phase === "handEnd" || game.phase === "matchEnd") {
-          if (!this.resultShown) {
-            this.showHandResult(game.lastHand);
+        if (step.kind !== "auto") {
+          if (step.kind === "end" && !this.resultShown && step.summary) {
+            this.showHandResult(step.summary);
           }
           return;
         }
 
-        return;
+        const pause = this.paceFor(step, game.phase);
+        if (pause > 0) await this.sleep(pause);
+        if (token !== this.runToken) return;
+        if (this.renderer.overlayOpen()) continue;
+
+        const applied = G.MatchRunner.applyStep(game, step, {
+          activeSeats: LOCAL_ACTIVE_SEATS
+        });
+        if (!applied.ok) {
+          if (applied.changed) continue;
+          console.error("Paso automático rechazado:", applied.error);
+          this.renderer.showToast("Error de la partida", applied.error || "", "warn", 2500);
+          return;
+        }
+
+        if (step.action === "play") {
+          this.renderer.flashSeat(step.seat);
+          this.sound.play("card");
+        } else if (step.action === "closeTrick" && applied.result && applied.result.winner) {
+          const info = applied.result;
+          this.sound.play(info.winner.player.team === 0 ? "trickUs" : "trickThem");
+          if (info.points > 0) this.renderer.toastTrick(info);
+        }
+
+        this.persist();
+        this.renderer.render(game);
       }
     } finally {
       if (token === this.runToken) this.busy = false;
     }
+  },
+
+  /** Delay before an automatic step; the exchange and the cante are instant. */
+  paceFor(step, phase) {
+    if (step.action === "play") {
+      return Math.max(
+        TIMING.aiDelayFloor,
+        (TIMING.aiDelayMin + Math.random() * TIMING.aiDelaySpread) * this.animationTime()
+      );
+    }
+    if (step.action === "closeTrick" && phase === "trickEnd") {
+      return Math.max(TIMING.trickPauseFloor, TIMING.trickPause * this.animationTime());
+    }
+    return 0;
   },
 
   sleep(ms) {

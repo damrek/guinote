@@ -27,11 +27,9 @@ Never task state.
 
 ## Engine internals
 
-- Phases `idle → playing → trickEnd → canteEnd → playing`, then `handEnd` or
-  `matchEnd` (`nextHand()`); mesa skips `canteEnd`. The fourth card sets `trickEnd`
-  (classic seven exchange); `completeTrick()` scores and draws and `closeTrick()`
-  resumes after the cante window. The next hand deals from the last trick winner;
-  `newMatch()` starts dealer 3 so the human leads first.
+- Phases `idle → playing → trickEnd → canteEnd → playing`, then `handEnd`/`matchEnd`
+  (`nextHand()`); mesa skips `canteEnd`. `G.MatchRunner.nextStep/applyStep` drives every
+  phase (ui-turns, rooms pump, ai rollout); active seats, decider and pacing stay in the caller.
 - A deal gives 6 cards each, 15 hidden stock and 1 visible trump drawn last
   (`stockRemaining` counts it). `accountedCards()` = hands + hidden stock +
   undrawn trump + `played` must always be 40; the last trick (`tricksPlayed === 9`)

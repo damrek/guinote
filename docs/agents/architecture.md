@@ -4,7 +4,7 @@
 
 `index.html` loads classic scripts in order:
 
-1. engine: `cards → scoring → rules → ai → game → coach`
+1. engine: `cards → scoring → rules → ai → game → match-runner → coach`
 2. shared/UI: `shared/dom → ui/card-art → ui/sheet → ui/options → ui/renderer →
    ui/renderer-table → ui/renderer-panels → ui/renderer-overlays → ui/sound`
 3. network: `net/net → net/lobby`
