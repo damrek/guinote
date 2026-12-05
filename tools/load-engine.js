@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, "..");
 const ENGINE_DIR = path.join(ROOT, "src", "engine");
 
 /* Dependency order: each IIFE reads its dependencies off G when it loads. */
-const ENGINE_FILES = ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js", "coach.js"];
+const ENGINE_FILES = ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js", "match-runner.js", "coach.js"];
 
 let cached = null;
 
