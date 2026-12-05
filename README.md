@@ -82,6 +82,7 @@ src/engine/scoring.js Valores, puntos de baza y resolución de la mano
 src/engine/rules.js   Legalidad: fase libre, asistir, montar y fallar
 src/engine/ai.js      Decisión de los tres jugadores automáticos
 src/engine/game.js    Estado de la partida, reparto, robos y tanteo
+src/engine/match-runner.js  Fase actual compartida: paso humano o automático
 src/engine/coach.js   Modo aprendiz: qué habría jugado el entrenador
 src/shared/dom.js     Helpers de interfaz compartidos (escape, byId)
 src/ui/card-art.js    HTML de naipes, palos y piedras del marcador

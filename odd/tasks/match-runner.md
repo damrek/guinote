@@ -60,9 +60,9 @@ Tests: `npm test`, `npm run test:server`, `npm run lint`, `npm run test:ui`, `np
 
 ## Tasks
 
-- T1 Match runner module and focused tests — S1, S2, S3, S7 — inline — pending
-- T2 Rewire the three callers — S4, S5, S6 — inline — pending
-- T3 Docs and memory — S8 — inline — pending
+- T1 Match runner module and focused tests — S1, S2, S3, S7 — inline — done — `82c9df9`
+- T2 Rewire the three callers — S4, S5, S6 — inline — done — `753d00b`
+- T3 Docs and memory — S8 — inline — done — this commit
 
 ## Log
 
@@ -78,3 +78,17 @@ Tests: `npm test`, `npm run test:server`, `npm run lint`, `npm run test:ui`, `np
   decider is injectable because the rollout needs `fastPolicy`; stale steps are refused by
   revalidation; tests are a focused file in `npm test`; docs land with the first commit so the
   repo never documents a module that does not exist.
+- **L4 (T1, RED → GREEN):** `tests/runner.js` failed with `MatchRunner.nextStep is not a
+  function` against the registered stub, then passed with 714 assertions once the module was
+  implemented. `npm test` green: 32 layout + 247774 engine.
+- **L5 (T2, equivalence):** the scratch differential (`/tmp/opencode/differential.js`, not
+  committed) compares the state at every human decision point and hand end between the base
+  snapshot and the change: 24 cases (mesa/clasico × local `{0}`, team `{0,2}`, team `{1}`,
+  rollout `{}` × seeds 11/22/33) hash identically. The first server run exposed a timing
+  regression: the old cante close was synchronous; `runsNow` restores the exact scheduling
+  policy (exchange/declare/close-from-cante in the same tick, plays and trick closes on
+  timers). Final suites: 32 layout, 247774 engine, 714 runner, 298 server, 22 UI; lint clean;
+  bench 95.8% expert against a 85% floor.
+- **L6 (T3):** `docs/agents/engine-contracts.md` gains the contract, `architecture.md` the
+  script order, `README.md` the file map line and `MEMORY.md` the one-line driver (196 lines,
+  under the 200-line budget).

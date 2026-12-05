@@ -6,7 +6,21 @@
   `matchEnd`. Mesa skips `canteEnd`. After `handEnd`, call `nextHand()`.
 - The fourth card sets `trickEnd`: the classic seven exchange happens there, before
   drawing. `completeTrick()` scores and draws; in classic it opens `canteEnd`, and
-  `closeTrick()` resumes only after the cante window. UI/AI loops must handle both.
+  `closeTrick()` resumes only after the cante window. Drive both through the match
+  runner below; never duplicate the phase switch in a caller.
+
+## Match runner
+
+- `G.MatchRunner.nextStep(game, { activeSeats })` answers what the match needs now:
+  `{kind:"wait"|"auto", action, seat}` with `action` in `play`/`exchange`/`declare`/
+  `closeTrick`, `{kind:"end", summary}` or `{kind:"idle"}`. `activeSeats` defaults to the
+  `isHuman` seats; the lowest seat id wins a tie; automatic exchange/cante steps are only
+  named when a seat can perform them (so a caller never loops on an empty step).
+- `G.MatchRunner.applyStep(game, step, { decider })` re-asks the match and refuses a stale
+  step with `{ok:false, changed:true}`; it never throws. `decider` defaults to
+  `game.ai.choose`; the Monte Carlo rollout passes `fastPolicy`.
+- The runner stops at `handEnd`/`matchEnd`: `nextHand()`, `newMatch()`, pacing, persistence
+  and broadcast stay in the callers. `tests/runner.js` pins the step table.
 
 ## Players and turns
 
