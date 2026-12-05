@@ -1,0 +1,46 @@
+# Architecture (easy to break)
+
+## Script loading
+
+`index.html` loads classic scripts in order:
+
+1. engine: `cards → scoring → rules → ai → game → coach`
+2. shared/UI: `shared/dom → ui/card-art → ui/sheet → ui/options → ui/renderer →
+   ui/renderer-table → ui/renderer-panels → ui/renderer-overlays → ui/sound`
+3. network: `net/net → net/lobby`
+4. app: `ui/ui → ui/ui-turns → ui/ui-online → ui/ui-boot`
+
+Do not use ES modules or reorder; register any new script in `index.html`.
+
+## Module shapes
+
+Every browser file is an IIFE extending `window.Guinote`:
+
+```js
+(function (G) { ... })(window.Guinote = window.Guinote || {});
+```
+
+`server.js` and `server/*.js` are CommonJS for Node. `tools/load-engine.js` is the single
+list of engine files and evaluates them in a `vm` context, so the server and both test
+suites reuse the exact rules, deal and AI. A new engine module is registered in
+`tools/load-engine.js` and `index.html` and nowhere else; never duplicate the list.
+`tests/validation.js` loads the engine through `tools/load-engine.js`, so
+`require("src/engine/game.js")` fails; focused Node checks call `loadEngine()` from that
+module.
+
+## Layers
+
+- `src/engine/` must stay DOM-free. ESLint gives it only ES globals plus `window` and
+  `console`, so `no-undef` fails the moment it reaches for `document` or `localStorage`.
+- `src/ui/` needs the DOM.
+- `src/net/` needs a browser but no DOM at load time.
+- `src/shared/` holds browser helpers used by more than one interface module.
+
+`Renderer` keeps its class in `ui/renderer.js`; the table, panels and overlays add their
+methods from `ui/renderer-*.js` through `Object.assign`. `UI` follows the same split:
+`ui/ui.js` holds the class and boots nothing, `ui-turns.js` adds the match loop,
+`ui-online.js` the server bridge and `ui-boot.js` creates `Guinote.app` last.
+
+The per-folder ESLint globals encode this: `src/engine/` gets ES + `window` + `console`;
+`src/shared`, `src/net` and `src/ui` get the browser globals; `server.js`, `server/`,
+`tools/` and `tests/` get Node's.

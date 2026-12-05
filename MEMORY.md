@@ -194,5 +194,5 @@ Never task state.
 
 ## Known traps
 
-- Adding an engine file means registering it in `index.html` and `tests/validation.js`,
-  in dependency order (AGENTS.md repeats it because it bites).
+- Adding an engine file means registering it in `tools/load-engine.js` and `index.html`,
+  in dependency order (the loader is the single list; `tests/validation.js` only calls it).
