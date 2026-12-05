@@ -81,22 +81,13 @@
   function rolloutHand(game) {
     let guard = 0;
     while (guard++ < MC_ROLLOUT_LIMIT) {
-      if (game.phase === "playing") {
-        const player = game.currentPlayer;
-        const card = fastPolicy(game, player);
-        const result = game.playCard(player.id, card.id);
-        if (!result.ok) break;
-      } else if (game.phase === "trickEnd") {
-        game.autoExchangeSeven(1, { includeHuman: true });
-        game.autoExchangeSeven(0, { includeHuman: true });
-        game.completeTrick();
-      } else if (game.phase === "canteEnd") {
-        game.autoDeclareTeam(1, { includeHuman: true });
-        game.autoDeclareTeam(0, { includeHuman: true });
-        game.closeTrick();
-      } else {
-        break;
-      }
+      const step = G.MatchRunner.nextStep(game, { activeSeats: [] });
+      if (step.kind !== "auto") break;
+      const applied = G.MatchRunner.applyStep(game, step, {
+        activeSeats: [],
+        decider: fastPolicy
+      });
+      if (!applied.ok) break;
     }
     return game.handPoints;
   }
