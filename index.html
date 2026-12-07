@@ -144,18 +144,21 @@
     </div>
   </div>
 
-  <div class="scoreboard" aria-label="Marcador de la partida" title="Puntos de la mano actual y piedras ganadas">
+  <div class="scoreboard" aria-label="Marcador de la partida" title="Piedras ganadas y puntos de la mano">
     <div class="score-row us">
       <span class="team-name">Nosotros</span>
       <span class="stones" id="stonesUs" role="img" aria-label="Sin piedras"></span>
-      <span class="score-pts"><b id="ptsUs">0</b><small>pts</small></span>
+      <span class="score-match" aria-hidden="true"><b id="matchUs">0</b></span>
     </div>
     <div class="score-row them">
       <span class="team-name">Rivales</span>
       <span class="stones" id="stonesThem" role="img" aria-label="Sin piedras"></span>
-      <span class="score-pts"><b id="ptsThem">0</b><small>pts</small></span>
+      <span class="score-match" aria-hidden="true"><b id="matchThem">0</b></span>
     </div>
-    <div class="score-target" id="stonesTarget">Primero a <b>5</b> piedras</div>
+    <div class="score-foot">
+      <span class="score-hand">Mano <b id="handUs">0</b><span aria-hidden="true">–</span><b id="handThem">0</b></span>
+      <span class="score-target" id="stonesTarget">A <b>5</b> piedras</span>
+    </div>
   </div>
 
   <div class="top-actions">
@@ -217,6 +220,7 @@
         <div class="stock-area" id="stockArea" aria-label="Mazo de robo y triunfo"></div>
 
         <div class="status-banner" id="statusBanner" role="status" aria-live="polite">
+          <span class="sr-only" id="statusSr"></span>
           <span class="pulse-dot" aria-hidden="true"></span>
           <span class="status-main" id="statusMain">La mesa está lista</span>
           <span class="status-sub" id="statusSub">Pulsa «Nueva partida»</span>
@@ -269,7 +273,7 @@
     </div>
     <div class="drawer-actions">
       <button class="btn" id="btnNewHand" type="button">Nueva mano</button>
-      <button class="btn ghost" id="btnReset" type="button">Reiniciar</button>
+      <button class="btn danger" id="btnReset" type="button">Reiniciar</button>
     </div>
   </section>
 

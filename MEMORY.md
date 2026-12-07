@@ -70,16 +70,15 @@ Never task state.
   plus a cache entry; panels live in the `#sidebar` drawer but are still written by
   id), builds HTML strings and delegates `data-card-id` / `data-action` clicks; the
   table, panels and overlays are `Object.assign`ed parts in `ui/renderer-*.js`.
-- Reglas, Opciones and Sala share the `.sheet` window: `.sheet-bar` (title and the
-  only close button), then `.sheet-main` = `.sheet-rail` (`.sheet-nav` +
-  `.sheet-nav-foot`) + `.sheet-body` (`.sheet-pane`). `G.SheetUI`
-  (`initSheet`/`selectSheetPane`, called by `lobby.js#showSection`) owns the
-  one-open-pane state and the `aria-current`/`aria-expanded` pair: a sheet always
-  shows exactly one pane and clicking the open section never collapses it. There is
-  no footer button (×, Escape or the scrim close it), so do not add `#rulesClose`,
-  `#optionsClose` or `#lobbyClose` back. Nav buttons wrap an `svg.sheet-nav-ico`
-  (`<use href="#ico-…">`) plus `.sheet-nav-main`, and those `ico-*` symbols use
-  `currentColor`, so state needs a color rule, never a second icon.
+- Reglas, Opciones and Sala share `.sheet`: `.sheet-bar` (title + the only close
+  button), `.sheet-main` = `.sheet-rail` (`.sheet-nav` + `.sheet-nav-foot`) +
+  `.sheet-body` (`.sheet-pane`). `G.SheetUI` (`initSheet`/`selectSheetPane`, called by
+  `lobby.js#showSection`) owns the one-open-pane state and the
+  `aria-current`/`aria-expanded` pair; a sheet always shows exactly one pane and clicking
+  the open section never collapses it. There is no footer button (×, Escape or the scrim
+  close it), so do not add `#rulesClose`/`#optionsClose`/`#lobbyClose` back. Nav buttons
+  wrap an `svg.sheet-nav-ico` (`<use href="#ico-…">`) plus `.sheet-nav-main`; the symbols
+  use `currentColor`, so state needs a color rule, never a second icon.
 - Under 760px the sheet becomes an accordion without markup duplication:
   `.sheet-main`/`.sheet-rail`/`.sheet-nav`/`.sheet-body` turn `display:contents` and
   `:nth-child` interleaves header `2k-1` with pane `2k` (nav foot `999`), so nav
@@ -89,40 +88,40 @@ Never task state.
   keeps `min-height:520px` (460 on phones) and the page scrolls.
 - The drawer (`#sidebar`, `#btnPanel`, `#panelClose`, `#drawerScrim`) is driven by
   `ui.js` (`bindDrawer`/`setDrawer`): `.open`, `aria-hidden`, `aria-expanded`, focus to
-  the close button and back to `#btnPanel`, Escape only with no overlay open. It is not
-  a modal, so AI turns keep running behind it.
+  the close button and back, Escape only with no overlay open; it is not a modal, so AI
+  turns keep running behind it.
 - Headless Chrome checks live in `tests/ui.js` (`npm run test:ui`): throwaway profile, kill the
   real Chrome binary (the wrapper leaves it alive), delete the profile, leave no server running.
-- Cards: `--card-w` is `clamp(76px,7.6vw,118px)` and `--trick-w`
-  `clamp(64px,6.6vw,96px)`, both ×`--card-scale` (the phones' block overrides both
-  clamps). `.hand .card` needs `flex:0 1 var(--card-w); min-width:0` (the img keeps
-  208/319) or the hand overflows. Faces are `assets/cards/<suit>-<rank>.png` (208×319,
-  back `back.png`) rendered by `renderer.cardFaceHTML` as `<img>`; SVG suit symbols
-  serve chips, medallions and panels. `.card` uses `aspect-ratio:208 / 319` and hand
-  height calcs `--card-w * 1.534`. Panels have no padding; rows add it.
-- `#handTools` sits in `.hand-head` and shows the chips from `renderer.renderHandTools`:
-  hand order, `Cambiar el siete`/`No cambiar`, `Cantar 40`, `Cantar 20 en <palo>` and `Pasar`.
-  `Game.compareCards` is the shared comparator and `ui.js` delegates clicks by `data-action`.
+- Cards: `--card-w` `clamp(76px,7.6vw,118px)` and `--trick-w` `clamp(72px,7.4vw,112px)`,
+  both ×`--card-scale`; ≤700px and short desktop (`max-height:860px`, `vh`) override both.
+  The trick spans banner→player bar (`bottom: card-w*1.534 + 84px`), so its bottom card
+  never covers the hand; the baza tag sits top-right. `.hand .card` needs
+  `flex:0 1 var(--card-w); min-width:0` (the img keeps 208/319) or the hand overflows.
+  Faces are `assets/cards/<suit>-<rank>.png` (208×319, back `back.png`) via
+  `renderer.cardFaceHTML`; SVG suit symbols serve chips, medallions and panels. `.card`
+  uses `aspect-ratio:208/319` and hand height calcs `--card-w * 1.534`. Panels have no
+  padding; rows add it.
+- `#handTools` (in `.hand-head`) shows `renderHandTools`' chips: hand order, exchange,
+  `Cantar 40`/`20`, `Pasar`; `Game.compareCards` is shared and clicks delegate by `data-action`.
 - `renderer.setStones` writes `role="img"` and `aria-label="N de M piedras"`; a new stone
-  container goes through it, and `renderScore` refreshes `#tanteoTarget`/`#stonesTarget`
-  from `game.matchTarget` on every render, never only from the initial HTML.
+  container goes through it. `renderScore` keeps one unit per number: `#matchUs`/`#matchThem`
+  are piedras, `#handUs`/`#handThem` are hand points, and `#stonesTarget` follows
+  `game.matchTarget`; never paint hand points as match score.
 - `.pod.side` is 62px under 700px (56 under 380), so `.pod-meta` wraps and
   `.pod-status` is 100% wide, or «En espera» / «Gana la baza» clip mid-word.
-- The coach floats over the felt (absolute; top-left on wide screens, docked above
-  the hand below 1100px) and must not cover the trick; its `.coach-panel` rules come
-  after `.panel` to win the cascade. `#coachToggle` toggles `.collapsed` on
-  `#coachPanel`, hiding `.coach-body`, starts collapsed below 1100px
-  (`coachStartsCollapsed`, not persisted), and `syncCoachClasses()` keeps
-  `coach-on`/`coach-open` on `#felt`; with it visible the ≤700px block lifts the trick
-  to `top:38%` (33% expanded). Short windows (≤780px tall) dock the coach above the
-  hand, start it folded (`coachStartsCollapsed`) and lift the trick (40%/34%) while
-  it is open; expanded on a very short felt it can still graze the trick's bottom card.
+- The coach floats over the felt (top-left on wide screens, docked above the hand
+  below 1100px, folded on short windows) and must not cover the trick; its
+  `.coach-panel` rules come after `.panel`. `#coachToggle` toggles `.collapsed`, hides
+  `.coach-body`, starts collapsed below 1100px (`coachStartsCollapsed`, not persisted),
+  and `syncCoachClasses()` keeps `coach-on`/`coach-open` on `#felt`; expanded on a very
+  short felt it may graze the trick's bottom card. The status banner is the live region:
+  `renderStatus` shows table state and `#statusSr` carries «Tu turno»; the active pod and
+  the hand glow are the visual turn cues.
 - `src/ui/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no files): the
-  `AudioContext` appears on the first gesture, cues are wrapped so audio cannot break
-  the table, it loads before `ui.js`, and `options.sound` is off. 13 cues (the 7
-  originals plus deal, turn, arrastre, stone, chat) share a master gain + limiter
-  scaled by the persisted `soundVolume` (0–100, default 70) from the Sonido pane
-  slider and the topbar `#soundPop` popover; chat only sounds for other seats.
+  `AudioContext` appears on the first gesture and cues are wrapped so audio cannot break
+  the table. 13 cues share a master gain + limiter scaled by the persisted `soundVolume`
+  (0–100, default 70) from the Sonido pane slider and the topbar `#soundPop` popover;
+  chat only sounds for other seats.
 - Every response carries the strict CSP from `securityHeaders()` (no `unsafe-inline`): never emit
   `style="..."`. Variables on generated nodes go through `el.style` (CSSOM) and the hand stagger
   is `.hand .card:nth-child(1..6)`; `tests/layout.js` fails on an inline style attribute in
@@ -148,10 +147,11 @@ Never task state.
   `animation-fill-mode: backwards`, not `both`: `both` keeps `transform:none` forever
   and kills the hover `--lift`, the selected card and the winning-trick highlight.
 - CSS is split by area in `css/` (the `index.html` links are the cascade order) and uses
-  `:root` properties with breakpoints at 1340, 1220, 1100, 860, 700 and 380px: above
-  700px the drawer is 400px wide, below it a full-width sheet with the actions on a
-  second bar row. Animations honour the toggle and `prefers-reduced-motion`, and
-  `ui.js` boots on `DOMContentLoaded` (`Guinote.app` is the live instance).
+  `:root` properties with breakpoints at 1340, 1220, 1100, 860, 700 and 380px, plus the
+  `--fs-label/control/body/title` scale (all ×`--text-scale`): above 700px the drawer is
+  400px wide, below it a full-width sheet with the actions on a second bar row. Animations
+  honour the toggle and `prefers-reduced-motion`, and `ui.js` boots on `DOMContentLoaded`
+  (`Guinote.app` is the live instance).
 - `node tests/validation.js` runs 80 seeded matches and has no test filter; focused
   checks reuse `tools/load-engine.js` and its `mulberry32`.
 
@@ -161,14 +161,12 @@ Never task state.
   maps a socket to join/actions, `server/rooms.js` holds the rooms and `server/view.js` the
   per-seat view; `tools/load-engine.js` evaluates the same six `src/engine` modules in a `vm`
   context, so rules, deal and AI are literally the same. `ws` is the only dependency.
-- Static delivery: `ETag` (size+mtime) and `Last-Modified` answer `If-None-Match` /
-  `If-Modified-Since` with `304`; html/js/css/json/svg ≥1 KB go gzip with `Vary:
-  Accept-Encoding`; text is `no-cache`, `/assets/` is `immutable` (new art needs a new
-  filename), the whitelist rejects a decoded `%2f` that escapes its folder, and a decoded
-  `%00` is a 400 before `fs.stat`. Every response carries `securityHeaders()`: strict CSP
-  (no `unsafe-inline`), `X-Frame-Options: DENY`, `no-referrer` and a closed `Permissions-Policy`.
-  Deploy: `Dockerfile` + `docs/deploy.md` (proxy `/ws` upgrade; limits key on the proxy
-  address; new public root files need the Dockerfile COPY list).
+- Static delivery: `ETag`/`Last-Modified` answer `If-None-Match`/`If-Modified-Since` with
+  `304`; html/js/css/json/svg ≥1 KB gzip with `Vary: Accept-Encoding`; text is `no-cache`,
+  `/assets/` is `immutable` (new art needs a new filename), and the whitelist rejects a
+  decoded `%2f` escape and a `%00` before `fs.stat`. Every response carries
+  `securityHeaders()`: strict CSP (no `unsafe-inline`), `X-Frame-Options: DENY`,
+  `no-referrer`, closed `Permissions-Policy`; deploy via `Dockerfile` + `docs/deploy.md`.
 - `buildView` rotates seats `(id - viewer + 4) % 4` and, for an odd viewer, swaps teams and
   team-indexed pairs (`stones`, `handPoints`, `cantePoints`, sung cantes...), rewriting log text
   (Nosotros/Rivales) so it cannot lie. Foreign hands never travel (only `handCount`), the deck

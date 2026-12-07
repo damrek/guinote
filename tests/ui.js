@@ -321,6 +321,26 @@ async function main() {
     );
     assert(cardRadius && cardRadius !== "0px", "la hoja de estilos se aplica bajo la CSP estricta");
 
+    /* The header counts piedras; the hand points live in their own chip. */
+    const score = await evaluate(cdp,
+      "(() => { const app = window.Guinote.app; const g = app.game;" +
+      " const before = { stones: g.stones, points: g.handPoints };" +
+      " g.stones = [2, 1]; g.handPoints = [18, 7]; app.renderer.renderScore(g);" +
+      " const out = {" +
+      " matchUs: document.getElementById('matchUs').textContent," +
+      " matchThem: document.getElementById('matchThem').textContent," +
+      " handUs: document.getElementById('handUs').textContent," +
+      " handThem: document.getElementById('handThem').textContent," +
+      " target: document.getElementById('stonesTarget').textContent };" +
+      " g.stones = before.stones; g.handPoints = before.points; app.renderer.renderScore(g);" +
+      " return out; })()"
+    );
+    assert(score.matchUs === "2" && score.matchThem === "1",
+      "el marcador de la cabecera cuenta piedras");
+    assert(score.handUs === "18" && score.handThem === "7",
+      "los puntos de la mano van aparte");
+    assert(score.target.includes("5"), "el objetivo de piedras se pinta");
+
     /* Options overlay: opens, moves focus in, changes the text size. */
     await evaluate(cdp,
       "document.getElementById('btnOptions').focus(); document.getElementById('btnOptions').click()"

@@ -1,0 +1,53 @@
+# UI polish · Drift A ("Club")
+
+Objective: apply the approved Drift A polish — legible type, match score in piedras, the trick as the focal point, an anchored trump, one turn cue and brass instead of neon — without changing the felt/wood/gold identity, the Spanish copy or the CSP.
+Branch: `feat/ui-polish-drift-a` · Base: `cd16ea0` · Delivery: `ask-on-risk` · Test runner: `node tests/layout.js` + `node tests/validation.js` + `node tests/runner.js`
+
+The visual reference is the approved drift board (three directions, Drift A recommended). It is directional, not pixel-final.
+
+## Specs
+
+**S1 — Legible type scale.** Labels 10 px, controls 11.5 px, body 13 px and section titles 17 px, all multiplied by `--text-scale`; numbers use tabular figures; control tracking drops from `.09em` to `.06em`. Decorative micro-labels (drawer kicker, stone aria, card tags) may stay smaller but never below 9 px. Existing `--text-scale` options keep working.
+
+**S2 — One unit per number.** The top bar shows the match score as piedras (count + five stones) as the hero, with the hand points in a quiet "Mano" chip. "PTS" no longer labels both match and hand. Every surface uses the same words: `piedras` for the match, `pts mano` for the hand. `renderScore` updates both blocks from `game.stones` and `game.handPoints`.
+
+**S3 — The trick is the focal point.** `--trick-w` grows to `clamp(72px, 7.4vw, 112px)` and the trick area to `clamp(280px, 29vw, 420px)`, keeping the four seat slots clear. The baza counter stays inside the felt and does not overlap cards; the winner keeps its gold ring for the whole `trickEnd`; losers keep the dim. Hand size stays `clamp(76px, 7.6vw, 118px)` and the hand never overflows.
+
+**S4 — Trump anchored.** The stock/trump block in the felt's top-right corner is the persistent trump anchor: larger deck and trump card, stronger brass ring and label. It has three explicit states: mazo (no trump yet), triunfo (card or suit medallion once drawn), and arrastre (stock exhausted). The drawer keeps its own `sidebarTrump`/`trumpName` detail.
+
+**S5 — One visual turn cue.** The active seat pod plus the hand glow carry "your turn". The status banner stays the `role="status"` live region and keeps its text, but loses the extra gold glow that duplicates the seat. Non-active seats are quieter than the active one; AI "Pensando" remains.
+
+**S6 — Brass, not neon; usable targets.** Stacked glows are replaced by hairline borders and softer ambient shadows; `--warn` is amber and reserved for warnings, and the coach gets its own sage tone instead of the team jade. Icon buttons and chips reach 38–40 px on desktop and 42–44 px on touch. The top-bar CTA stays a normal button (prior decision: «Nueva partida» is not the only gold primary).
+
+**S7 — Drawer hierarchy.** The drawer head stays visible while scrolling; the score rows make piedras the hero and keep «pts mano»; the running points keep their label without competing with the match. «Reiniciar» is visually destructive and separated from «Nueva mano». Every id `renderer.js` writes is preserved.
+
+**S8 — Responsive.** At 1440, 1280, 900, 700 and 390 px there is no horizontal overflow, the hand fits, the new score strip does not collide with the brand or the actions, and touch targets stay ≥42 px at ≤700 px. `prefers-reduced-motion` and `body.no-anim` keep working.
+
+**S9 — Checks and docs.** `npm test`, `npm run test:ui` and `npm run lint` pass. `MEMORY.md` is updated where layout facts changed (sizes, score units, turn cue); `README.md` only if a documented fact changes. No `style="…"` attribute anywhere. No Spanish copy changes except new labels quoting the existing units.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S1, S2 | inline | done | pending |
+| T2 | S3, S4, S5, S6 | inline | done | pending |
+| T3 | S7, S8 | inline | done | pending |
+| T4 | S9 | inline | done | pending |
+
+## Log
+
+**L1.** "build Drift A"
+
+**L2 — design reference.** The accepted drift board: `/tmp/opencode/guinote-design-drifts.html`. Drift A keeps the current identity and fixes hierarchy, legibility and the unit collision; Drift B (dark editorial) and Drift C (printed paper) were not chosen.
+
+**Decision — no idle welcome.** `boot()` deals a match immediately, so `phase === "idle"` never shows; the board's idle CTA is dropped as dead UI (same decision as `rediseno-mesa`).
+
+**Decision — CTA stays neutral.** The board showed a gold «Nueva partida»; the prior accepted decision keeps it a normal top-bar button so gold stays reserved for match/turn/trump.
+
+**Decision — score ids.** `ptsUs`/`ptsThem` are renamed to `matchUs`/`matchThem` (match stones) and new `handUs`/`handThem` carry hand points; both are internal and updated in `index.html`, `renderer.js` and `renderer-table.js`.
+
+**Evidence — checks.** `npm test` → `OK · 247774 comprobaciones` (layout, engine, runner); `npm run test:ui` → `OK · 40 comprobaciones`, including three new score assertions (`#matchUs`/`#matchThem` are piedras, `#handUs`/`#handThem` are hand points, `#stonesTarget` follows the target); `npm run lint` clean. Headless Chrome at 1440×757, 1280×657, 900×700, 700×900, 390×844 and 360×800: `scrollWidth === innerWidth`, six-card hand, no console errors.
+
+**Evidence — fixes found while verifying.** The first mid-game render showed the bottom trick card covering the hand at short desktop heights. The trick is now anchored between the banner and the player bar (`bottom: card-w*1.534 + 84px`), short windows scale the cards by `vh`, and the baza tag moved to the trick's top-right corner (the centered pill was clipped). The mobile action row stranded the gear on its own line, so it became a 3×2 grid; the sound popover opened off-screen from the left icon, so it now anchors left on phones.
+
+**Evidence — a11y.** The visual match count is `aria-hidden` because the stones already announce «N de M piedras»; `#statusSr` carries «Tu turno» for assistive tech while the visible banner shows the table state; modal closes reach 42 px on touch.

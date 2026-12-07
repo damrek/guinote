@@ -35,13 +35,22 @@
   --ok:#6fdec0;
   --panel:rgba(5,30,20,.78);
   --panel-2:rgba(8,40,27,.9);
+  --warn:#e8a13c;
+  --coach:#b8c9a8;
   --shadow:0 24px 60px -18px rgba(0,0,0,.75);
   --radius:18px;
+  /* One easing for the whole table: CSS transitions keep their own durations. */
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  /* UI type scale, always multiplied by the accessibility "--text-scale". */
+  --fs-label:calc(10px * var(--text-scale));
+  --fs-control:calc(11.5px * var(--text-scale));
+  --fs-body:calc(13px * var(--text-scale));
+  --fs-title:calc(17px * var(--text-scale));
   --font-display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
   --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --card-w:calc(clamp(76px,7.6vw,118px) * var(--card-scale));
   --card-radius:7px;
-  --trick-w:calc(clamp(64px,6.6vw,96px) * var(--card-scale));
+  --trick-w:calc(clamp(72px,7.4vw,112px) * var(--card-scale));
   --drawer-w:400px;
   /* Animation duration multiplier; the options adjust it. */
   --anim-time:1;
@@ -83,6 +92,10 @@ button,input{outline:none}
 ::selection{background:rgba(232,197,106,.3);color:#fff}
 
 .svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+}
 .noscript{
   position:fixed;inset:auto 16px 16px 16px;
   z-index:999;
@@ -156,8 +169,8 @@ button,input{outline:none}
 }
 .brand-text p{
   margin:4px 0 0;
-  font-size:calc(10px * var(--text-scale));
-  letter-spacing:.19em;
+  font-size:calc(10.5px * var(--text-scale));
+  letter-spacing:.18em;
   text-transform:uppercase;
   color:var(--muted);
   white-space:nowrap;
@@ -166,9 +179,9 @@ button,input{outline:none}
 .scoreboard{
   display:flex;
   flex-direction:column;
-  gap:3px;
-  min-width:min(420px,38vw);
-  padding:8px 14px 6px;
+  gap:2px;
+  min-width:min(430px,38vw);
+  padding:7px 14px 5px;
   border:1px solid var(--line);
   border-radius:12px;
   background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.1));
@@ -178,9 +191,9 @@ button,input{outline:none}
   display:grid;
   grid-template-columns:96px 1fr auto;
   align-items:center;
-  gap:10px;
+  gap:9px;
   font-size:calc(11px * var(--text-scale));
-  letter-spacing:.1em;
+  letter-spacing:.08em;
   text-transform:uppercase;
 }
 .score-row .team-name{display:flex;align-items:center;gap:7px;font-weight:600}
@@ -194,7 +207,7 @@ button,input{outline:none}
 .score-row.them{color:var(--them)}
 .stones{display:flex;gap:4px;align-items:center}
 .stone{
-  width:9px;height:9px;border-radius:50%;
+  width:10px;height:10px;border-radius:50%;
   border:1px solid currentColor;
   opacity:.45;
   background:transparent;
@@ -203,23 +216,45 @@ button,input{outline:none}
 .stone.on{
   opacity:1;
   background:currentColor;
-  box-shadow:0 0 8px currentColor;
+  box-shadow:0 0 6px currentColor;
 }
-.score-pts{
+/* Match score is the hero: piedras, not hand points. */
+.score-match{
+  display:flex;
+  align-items:baseline;
+  gap:1px;
   color:var(--cream);
+  letter-spacing:0;
   font-variant-numeric:tabular-nums;
-  letter-spacing:.02em;
-  font-size:calc(12px * var(--text-scale));
 }
-.score-pts b{font-size:calc(15px * var(--text-scale));color:#fff}
-.score-pts small{font-size:calc(9px * var(--text-scale));color:var(--muted);margin-left:2px}
-.score-target{
-  text-align:right;
-  font-size:calc(10px * var(--text-scale));
-  letter-spacing:.12em;
+.score-match b{font-size:calc(18px * var(--text-scale));line-height:1;color:#fff}
+.score-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:1px;
+  padding-top:4px;
+  border-top:1px solid rgba(232,197,106,.1);
+  font-size:calc(9.5px * var(--text-scale));
+  letter-spacing:.09em;
   text-transform:uppercase;
   color:var(--muted-2);
-  margin-top:2px;
+  white-space:nowrap;
+}
+.score-hand{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.score-hand b{
+  color:var(--cream);
+  font-size:calc(10.5px * var(--text-scale));
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+}
+.score-target{
+  text-align:right;
+  font-size:calc(9px * var(--text-scale));
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--muted-2);
 }
 .score-target b{color:var(--gold);font-weight:600}
 
@@ -249,7 +284,7 @@ button,input{outline:none}
 .sound-pop .vol-slider{width:100%;accent-color:var(--gold);cursor:pointer}
 .sound-pop .vol-pct{
   min-width:42px;text-align:right;
-  font-size:calc(10.5px * var(--text-scale));font-weight:650;color:var(--cream);
+  font-size:calc(11px * var(--text-scale));font-weight:650;color:var(--cream);
   font-variant-numeric:tabular-nums;
 }
 .sound-pop .btn{width:100%;justify-content:center;margin-top:9px}
@@ -264,18 +299,19 @@ button,input{outline:none}
   align-items:center;
   justify-content:center;
   gap:calc(7px * var(--text-scale));
-  min-height:calc(34px * var(--text-scale));
-  padding:calc(8px * var(--text-scale)) calc(13px * var(--text-scale));
+  min-height:calc(38px * var(--text-scale));
+  padding:calc(9px * var(--text-scale)) calc(14px * var(--text-scale));
   border:1px solid rgba(232,197,106,.3);
   border-radius:8px;
   background:var(--btn-bg);
   color:#f3e9cf;
-  font-size:calc(10.5px * var(--text-scale));
+  font-size:calc(11.5px * var(--text-scale));
   font-weight:650;
-  letter-spacing:.09em;
+  letter-spacing:.07em;
   text-transform:uppercase;
   cursor:pointer;
   transition:transform calc(.16s * var(--anim-time)),background calc(.16s * var(--anim-time)),border-color calc(.16s * var(--anim-time)),color calc(.16s * var(--anim-time)),box-shadow calc(.16s * var(--anim-time));
+  transition-timing-function:var(--ease-out);
   white-space:nowrap;
   user-select:none;
 }
@@ -317,10 +353,10 @@ button,input{outline:none}
   box-shadow:0 0 8px var(--ok);
 }
 .btn.off .mini-dot{background:var(--danger);box-shadow:0 0 8px var(--danger)}
-.btn-ico{width:calc(14px * var(--text-scale));height:calc(14px * var(--text-scale));flex:0 0 auto}
+.btn-ico{width:calc(15px * var(--text-scale));height:calc(15px * var(--text-scale));flex:0 0 auto}
 .btn.icon-only{
-  width:calc(34px * var(--text-scale));
-  min-width:calc(34px * var(--text-scale));
+  width:calc(38px * var(--text-scale));
+  min-width:calc(38px * var(--text-scale));
   padding:0;
   flex:0 0 auto;
   aspect-ratio:1 / 1;
@@ -329,7 +365,7 @@ button,input{outline:none}
 
 .tiny-link{
   border:0;background:none;color:var(--muted);
-  font-size:calc(9.5px * var(--text-scale));letter-spacing:.1em;text-transform:uppercase;
+  font-size:calc(10px * var(--text-scale));letter-spacing:.09em;text-transform:uppercase;
   cursor:pointer;padding:2px 0;
 }
 .tiny-link:hover{color:var(--gold)}
@@ -338,11 +374,13 @@ button,input{outline:none}
 
 /* Coach (apprentice mode) */
 .coach-body{padding:10px 13px 12px}
-.coach-headline{margin:0;font-size:calc(12px * var(--text-scale));line-height:1.4;color:var(--text)}
-.coach-reasons{margin:6px 0 0;font-size:calc(10.5px * var(--text-scale));line-height:1.5;color:var(--muted)}
+.coach-headline{margin:0;font-size:calc(12.5px * var(--text-scale));line-height:1.4;color:var(--text)}
+.coach-reasons{margin:6px 0 0;font-size:calc(11px * var(--text-scale));line-height:1.5;color:var(--muted)}
 .coach-reasons:empty{display:none}
-.coach-panel .panel-head h2{color:var(--us)}
-.coach-panel .panel-chip{color:var(--us);border-color:rgba(111,222,192,.35);background:rgba(111,222,192,.08)}
+/* The coach speaks with its own sage voice: jade is the team colour. */
+.coach-panel{--coach-line:rgba(184,201,168,.32)}
+.coach-panel .panel-head h2{color:var(--coach)}
+.coach-panel .panel-chip{color:var(--coach);border-color:var(--coach-line);background:rgba(184,201,168,.08)}
 .table-tools{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:0 13px 12px;
