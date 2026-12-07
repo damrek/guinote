@@ -105,8 +105,9 @@ Never task state.
   `Cantar 40`/`20`, `Pasar`; `Game.compareCards` is shared and clicks delegate by `data-action`.
 - `renderer.setStones` writes `role="img"` and `aria-label="N de M piedras"`; a new stone
   container goes through it. `renderScore` keeps one unit per number: `#matchUs`/`#matchThem`
-  are piedras, `#handUs`/`#handThem` are hand points, and `#stonesTarget` follows
-  `game.matchTarget`; never paint hand points as match score.
+  are the quiet piedras count beside the stones, `#handUs`/`#handThem` are the hero hand
+  points inside each pair row (they move every trick; the piedras only at hand end) and
+  `#stonesTarget` is the foot; never paint hand points as match score.
 - `.pod.side` is 62px under 700px (56 under 380), so `.pod-meta` wraps and
   `.pod-status` is 100% wide, or «En espera» / «Gana la baza» clip mid-word.
 - The coach floats over the felt (top-left on wide screens, docked above the hand

@@ -189,7 +189,7 @@ button,input{outline:none}
 }
 .score-row{
   display:grid;
-  grid-template-columns:96px 1fr auto;
+  grid-template-columns:96px auto auto 1fr;
   align-items:center;
   gap:9px;
   font-size:calc(11px * var(--text-scale));
@@ -218,20 +218,25 @@ button,input{outline:none}
   background:currentColor;
   box-shadow:0 0 6px currentColor;
 }
-/* Match score is the hero: piedras, not hand points. */
+/* The stones carry the piedras; the count beside them stays quiet. */
 .score-match{
   display:flex;
   align-items:baseline;
   gap:1px;
-  color:var(--cream);
+  color:var(--muted);
   letter-spacing:0;
   font-variant-numeric:tabular-nums;
 }
-.score-match b{font-size:calc(18px * var(--text-scale));line-height:1;color:#fff}
+.score-match b{
+  font-size:calc(11px * var(--text-scale));
+  line-height:1;
+  font-weight:600;
+  color:var(--muted);
+}
 .score-foot{
   display:flex;
   align-items:center;
-  justify-content:space-between;
+  justify-content:flex-end;
   gap:10px;
   margin-top:1px;
   padding-top:4px;
@@ -242,11 +247,23 @@ button,input{outline:none}
   color:var(--muted-2);
   white-space:nowrap;
 }
-.score-hand{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+/* Hand points are the hero: they move on every trick, the piedras once a hand. */
+.score-hand{
+  display:flex;
+  align-items:baseline;
+  gap:3px;
+  justify-self:end;
+  color:var(--muted-2);
+  font-size:calc(9px * var(--text-scale));
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
 .score-hand b{
-  color:var(--cream);
-  font-size:calc(10.5px * var(--text-scale));
-  font-weight:650;
+  color:#fff;
+  font-size:calc(18px * var(--text-scale));
+  font-weight:700;
+  line-height:1;
   font-variant-numeric:tabular-nums;
 }
 .score-target{

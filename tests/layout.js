@@ -56,6 +56,31 @@ assert(!header.includes("hand-score"), "la cabecera no usa la clase del cajón")
 assert(header.every((name) => !drawer.includes(name)),
   "cabecera y cajón no comparten clases: " + header.join(" ") + " / " + drawer.join(" "));
 
+/* The hero of each header row is the live hand score: five stones, then the
+   quiet piedras count, then the hand points. The foot only carries the target,
+   so the hand points are never duplicated below the rows. */
+function row(className) {
+  const match = html.match(new RegExp('<div class="score-row ' + className + '">([\\s\\S]*?)</div>'));
+  return match ? match[1] : "";
+}
+function ordered(source, ids) {
+  const positions = ids.map((id) => source.indexOf('id="' + id + '"'));
+  return positions.every((position, index) => position >= 0 &&
+    (index === 0 || positions[index - 1] < position));
+}
+const usRow = row("us");
+const themRow = row("them");
+assert(ordered(usRow, ["stonesUs", "matchUs", "handUs"]),
+  "la fila de «Nosotros» ordena piedras, contador y puntos de mano");
+assert(ordered(themRow, ["stonesThem", "matchThem", "handThem"]),
+  "la fila de «Rivales» ordena piedras, contador y puntos de mano");
+
+const footMatch = html.match(/<div class="score-foot">([\s\S]*?)<\/div>/);
+const foot = footMatch ? footMatch[1] : "";
+assert(foot.includes('id="stonesTarget"'), "el objetivo de piedras vive en el pie del marcador");
+assert(!foot.includes('id="handUs"') && !foot.includes('id="handThem"'),
+  "los puntos de mano no se repiten en el pie del marcador");
+
 /* The strict CSP forbids inline styles: markup must not carry style attributes
    (runtime animation variables are set through CSSOM, which CSP allows). */
 assert(!/\bstyle\s*=\s*["']/i.test(html), "index.html no usa atributos style inline");

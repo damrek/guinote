@@ -51,7 +51,7 @@
   .brand{order:1}
   .top-actions{order:2;margin-left:auto}
   .scoreboard{order:3;flex:1 0 100%;min-width:0;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:6px 12px}
-  .scoreboard .score-row{flex:1;grid-template-columns:auto 1fr auto;gap:7px}
+  .scoreboard .score-row{flex:1;grid-template-columns:auto auto auto 1fr;gap:7px}
   .scoreboard .score-foot{flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:0;margin:0;padding:0;border-top:0}
   .score-target{flex:0 0 auto;margin:0;text-align:center;font-size:calc(8.5px * var(--text-scale))}
   .score-target br{display:none}
@@ -90,12 +90,13 @@
   }
   .btn.icon-only{width:calc(42px * var(--text-scale));min-width:calc(42px * var(--text-scale));padding:0}
   .scoreboard{order:2;flex:0 0 auto;flex-direction:column;gap:2px;min-width:0;padding:5px 9px;border-radius:10px}
-  .scoreboard .score-row{grid-template-columns:auto auto auto;gap:6px;font-size:calc(9px * var(--text-scale));letter-spacing:.06em}
+  .scoreboard .score-row{grid-template-columns:auto auto auto 1fr;gap:6px;font-size:calc(9px * var(--text-scale));letter-spacing:.06em}
   .score-row .team-name{font-size:calc(8.5px * var(--text-scale));letter-spacing:.06em}
   .stones{gap:2px}
   .stone{width:7px;height:7px}
-  .score-match b{font-size:calc(15px * var(--text-scale))}
-  .score-foot{padding-top:3px}
+  .score-match b{font-size:calc(10px * var(--text-scale))}
+  .score-hand b{font-size:calc(15px * var(--text-scale))}
+  .score-foot{display:none}
   .score-target{display:none}
   .layout{padding:8px 8px 14px;gap:12px}
   .table-frame{padding:8px;border-radius:25px}
