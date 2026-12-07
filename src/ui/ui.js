@@ -78,6 +78,10 @@
       this.options = Options.read();
       this.coachCollapsed = coachStartsCollapsed();
       this.sound = new G.Sound();
+      this.sound.setVolume(this.options.soundVolume);
+      /* Stock level already seen, so its fall to zero can be heard once. */
+      this.stockSeen = this.game.stockRemaining;
+      this.awaitingHuman = false;
 
       this.applyOptions();
       this.bindControls();
@@ -100,6 +104,7 @@
         G.Names.apply(this.game, this.names);
         this.renderRuleNames();
         this.applyOptions();
+        this.syncStockSeen();
         this.renderer.reset();
         this.renderer.render(this.game);
         this.syncButtons();
@@ -170,6 +175,12 @@
       });
       document.getElementById("btnOptionsSound").addEventListener("click", () => {
         this.setSound(!this.options.sound);
+      });
+      const optVolume = document.getElementById("optVolume");
+      optVolume.addEventListener("input", (event) => this.setSoundVolume(event.target.value));
+      optVolume.addEventListener("change", () => this.saveOptions());
+      document.getElementById("btnOptionsProbar").addEventListener("click", () => {
+        this.sound.playTest();
       });
       document.getElementById("btnOptionsCoach").addEventListener("click", () => {
         this.setCoach(!this.options.coach);
@@ -273,6 +284,7 @@
         variant: this.options.variant,
         matchTarget: this.options.matchTarget
       });
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -293,6 +305,7 @@
         this.syncButtons();
         return;
       }
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -302,6 +315,7 @@
     abandonAndDeal() {
       this.beginRound();
       this.game.dealNewHand();
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -315,6 +329,7 @@
         this.syncButtons();
         return;
       }
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -327,8 +342,10 @@
       this.runToken += 1;
       this.busy = false;
       this.resultShown = false;
+      this.awaitingHuman = false;
       this.renderer.hideResult();
       this.renderer.clearCoach();
+      this.sound.play("deal");
     }
 
     requestNewMatch() {
@@ -456,6 +473,7 @@
       this.renderer.setCoachCollapsed(this.coachCollapsed);
       this.renderer.setHandOrder(this.options.handOrder);
       this.sound.setEnabled(this.options.sound);
+      this.sound.setVolume(this.options.soundVolume);
       this.syncOptions();
     }
 
@@ -526,6 +544,26 @@
       this.options.sound = !!value;
       this.applyOptions();
       this.saveOptions();
+    }
+
+    /** Live volume, 0-100: the pane slider and the topbar popover share it. */
+    setSoundVolume(value) {
+      const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+      this.options.soundVolume = next;
+      this.sound.setVolume(next);
+      this.syncOptions();
+    }
+
+    /** Remembers the stock level after a deal or a restore, without a cue. */
+    syncStockSeen() {
+      this.stockSeen = this.game.stockRemaining;
+    }
+
+    /** The arrastre begins when the stock empties; announce it once. */
+    cueArrastre() {
+      const left = this.game.stockRemaining;
+      if (this.stockSeen > 0 && left === 0) this.sound.play("arrastre");
+      this.stockSeen = left;
     }
 
     setCoach(value) {
@@ -733,6 +771,15 @@
       const soundLabel = document.getElementById("soundLabel");
       if (soundLabel) soundLabel.textContent = this.options.sound ? "Activado" : "Desactivado";
 
+      const optVolume = document.getElementById("optVolume");
+      if (optVolume && document.activeElement !== optVolume) {
+        optVolume.value = String(this.options.soundVolume);
+      }
+      const optVolumeLabel = document.getElementById("optVolumeLabel");
+      if (optVolumeLabel) optVolumeLabel.textContent = this.options.soundVolume + " %";
+      const volumeRow = document.getElementById("volumeRow");
+      if (volumeRow) volumeRow.classList.toggle("dim", !this.options.sound);
+
       const coachButton = document.getElementById("btnOptionsCoach");
       if (coachButton) {
         coachButton.classList.toggle("off", !this.options.coach);
@@ -819,6 +866,7 @@
       this.renderer.flashSeat(0);
       this.renderer.showCoach(advice);
       this.sound.play("card");
+      this.cueArrastre();
       this.persist();
       this.renderer.render(this.game);
       this.advance();

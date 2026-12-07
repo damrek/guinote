@@ -33,11 +33,18 @@
         const step = G.MatchRunner.nextStep(game, { activeSeats: LOCAL_ACTIVE_SEATS });
 
         if (step.kind !== "auto") {
+          if (step.kind === "wait" && step.action === "play" && !this.awaitingHuman) {
+            this.awaitingHuman = true;
+            this.sound.play("turn");
+          }
           if (step.kind === "end" && !this.resultShown && step.summary) {
             this.showHandResult(step.summary);
           }
           return;
         }
+
+        /* An automatic step means the human already acted on their turn. */
+        if (this.awaitingHuman) this.awaitingHuman = false;
 
         const pause = this.paceFor(step, game.phase);
         if (pause > 0) await this.sleep(pause);
@@ -57,6 +64,7 @@
         if (step.action === "play") {
           this.renderer.flashSeat(step.seat);
           this.sound.play("card");
+          this.cueArrastre();
         } else if (step.action === "closeTrick" && applied.result && applied.result.winner) {
           const info = applied.result;
           this.sound.play(info.winner.player.team === 0 ? "trickUs" : "trickThem");
@@ -106,6 +114,8 @@
       return;
     }
 
+    /* A non-final hand is a stone on the scoreboard: give it its own voice. */
+    this.sound.play("stone");
     this.renderer.showResult(summary, false, {
       next: () => this.startNextHand()
     });

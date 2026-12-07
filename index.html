@@ -517,12 +517,33 @@
           <section class="option-row" aria-labelledby="soundTitle">
             <div class="option-copy">
               <h4 id="soundTitle">Sonido</h4>
-              <p>Un tono corto al jugar, al cerrar la baza y al terminar la partida. Sintetizado, sin archivos.</p>
+              <p>Efectos de mesa, cantes y finales: reparto, turno, arrastre y piedras incluidos. Sintetizado, sin archivos.</p>
             </div>
             <div class="option-control">
               <button class="btn icon-toggle" id="btnOptionsSound" type="button" aria-pressed="false">
                 <span class="mini-dot" aria-hidden="true"></span><span id="soundLabel">Desactivado</span>
               </button>
+            </div>
+          </section>
+
+          <section class="option-row" id="volumeRow" aria-labelledby="volumeTitle">
+            <div class="option-copy">
+              <h4 id="volumeTitle">Volumen</h4>
+              <p>Solo se oye con el sonido activado.</p>
+            </div>
+            <div class="option-control">
+              <input class="vol-slider" id="optVolume" type="range" min="0" max="100" value="70" aria-label="Volumen del sonido">
+              <span class="vol-pct" id="optVolumeLabel">70 %</span>
+            </div>
+          </section>
+
+          <section class="option-row" aria-labelledby="probarTitle">
+            <div class="option-copy">
+              <h4 id="probarTitle">Comprobación</h4>
+              <p>Escucha una jugada, una baza y un cante con tu volumen.</p>
+            </div>
+            <div class="option-control">
+              <button class="btn" id="btnOptionsProbar" type="button">Probar sonido</button>
             </div>
           </section>
 

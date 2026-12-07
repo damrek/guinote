@@ -388,6 +388,24 @@
 .option-row .option-chip{flex:0 0 auto;min-height:calc(31px * var(--text-scale));padding:calc(5px * var(--text-scale)) calc(10px * var(--text-scale))}
 .option-row .seed-row{margin-top:0}
 
+/* Volume slider (Sonido pane; the topbar popover reuses the same classes) */
+.option-row .vol-slider{
+  width:150px;
+  accent-color:var(--gold);
+  cursor:pointer;
+}
+.option-row .vol-pct{
+  min-width:42px;
+  text-align:right;
+  font-size:calc(10.5px * var(--text-scale));
+  font-weight:650;
+  color:var(--cream);
+  font-variant-numeric:tabular-nums;
+}
+/* The row sleeps while the sound is off, but stays readable. */
+.option-row.dim .option-copy,
+.option-row.dim .option-control{opacity:.55}
+
 /* On narrow screens the side rail turns into an accordion */
 @media (max-width:760px){
   #overlayRules,#overlayOptions,#overlayLobby{padding:0;place-items:stretch}
@@ -461,6 +479,7 @@
   .option-row .option-chip{flex:1 1 auto}
   .option-control .btn{width:100%}
   .option-control .stones-input{flex:1 1 auto;width:auto}
+  .option-row .vol-slider{width:100%;flex:1 1 auto}
   .sheet-pane>p,.sheet-pane ul,.value-table{max-width:none}
 }
 

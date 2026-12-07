@@ -337,6 +337,26 @@ async function main() {
     const font = await evaluate(cdp, "document.documentElement.dataset.fontSize");
     assert(font === "grande", "el tamaño de texto se aplica al documento");
 
+    /* Sound preferences: the pane gains a volume slider and a test button. */
+    const hasVolume = await evaluate(cdp, "!!document.getElementById('optVolume')");
+    assert(hasVolume, "las opciones tienen un control de volumen");
+    const defaultVolume = await evaluate(cdp, "document.getElementById('optVolume').value");
+    assert(defaultVolume === "70", "el volumen por defecto es 70");
+    await evaluate(cdp,
+      "(() => { const s = document.getElementById('optVolume');" +
+      " s.value = '42';" +
+      " s.dispatchEvent(new Event('input', { bubbles: true }));" +
+      " s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"
+    );
+    const volumeLabel = await evaluate(cdp, "document.getElementById('optVolumeLabel').textContent.trim()");
+    assert(volumeLabel === "42 %", "la etiqueta del volumen sigue al control");
+    const storedVolume = await evaluate(cdp,
+      "(JSON.parse(window.localStorage.getItem('guinote.options') || '{}').soundVolume)"
+    );
+    assert(storedVolume === 42, "el volumen se guarda en guinote.options");
+    assert(await evaluate(cdp, "!!document.getElementById('btnOptionsProbar')"),
+      "existe el botón «Probar sonido»");
+
     /* Focus trap: Tab from the last control wraps to the first, Shift+Tab back. */
     const focusables = "Array.from(document.querySelectorAll(" +
       "'#optionsModal button:not([disabled]), #optionsModal a[href], #optionsModal input, " +
@@ -369,6 +389,8 @@ async function main() {
     assert(persisted === "grande", "el tamaño de texto persiste al recargar");
     const reloadedHand = await evaluate(cdp, "document.querySelectorAll('#humanHand button[data-card-id]').length");
     assert(reloadedHand === 6, "la mano vuelve con 6 cartas tras recargar");
+    const persistedVolume = await evaluate(cdp, "document.getElementById('optVolume').value");
+    assert(persistedVolume === "42", "el volumen persiste al recargar");
 
     /* Play the first card: it is visible, leaves the hand and reaches the trick. */
     const clickable = await evaluate(cdp,
