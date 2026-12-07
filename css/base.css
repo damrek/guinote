@@ -225,6 +225,36 @@ button,input{outline:none}
 
 .top-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 
+/* Quick sound control anchored to the top bar: one click, no dialogs. */
+.sound-wrap{position:relative;flex:0 0 auto}
+.sound-pop{
+  position:absolute;
+  top:calc(100% + 9px);right:0;
+  z-index:80;
+  width:190px;
+  padding:11px 12px 12px;
+  border-radius:12px;
+  border:1px solid var(--line-strong);
+  background:linear-gradient(180deg,rgba(10,42,29,.98),rgba(5,25,17,.97));
+  box-shadow:var(--shadow);
+  display:none;
+}
+.sound-pop.open{display:block}
+.sound-pop-head{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:9px;
+  font-size:calc(10px * var(--text-scale));
+  letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+}
+.sound-pop .vol-slider{width:100%;accent-color:var(--gold);cursor:pointer}
+.sound-pop .vol-pct{
+  min-width:42px;text-align:right;
+  font-size:calc(10.5px * var(--text-scale));font-weight:650;color:var(--cream);
+  font-variant-numeric:tabular-nums;
+}
+.sound-pop .btn{width:100%;justify-content:center;margin-top:9px}
+.btn.icon-only.off{opacity:.55}
+
 /* --------------------------------------------------------------------------
    Buttons
    -------------------------------------------------------------------------- */

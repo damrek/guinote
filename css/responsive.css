@@ -24,6 +24,20 @@
     max-height:150px;overflow-y:auto;
   }
 }
+/* Wide but short windows: the felt is too low for a floating coach, so it
+   docks above the hand, starts folded (ui.js), and the trick lifts when
+   the coach is open. */
+@media (min-width:701px) and (max-height:780px){
+  .coach-panel{
+    left:50%;right:auto;top:auto;
+    transform:translateX(-50%);
+    bottom:calc(var(--card-w) * 1.534 + 94px);
+    width:min(480px,calc(100% - 140px));
+    max-height:120px;overflow-y:auto;
+  }
+  .felt.coach-on .trick-area{top:40%}
+  .felt.coach-on.coach-open .trick-area{top:34%}
+}
 @media (max-width:860px){
   .topbar{flex-wrap:wrap;gap:9px 14px}
   .brand{order:1}

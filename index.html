@@ -162,6 +162,21 @@
     <button class="btn" id="btnNewMatch" type="button">Nueva partida</button>
     <button class="btn ghost" id="btnOnline" type="button" aria-haspopup="dialog">Online</button>
     <button class="btn ghost" id="btnRules" type="button">Reglas</button>
+    <div class="sound-wrap">
+      <button class="btn ghost icon-only" id="btnTopSound" type="button" aria-haspopup="true" aria-controls="soundPop" aria-expanded="false" aria-label="Sonido de la mesa" title="Sonido de la mesa">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-sound"></use></svg>
+      </button>
+      <div class="sound-pop" id="soundPop" hidden>
+        <div class="sound-pop-head">
+          <span>Volumen</span>
+          <span class="vol-pct" id="popVolumeLabel">70 %</span>
+        </div>
+        <input class="vol-slider" id="popVolume" type="range" min="0" max="100" value="70" aria-label="Volumen del sonido">
+        <button class="btn" id="popMute" type="button">
+          <span class="mini-dot" aria-hidden="true"></span><span id="popMuteLabel">Silenciar</span>
+        </button>
+      </div>
+    </div>
     <button class="btn ghost icon-only" id="btnPanel" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Panel de la partida" title="Panel de la partida">
       <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-panel"></use></svg>
     </button>

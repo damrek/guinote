@@ -392,6 +392,50 @@ async function main() {
     const persistedVolume = await evaluate(cdp, "document.getElementById('optVolume').value");
     assert(persistedVolume === "42", "el volumen persiste al recargar");
 
+    /* Quick volume from the top bar: the popover shares the pane's volume. */
+    assert(await evaluate(cdp, "!!document.getElementById('btnTopSound')"),
+      "la barra superior tiene botón de sonido");
+    await evaluate(cdp, "document.getElementById('btnTopSound').click()");
+    await waitFor(() => evaluate(cdp, "document.getElementById('soundPop').classList.contains('open')"),
+      "no se abre el control de volumen de la barra");
+    await evaluate(cdp,
+      "(() => { const s = document.getElementById('popVolume');" +
+      " s.value = '10';" +
+      " s.dispatchEvent(new Event('input', { bubbles: true }));" +
+      " s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"
+    );
+    const paneSynced = await evaluate(cdp, "document.getElementById('optVolume').value");
+    assert(paneSynced === "10", "el popover y el panel comparten el volumen");
+    const storedAgain = await evaluate(cdp,
+      "(JSON.parse(window.localStorage.getItem('guinote.options') || '{}').soundVolume)"
+    );
+    assert(storedAgain === 10, "el volumen del popover se guarda");
+    /* Sound starts off (frozen default), so the toggle begins as «Activar». */
+    const initialMuteLabel = await evaluate(cdp, "document.getElementById('popMuteLabel').textContent.trim()");
+    assert(initialMuteLabel === "Activar", "el control arranca en «Activar» con el sonido apagado");
+    await evaluate(cdp, "document.getElementById('popMute').click()");
+    const activated = await evaluate(cdp,
+      "(JSON.parse(window.localStorage.getItem('guinote.options') || '{}').sound)"
+    );
+    assert(activated === true, "pulsar «Activar» enciende el sonido y se guarda");
+    const labelAfterOn = await evaluate(cdp, "document.getElementById('popMuteLabel').textContent.trim()");
+    assert(labelAfterOn === "Silenciar", "el botón pasa a «Silenciar»");
+    await evaluate(cdp, "document.getElementById('popMute').click()");
+    const muted = await evaluate(cdp,
+      "(JSON.parse(window.localStorage.getItem('guinote.options') || '{}').sound)"
+    );
+    assert(muted === false, "silenciar apaga el sonido y se guarda");
+    const muteLabel = await evaluate(cdp, "document.getElementById('popMuteLabel').textContent.trim()");
+    assert(muteLabel === "Activar", "el botón de silencio ofrece reactivar");
+    await evaluate(cdp, "document.getElementById('popMute').click()");
+    const unmuted = await evaluate(cdp,
+      "(JSON.parse(window.localStorage.getItem('guinote.options') || '{}').sound)"
+    );
+    assert(unmuted === true, "volver a pulsar reactiva el sonido");
+    await evaluate(cdp, "document.getElementById('btnTopSound').click()");
+    await waitFor(() => evaluate(cdp, "!document.getElementById('soundPop').classList.contains('open')"),
+      "no se cierra el control de volumen");
+
     /* Play the first card: it is visible, leaves the hand and reaches the trick. */
     const clickable = await evaluate(cdp,
       "(() => { const b = document.querySelector('#humanHand button[data-card-id]');" +

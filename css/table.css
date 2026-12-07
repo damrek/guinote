@@ -226,6 +226,28 @@
 .status-banner[data-tone="them"]{border-color:rgba(255,156,150,.4)}
 .status-banner[data-tone="warn"]{border-color:rgba(232,197,106,.55)}
 
+/* Your turn, seen from the banner and the hand: pure enhancement through
+   :has(), so a browser without it simply keeps the current behaviour. */
+.felt:has(.human-bar.active) .status-banner{
+  border-color:rgba(232,197,106,.65);
+  box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 24px rgba(232,197,106,.28),inset 0 1px 0 rgba(255,255,255,.05);
+}
+.felt:has(.human-bar.active) .status-banner .pulse-dot{
+  animation-duration:calc(.9s * var(--anim-time));
+}
+.felt:has(.human-bar.active) .hand::after{
+  content:"";
+  position:absolute;
+  left:14%;right:14%;bottom:-5px;
+  height:3px;
+  border-radius:999px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  box-shadow:0 0 16px rgba(232,197,106,.55);
+  animation:handGlow calc(1.6s * var(--anim-time)) ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes handGlow{0%,100%{opacity:.4}50%{opacity:1}}
+
 .trick-area{
   position:absolute;
   left:50%;top:48%;
@@ -478,6 +500,7 @@
 .hand-chip.declaration:hover{filter:brightness(1.06)}
 
 .hand{
+  position:relative;
   display:flex;
   align-items:flex-end;
   justify-content:center;

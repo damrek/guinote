@@ -46,7 +46,12 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
   popover), `src/ui/ui.js` (popover open/close/mute, `coachStartsCollapsed` +
   height), `css/base.css` (button, popover, `.vol-slider`), `css/table.css`
   (turn emphasis), `css/responsive.css` (short-viewport coach + trick lift).
-  Commit `feat(ui): …`.
+  Commit `feat(ui): …`. — **done**: RED `FALLO: la barra superior tiene botón de
+  sonido` → GREEN `OK · 37 comprobaciones de interfaz`. One test expectation was
+  corrected during GREEN: sound is off by default (frozen decision), so the popover
+  toggle starts as «Activar» and the test now pins activate → mute → activate.
+  Turn emphasis is pure `:has()` enhancement; the stone pulse is the existing
+  `.stone` transition plus the cue. Commit `feat(ui): quick volume + turn feedback + coach docking`.
 - **T3 · Close (S4).** Full suite, `MEMORY.md` bullet merges (sound, coach) within
   the 200-line budget, `docs/agents/ui-and-csp.md` sound note, feature doc log.
 
@@ -71,3 +76,14 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
   (volume default 70, label follows, round-trips into `guinote.options`, survives
   reload, Probar present). Loudness itself needs an ear: headless Chrome has no
   audio gesture, so the cue levels match the approved mockup parameters.
+- **L6 (evidence, T2).** Phase 2 verified inline: RED `FALLO: la barra superior
+  tiene botón de sonido` before any markup; after implementation `npm run lint`
+  OK, `npm test` OK, `npm run test:ui` GREEN `OK · 37 comprobaciones de interfaz`
+  (popover opens, its slider syncs the pane and persists, activate → mute →
+  activate round-trips `guinote.options.sound`, closes again).
+- **L7 (process note).** Receipt-driven development is **off by the user's global
+  switch**, so no native review ran; one `gentle-ai review assess` attempt returned
+  `unassessable` (pre-existing untracked `.agents/`, `skills-lock.json`) and was not
+  pursued per the disabled switch. Verification tier: the change's own suites
+  (lint, engine/layout, headless UI) — no high-risk item named: additive option key,
+  no frozen literal changed, engine untouched.
