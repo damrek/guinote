@@ -58,9 +58,11 @@
   background:radial-gradient(circle at 34% 28%,#ffd0c9,#d9847e 55%,#9c4845 100%);
 }
 .avatar::after{
+  /* Presence dot on the rim: outside the gold ring so it never sits on the
+     initial, and inside the pod so the pod's edge still frames it. */
   content:"";
-  position:absolute;right:-1px;bottom:-1px;
-  width:12px;height:12px;
+  position:absolute;right:-4px;bottom:-4px;
+  width:10px;height:10px;
   border-radius:50%;
   border:2px solid #072016;
   background:var(--us-strong);
@@ -78,7 +80,7 @@
   display:flex;align-items:center;gap:5px;
 }
 .pod-name small{
-  font-size:calc(8px * var(--text-scale));
+  font-size:calc(9px * var(--text-scale));
   font-weight:600;
   letter-spacing:.1em;
   text-transform:uppercase;
@@ -125,10 +127,11 @@
 
 .turn-badge{
   position:absolute;
-  right:9px;top:-9px;
+  right:9px;top:-10px;
   padding:2px 7px;
   border-radius:999px;
-  font-size:calc(7.5px * var(--text-scale));
+  font-size:calc(9px * var(--text-scale));
+  line-height:1.1;
   font-weight:750;
   letter-spacing:.14em;
   text-transform:uppercase;
@@ -162,7 +165,7 @@
 }
 .pod.side .pod-main{align-items:center}
 .pod.side .pod-name{font-size:calc(11px * var(--text-scale));flex-direction:column;gap:2px}
-.pod.side .pod-status{max-width:88px;font-size:calc(8.5px * var(--text-scale))}
+.pod.side .pod-status{max-width:88px;font-size:calc(9px * var(--text-scale))}
 .pod.side .mini-fan{margin-top:1px}
 
 .mini-fan{
@@ -191,7 +194,7 @@
    -------------------------------------------------------------------------- */
 .status-banner{
   position:absolute;
-  left:50%;top:70px;
+  left:50%;top:74px;
   transform:translateX(-50%);
   z-index:8;
   display:flex;
@@ -258,14 +261,17 @@
   z-index:7;
   pointer-events:none;
 }
-/* A small engraved tag in the trick's top-right corner: it never sits between
-   the top and bottom cards, so it cannot be clipped on short windows. */
+/* The baza counter sits in the dead centre of the trick: the four seat slots
+   leave that gap free in every state, so it never covers a card. The short
+   windows in responsive.css move it back to the top-right corner, where the
+   compressed trick leaves no room between the top and bottom cards. */
 .trick-center{
   position:absolute;
-  right:0;top:0;
+  left:50%;top:50%;
+  transform:translate(-50%,-50%);
   z-index:4;
   min-width:0;
-  padding:5px 11px;
+  padding:4px 10px;
   border-radius:999px;
   border:1px solid rgba(232,197,106,.22);
   background:rgba(3,22,14,.72);
@@ -365,7 +371,7 @@
   box-shadow:0 0 14px rgba(232,197,106,.16);
 }
 .stock-label{
-  font-size:calc(8px * var(--text-scale));
+  font-size:calc(9px * var(--text-scale));
   letter-spacing:.12em;
   text-transform:uppercase;
   color:var(--gold);
@@ -385,9 +391,12 @@
 }
 .stock-medallion svg{width:28px;height:28px}
 
+/* The toast floats above the player bar, never over the turn cue, whatever
+   the felt height: its bottom edge is pinned to the hand. */
 .table-toast{
   position:absolute;
-  left:50%;top:56%;
+  left:50%;top:auto;
+  bottom:calc(var(--card-w) * 1.534 + 96px);
   transform:translate(-50%,0) scale(.9);
   z-index:30;
   padding:10px 20px;
@@ -415,6 +424,7 @@
    Human player's hand
    -------------------------------------------------------------------------- */
 .human-bar{
+  position:relative;
   display:flex;
   align-items:center;
   gap:9px;
@@ -434,7 +444,7 @@
 .human-bar.played{animation:podPop calc(.45s * var(--anim-time)) ease}
 .human-bar .avatar{width:36px;height:36px;font-size:calc(17px * var(--text-scale))}
 .human-name{display:flex;align-items:baseline;gap:6px;font-size:calc(12.5px * var(--text-scale));font-weight:650;color:#fff7e4}
-.human-name small{font-size:calc(8.5px * var(--text-scale));letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.human-name small{font-size:calc(9px * var(--text-scale));letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .human-hint{font-size:calc(10.5px * var(--text-scale));color:var(--muted);letter-spacing:.03em;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .human-hint strong{color:var(--gold);font-weight:600}
 .human-count{

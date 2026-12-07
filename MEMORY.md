@@ -85,7 +85,10 @@ Never task state.
   items and panes must keep the same DOM order.
 - The layout is a full-height flex chain (`body` → `main.layout` → `.table-column` →
   `.table-frame` → `.felt`), so the felt takes what the top bar leaves; `.felt`
-  keeps `min-height:520px` (460 on phones) and the page scrolls.
+  keeps `min-height:520px` (460 on phones, 470 below `max-height:700px`) and the page
+  scrolls only under ~650px of height. The top bar restructures at ≤980px (brand +
+  actions, then a full-width scoreboard) because the fixed-width scoreboard plus the
+  actions cannot share one row under that width and the natural wrap left a dead band.
 - The drawer (`#sidebar`, `#btnPanel`, `#panelClose`, `#drawerScrim`) is driven by
   `ui.js` (`bindDrawer`/`setDrawer`): `.open`, `aria-hidden`, `aria-expanded`, focus to
   the close button and back, Escape only with no overlay open; it is not a modal, so AI
@@ -93,9 +96,13 @@ Never task state.
 - Headless Chrome checks live in `tests/ui.js` (`npm run test:ui`): throwaway profile, kill the
   real Chrome binary (the wrapper leaves it alive), delete the profile, leave no server running.
 - Cards: `--card-w` `clamp(76px,7.6vw,118px)` and `--trick-w` `clamp(72px,7.4vw,112px)`,
-  both ×`--card-scale`; ≤700px and short desktop (`max-height:860px`, `vh`) override both.
-  The trick spans banner→player bar (`bottom: card-w*1.534 + 84px`), so its bottom card
-  never covers the hand; the baza tag sits top-right. `.hand .card` needs
+  both ×`--card-scale`; ≤700px and short desktop (`max-height:860px`, `vh`) override both
+  (`8.6vh` for `--trick-w`: two trick rows must fit the corridor, or the top and bottom
+  cards touch). The trick spans banner→player bar (`bottom: card-w*1.534 + 84px`), so its
+  bottom card never covers the hand. The baza tag (`#trickCenter`) sits in the trick's
+  dead centre, where the four slots never reach it; short windows (`max-height:860px`)
+  move it to the free top-right corner. The toast is bottom-anchored above the player bar
+  (`bottom: card-w*1.534 + 96px`), never over the turn cue. `.hand .card` needs
   `flex:0 1 var(--card-w); min-width:0` (the img keeps 208/319) or the hand overflows.
   Faces are `assets/cards/<suit>-<rank>.png` (208×319, back `back.png`) via
   `renderer.cardFaceHTML`; SVG suit symbols serve chips, medallions and panels. `.card`
@@ -110,6 +117,16 @@ Never task state.
   `#stonesTarget` is the foot; never paint hand points as match score.
 - `.pod.side` is 62px under 700px (56 under 380), so `.pod-meta` wraps and
   `.pod-status` is 100% wide, or «En espera» / «Gana la baza» clip mid-word.
+- Under 700px the stock/trump block is a compact chip in the felt's top-right corner
+  (deck + count badge + 30px trump card; the arrastre medallion stacks over its label),
+  so it clears the centred partner pod. The pod gives up its team chip ≤460px and its
+  mini-fan ≤380px, its count lives in `.pod-meta`, before the stock may be overlapped.
+- No label is drawn below 9px: `.pod-name small`, `.pod-status`, `.turn-badge`,
+  `.stock-label`, `.trick-center`, the history/log `.tag`s, `.rules-credit`,
+  `.result-score-label` and `.score-hand small` (a `<small>` would shrink to 7.5px)
+  all keep that floor. `tests/layout.js` fails on any smaller `font-size`.
+- The avatar presence dot (`.avatar::after`) sits on the rim, not over the initial:
+  moving it to `-4px` keeps it outside the gold ring and inside the pod.
 - The coach floats over the felt (top-left on wide screens, docked above the hand
   below 1100px, folded on short windows) and must not cover the trick; its
   `.coach-panel` rules come after `.panel`. `#coachToggle` toggles `.collapsed`, hides

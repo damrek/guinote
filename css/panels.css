@@ -225,7 +225,7 @@
 .history-points .ten{
   margin-left:4px;padding:1px 4px;border-radius:3px;
   background:rgba(232,197,106,.12);border:1px solid rgba(232,197,106,.25);
-  color:var(--gold);font-size:calc(7.5px * var(--text-scale));letter-spacing:.05em;
+  color:var(--gold);font-size:calc(9px * var(--text-scale));letter-spacing:.05em;
 }
 .history-cards{display:flex;gap:3px;flex-wrap:wrap}
 .chip{
@@ -270,6 +270,6 @@
   display:inline-block;
   min-width:38px;
   color:var(--muted-2);
-  font-size:calc(8px * var(--text-scale));
+  font-size:calc(9px * var(--text-scale));
   letter-spacing:.05em;
 }

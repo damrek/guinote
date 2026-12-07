@@ -266,6 +266,8 @@ button,input{outline:none}
   line-height:1;
   font-variant-numeric:tabular-nums;
 }
+/* The unit label keeps the 9 px floor: <small> would shrink it to 7.5 px. */
+.score-hand small{font-size:calc(9px * var(--text-scale))}
 .score-target{
   text-align:right;
   font-size:calc(9px * var(--text-scale));

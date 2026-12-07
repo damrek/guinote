@@ -33,6 +33,7 @@ The visual reference is the approved drift board (three directions, Drift A reco
 | T2 | S3, S4, S5, S6 | inline | done | `9a8ae84` |
 | T3 | S7, S8 | inline | done | `9a8ae84` |
 | T4 | S9 | inline | done | `9a8ae84` |
+| T5 | S1, S3, S5, S8 | inline | done | headless review pass, see L4 |
 
 ## Log
 
@@ -53,3 +54,17 @@ The visual reference is the approved drift board (three directions, Drift A reco
 **Evidence — a11y.** The visual match count is `aria-hidden` because the stones already announce «N de M piedras»; `#statusSr` carries «Tu turno» for assistive tech while the visible banner shows the table state; modal closes reach 42 px on touch.
 
 **L3 — the hero froze mid-hand (2026-12-07).** User report: «el puntuaje de las parejas que está arriba no se está actualizando». Reproduced in headless Chrome: the mechanism was correct — `renderScore` painted `#matchUs`/`#matchThem` from `game.stones`, which only move at `finishHand`, so during two or three minutes of play the hero number sat at `0`. Accepted fix: S2 now makes the live hand points the hero of each pair row, keeps the quiet piedras count beside its stones and leaves only `#stonesTarget` in the foot. `tests/layout.js` pins the row order (`stonesUs` → `matchUs` → `handUs`) and that the hand points never move back to the foot. Evidence: layout 36/36, `npm test` 247774, `test:server` 298, `test:ui` 40, lint clean; headless captures at 1440/1280/900/700/390 with `scrollWidth === innerWidth` and the hero visible.
+
+**L4 — headless review of the whole table (2026-12-07).** "En la rama actual se han hecho cambios, lanza un chrome headless y revisa toda la UI para arreglar los bugs / glitches y solapamientos que veas". A scripted Chrome pass (CDP over `--headless=new`) captured every surface at 1440×900, 1280×657, 900×700, 700×900, 390×844 and 360×800, in the three text scales, and audited the DOM for viewport overflow and box collisions. Found and fixed:
+
+- Mobile trump/stock block (top-left) covered the partner pod and its avatar: it is now a compact chip in the free top-right corner (deck + count badge + 30 px trump card; the arrastre medallion stacks over its label). The pod gives up its team chip ≤460 px and its mini-fan ≤380 px, whose data already lives in the score strip and the pod meta.
+- The baza tag sat in the trick's empty top-right corner, reading as a stray label at 1440 and covering the top card at 390: it now sits in the trick's dead centre (short windows keep the corner, where the compressed trick has no centre gap).
+- Short desktop windows scrolled the page (felt `min-height:520px` over a 445–500 px body): the felt fills the real height below `max-height:700px`; `--trick-w` drops to `8.6vh` so the trick's two rows keep a gap instead of touching.
+- `.status-banner` (`top:70px`, `64px` on short windows) cut the top pod's bottom edge: `top:74px` everywhere; the short-window `top:64px`/`trick top 106px` overrides are gone.
+- The trick-end toast covered the player bar at ≤760 px height: it is bottom-anchored to the hand (`bottom: card-w*1.534 + 96px`) at every size.
+- Every label below 9 px (S1's floor): pod chip 7–8 px, pod status 8.5, turn badge 7–7.5, stock label 8, history/log tags 7.5–8, rules credit 8.5, value-table headers 8, lobby tags 8, result labels 8, and `.score-hand small` (a `<small>` shrinking 9 px to 7.5). `tests/layout.js` now fails on any `font-size:calc()` below 9 px.
+- The avatar presence dot sat inside the gold ring, over the initial: moved to the rim (`-4px`, 10 px).
+- Under ~980 px the top bar wrapped its actions onto a right-aligned second row, leaving a dead band and pushing the felt out of a 700 px window: the restructured header starts at 980 px instead of 860.
+- In the mobile sheets (rules, options, lobby) every pane repeated its title: the accordion header and `.pane-head` said the same words 24 px apart. `.pane-head` is now hidden inside the accordion; the header keeps the accessible name.
+
+Known limitation, unchanged: a window under ~650 px tall cannot fit the mobile felt (fixed trick height + hand + bar), so it still scrolls. Evidence: `npm test` → layout 166 (130 new font checks) + 247774 + 714; `npm run test:ui` → 40; `npm run lint` clean; the audit reported `scrollWidth === innerWidth`, `scrollHeight === innerHeight` and no sub-9 px label at every captured size, and the remaining box intersections are the transparent trick corridor and the toast over the resolved trick.

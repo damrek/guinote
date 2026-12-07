@@ -38,6 +38,10 @@ for (const link of links) {
   assert(fs.existsSync(file), "existe " + link);
   const css = fs.readFileSync(file, "utf8");
   assert(!/@import/.test(css), "sin @import en " + link);
+  /* S1: labels never drop below 9px, decorative micro-labels included. */
+  for (const size of css.matchAll(/font-size:calc\(\s*([\d.]+)px/g)) {
+    assert(Number(size[1]) >= 9, link + " no baja de 9px: " + size[0]);
+  }
 }
 
 /** Classes of the first element that matches the opening tag pattern. */
