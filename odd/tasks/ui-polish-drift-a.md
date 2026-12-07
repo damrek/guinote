@@ -29,10 +29,10 @@ The visual reference is the approved drift board (three directions, Drift A reco
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2 | inline | done | pending |
-| T2 | S3, S4, S5, S6 | inline | done | pending |
-| T3 | S7, S8 | inline | done | pending |
-| T4 | S9 | inline | done | pending |
+| T1 | S1, S2 | inline | done | `9a8ae84` |
+| T2 | S3, S4, S5, S6 | inline | done | `9a8ae84` |
+| T3 | S7, S8 | inline | done | `9a8ae84` |
+| T4 | S9 | inline | done | `9a8ae84` |
 
 ## Log
 
