@@ -114,11 +114,15 @@ Never task state.
   `#coachPanel`, hiding `.coach-body`, starts collapsed below 1100px
   (`coachStartsCollapsed`, not persisted), and `syncCoachClasses()` keeps
   `coach-on`/`coach-open` on `#felt`; with it visible the ≤700px block lifts the trick
-  to `top:38%` (33% expanded). Known limit: wide, short windows (701-1100px wide,
-  under ~780px tall) still overlap, because the felt is 520-565px — the original dock.
+  to `top:38%` (33% expanded). Short windows (≤780px tall) dock the coach above the
+  hand, start it folded (`coachStartsCollapsed`) and lift the trick (40%/34%) while
+  it is open; expanded on a very short felt it can still graze the trick's bottom card.
 - `src/ui/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no files): the
-  `AudioContext` appears on the first gesture (the sound toggle), cues are wrapped so
-  audio cannot break the table, it loads before `ui.js`, and `options.sound` is off.
+  `AudioContext` appears on the first gesture, cues are wrapped so audio cannot break
+  the table, it loads before `ui.js`, and `options.sound` is off. 13 cues (the 7
+  originals plus deal, turn, arrastre, stone, chat) share a master gain + limiter
+  scaled by the persisted `soundVolume` (0–100, default 70) from the Sonido pane
+  slider and the topbar `#soundPop` popover; chat only sounds for other seats.
 - Every response carries the strict CSP from `securityHeaders()` (no `unsafe-inline`): never emit
   `style="..."`. Variables on generated nodes go through `el.style` (CSSOM) and the hand stagger
   is `.hand .card:nth-child(1..6)`; `tests/layout.js` fails on an inline style attribute in

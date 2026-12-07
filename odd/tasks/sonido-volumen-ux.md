@@ -53,7 +53,10 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
   Turn emphasis is pure `:has()` enhancement; the stone pulse is the existing
   `.stone` transition plus the cue. Commit `feat(ui): quick volume + turn feedback + coach docking`.
 - **T3 · Close (S4).** Full suite, `MEMORY.md` bullet merges (sound, coach) within
-  the 200-line budget, `docs/agents/ui-and-csp.md` sound note, feature doc log.
+  the 200-line budget, `docs/agents/ui-and-csp.md` sound note, feature doc log. —
+  **done**: all four suites green (`lint`, `npm test` 714 assertions,
+  `test:server` 298, `test:ui` 37); `MEMORY.md` at exactly its 200-line budget
+  (sound and coach bullets merged in place, no net growth past the cap).
 
 ## Log
 
@@ -87,3 +90,9 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
   pursued per the disabled switch. Verification tier: the change's own suites
   (lint, engine/layout, headless UI) — no high-risk item named: additive option key,
   no frozen literal changed, engine untouched.
+- **L8 (close, T3).** Commits: `bbc7481` (Phase 1, 9 files, +358/−23) and
+  `6b313d3` (Phase 2, 7 files, +212/−3) on `feat/sound-volume-and-table-ux`; ≈570
+  authored lines, matching the ~580 forecast. Final suite, all green at once:
+  `eslint` clean · `npm test` OK (80 partidas, 714 assertions) · `test:server`
+  OK (298) · `test:ui` OK (37). Manual desktop+narrow visual pass and the
+  ear-loudness check remain with the user; delivery (push/PR) is the user's call.
