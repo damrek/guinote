@@ -437,12 +437,15 @@
       "Quedan " + remaining + " cartas. Triunfo: " + SUITS[game.trumpSuit].name);
   },
   renderScore(game) {
-    this.el.ptsUs.textContent = String(game.handPoints[0]);
-    this.el.ptsThem.textContent = String(game.handPoints[1]);
+    /* The match is measured in piedras; the hand only in points. */
+    this.el.matchUs.textContent = String(game.stones[0]);
+    this.el.matchThem.textContent = String(game.stones[1]);
+    this.el.handUs.textContent = String(game.handPoints[0]);
+    this.el.handThem.textContent = String(game.handPoints[1]);
     setStones(this.el.stonesUs, game.stones[0], game.matchTarget);
     setStones(this.el.stonesThem, game.stones[1], game.matchTarget);
     if (this.el.stonesTarget) {
-      this.el.stonesTarget.innerHTML = "Primero a <b>" + game.matchTarget + "</b> piedras";
+      this.el.stonesTarget.innerHTML = "A <b>" + game.matchTarget + "</b> piedras";
     }
 
     setStones(this.el.scoreboardStonesUs, game.stones[0], game.matchTarget);
@@ -475,6 +478,7 @@
     let main = "La mesa está lista";
     let sub = "Pulsa «Nueva partida»";
     let tone = "";
+    let sr = "";
 
     if (this.onlineOffline) {
       main = "Sin conexión";
@@ -487,12 +491,15 @@
       const player = game.players[game.turn];
       const absent = !!(this.onlineAfk && this.onlineAfk[player.id]);
       if (player.isHuman) {
-        main = absent ? "Juega la IA por ti" : "Tu turno";
+        /* The seat and the hand carry the turn visually; the banner keeps the
+           table state and only announces the turn to assistive tech. */
+        main = absent ? "Juega la IA por ti" : "Baza " + game.currentTrickNumber +
+          " de " + game.totalTricks;
         sub = absent
           ? "No has respondido" + this.onlineCountdown()
-          : "Mano " + game.handNumber + " · Baza " + game.currentTrickNumber +
-            " de " + game.totalTricks + this.onlineCountdown();
-        tone = "warn";
+          : "Mano " + game.handNumber + this.onlineCountdown();
+        sr = absent ? "" : "Tu turno. ";
+        if (absent) tone = "warn";
       } else {
         main = "Turno de " + player.name + (absent ? " · ausente" : "");
         sub = absent
@@ -517,6 +524,7 @@
       sub = "Tanteo final " + game.stones[0] + " – " + game.stones[1];
     }
 
+    if (this.el.statusSr) this.el.statusSr.textContent = sr;
     this.el.statusMain.textContent = main;
     this.el.statusSub.textContent = sub;
     this.el.statusBanner.dataset.tone = tone;

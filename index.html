@@ -144,24 +144,43 @@
     </div>
   </div>
 
-  <div class="scoreboard" aria-label="Marcador de la partida" title="Puntos de la mano actual y piedras ganadas">
+  <div class="scoreboard" aria-label="Marcador de la partida" title="Piedras ganadas y puntos de la mano">
     <div class="score-row us">
       <span class="team-name">Nosotros</span>
       <span class="stones" id="stonesUs" role="img" aria-label="Sin piedras"></span>
-      <span class="score-pts"><b id="ptsUs">0</b><small>pts</small></span>
+      <span class="score-match" aria-hidden="true"><b id="matchUs">0</b></span>
+      <span class="score-hand"><b id="handUs">0</b><small>pts mano</small></span>
     </div>
     <div class="score-row them">
       <span class="team-name">Rivales</span>
       <span class="stones" id="stonesThem" role="img" aria-label="Sin piedras"></span>
-      <span class="score-pts"><b id="ptsThem">0</b><small>pts</small></span>
+      <span class="score-match" aria-hidden="true"><b id="matchThem">0</b></span>
+      <span class="score-hand"><b id="handThem">0</b><small>pts mano</small></span>
     </div>
-    <div class="score-target" id="stonesTarget">Primero a <b>5</b> piedras</div>
+    <div class="score-foot">
+      <span class="score-target" id="stonesTarget">A <b>5</b> piedras</span>
+    </div>
   </div>
 
   <div class="top-actions">
     <button class="btn" id="btnNewMatch" type="button">Nueva partida</button>
     <button class="btn ghost" id="btnOnline" type="button" aria-haspopup="dialog">Online</button>
     <button class="btn ghost" id="btnRules" type="button">Reglas</button>
+    <div class="sound-wrap">
+      <button class="btn ghost icon-only" id="btnTopSound" type="button" aria-haspopup="true" aria-controls="soundPop" aria-expanded="false" aria-label="Sonido de la mesa" title="Sonido de la mesa">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-sound"></use></svg>
+      </button>
+      <div class="sound-pop" id="soundPop" hidden>
+        <div class="sound-pop-head">
+          <span>Volumen</span>
+          <span class="vol-pct" id="popVolumeLabel">70 %</span>
+        </div>
+        <input class="vol-slider" id="popVolume" type="range" min="0" max="100" value="70" aria-label="Volumen del sonido">
+        <button class="btn" id="popMute" type="button">
+          <span class="mini-dot" aria-hidden="true"></span><span id="popMuteLabel">Silenciar</span>
+        </button>
+      </div>
+    </div>
     <button class="btn ghost icon-only" id="btnPanel" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Panel de la partida" title="Panel de la partida">
       <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-panel"></use></svg>
     </button>
@@ -202,6 +221,7 @@
         <div class="stock-area" id="stockArea" aria-label="Mazo de robo y triunfo"></div>
 
         <div class="status-banner" id="statusBanner" role="status" aria-live="polite">
+          <span class="sr-only" id="statusSr"></span>
           <span class="pulse-dot" aria-hidden="true"></span>
           <span class="status-main" id="statusMain">La mesa está lista</span>
           <span class="status-sub" id="statusSub">Pulsa «Nueva partida»</span>
@@ -254,7 +274,7 @@
     </div>
     <div class="drawer-actions">
       <button class="btn" id="btnNewHand" type="button">Nueva mano</button>
-      <button class="btn ghost" id="btnReset" type="button">Reiniciar</button>
+      <button class="btn danger" id="btnReset" type="button">Reiniciar</button>
     </div>
   </section>
 
@@ -517,12 +537,33 @@
           <section class="option-row" aria-labelledby="soundTitle">
             <div class="option-copy">
               <h4 id="soundTitle">Sonido</h4>
-              <p>Un tono corto al jugar, al cerrar la baza y al terminar la partida. Sintetizado, sin archivos.</p>
+              <p>Efectos de mesa, cantes y finales: reparto, turno, arrastre y piedras incluidos. Sintetizado, sin archivos.</p>
             </div>
             <div class="option-control">
               <button class="btn icon-toggle" id="btnOptionsSound" type="button" aria-pressed="false">
                 <span class="mini-dot" aria-hidden="true"></span><span id="soundLabel">Desactivado</span>
               </button>
+            </div>
+          </section>
+
+          <section class="option-row" id="volumeRow" aria-labelledby="volumeTitle">
+            <div class="option-copy">
+              <h4 id="volumeTitle">Volumen</h4>
+              <p>Solo se oye con el sonido activado.</p>
+            </div>
+            <div class="option-control">
+              <input class="vol-slider" id="optVolume" type="range" min="0" max="100" value="70" aria-label="Volumen del sonido">
+              <span class="vol-pct" id="optVolumeLabel">70 %</span>
+            </div>
+          </section>
+
+          <section class="option-row" aria-labelledby="probarTitle">
+            <div class="option-copy">
+              <h4 id="probarTitle">Comprobación</h4>
+              <p>Escucha una jugada, una baza y un cante con tu volumen.</p>
+            </div>
+            <div class="option-control">
+              <button class="btn" id="btnOptionsProbar" type="button">Probar sonido</button>
             </div>
           </section>
 

@@ -22,6 +22,8 @@
   };
   const AI_LEVELS = { easy: "facil", normal: "normal", expert: "experto" };
   const VARIANTS = G.Game.VARIANTS;
+  /* Only integers 0-100 are accepted; the UI clamps before saving. */
+  const DEFAULT_VOLUME = 70;
 
   const ALLOWED = {
     fontSize: FONT_SIZES,
@@ -56,6 +58,7 @@
       matchTarget: 5,
       handOrder: "left",
       sound: false,
+      soundVolume: DEFAULT_VOLUME,
       coach: false,
       seed: null
     };
@@ -84,6 +87,10 @@
         options.handOrder = saved.handOrder;
       }
       if (typeof saved.sound === "boolean") options.sound = saved.sound;
+      if (Number.isInteger(saved.soundVolume) &&
+        saved.soundVolume >= 0 && saved.soundVolume <= 100) {
+        options.soundVolume = saved.soundVolume;
+      }
       if (typeof saved.coach === "boolean") options.coach = saved.coach;
     } catch (error) {
       /* localStorage may be unavailable (for example, in some file:// contexts). */

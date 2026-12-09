@@ -23,10 +23,12 @@
     countdownSeconds: 5
   };
 
-  /* Below this width the coach is docked over the felt, so it starts folded. */
+  /* Below this width the coach is docked over the felt, so it starts folded.
+     On short windows it would cover the trick, so it starts folded there too. */
   function coachStartsCollapsed() {
     try {
-      return window.matchMedia("(max-width: 1100px)").matches;
+      return window.matchMedia("(max-width: 1100px)").matches ||
+        window.matchMedia("(max-height: 780px)").matches;
     } catch (error) {
       return false;
     }
@@ -78,6 +80,10 @@
       this.options = Options.read();
       this.coachCollapsed = coachStartsCollapsed();
       this.sound = new G.Sound();
+      this.sound.setVolume(this.options.soundVolume);
+      /* Stock level already seen, so its fall to zero can be heard once. */
+      this.stockSeen = this.game.stockRemaining;
+      this.awaitingHuman = false;
 
       this.applyOptions();
       this.bindControls();
@@ -100,6 +106,7 @@
         G.Names.apply(this.game, this.names);
         this.renderRuleNames();
         this.applyOptions();
+        this.syncStockSeen();
         this.renderer.reset();
         this.renderer.render(this.game);
         this.syncButtons();
@@ -170,6 +177,32 @@
       });
       document.getElementById("btnOptionsSound").addEventListener("click", () => {
         this.setSound(!this.options.sound);
+      });
+      const optVolume = document.getElementById("optVolume");
+      optVolume.addEventListener("input", (event) => this.setSoundVolume(event.target.value));
+      optVolume.addEventListener("change", () => this.saveOptions());
+      document.getElementById("btnOptionsProbar").addEventListener("click", () => {
+        this.sound.playTest();
+      });
+
+      /* Quick sound control on the top bar: one click, no dialogs. */
+      document.getElementById("btnTopSound").addEventListener("click", () => {
+        this.toggleSoundPop();
+      });
+      const popVolume = document.getElementById("popVolume");
+      popVolume.addEventListener("input", (event) => this.setSoundVolume(event.target.value));
+      popVolume.addEventListener("change", () => this.saveOptions());
+      document.getElementById("popMute").addEventListener("click", () => {
+        this.setSound(!this.options.sound);
+      });
+      document.addEventListener("click", (event) => {
+        if (!this.soundPopOpen()) return;
+        if (event.target.closest && event.target.closest(".sound-wrap")) return;
+        this.setSoundPop(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !this.soundPopOpen()) return;
+        this.setSoundPop(false);
       });
       document.getElementById("btnOptionsCoach").addEventListener("click", () => {
         this.setCoach(!this.options.coach);
@@ -273,6 +306,7 @@
         variant: this.options.variant,
         matchTarget: this.options.matchTarget
       });
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -293,6 +327,7 @@
         this.syncButtons();
         return;
       }
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -302,6 +337,7 @@
     abandonAndDeal() {
       this.beginRound();
       this.game.dealNewHand();
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -315,6 +351,7 @@
         this.syncButtons();
         return;
       }
+      this.syncStockSeen();
       this.persist();
       this.renderer.render(this.game);
       this.syncButtons();
@@ -327,8 +364,10 @@
       this.runToken += 1;
       this.busy = false;
       this.resultShown = false;
+      this.awaitingHuman = false;
       this.renderer.hideResult();
       this.renderer.clearCoach();
+      this.sound.play("deal");
     }
 
     requestNewMatch() {
@@ -456,6 +495,7 @@
       this.renderer.setCoachCollapsed(this.coachCollapsed);
       this.renderer.setHandOrder(this.options.handOrder);
       this.sound.setEnabled(this.options.sound);
+      this.sound.setVolume(this.options.soundVolume);
       this.syncOptions();
     }
 
@@ -526,6 +566,54 @@
       this.options.sound = !!value;
       this.applyOptions();
       this.saveOptions();
+    }
+
+    /** Live volume, 0-100: the pane slider and the topbar popover share it. */
+    setSoundVolume(value) {
+      const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+      this.options.soundVolume = next;
+      this.sound.setVolume(next);
+      this.syncOptions();
+    }
+
+    /** Remembers the stock level after a deal or a restore, without a cue. */
+    syncStockSeen() {
+      this.stockSeen = this.game.stockRemaining;
+    }
+
+    /** The arrastre begins when the stock empties; announce it once. */
+    cueArrastre() {
+      const left = this.game.stockRemaining;
+      if (this.stockSeen > 0 && left === 0) this.sound.play("arrastre");
+      this.stockSeen = left;
+    }
+
+    /* ---------------------------------------------------------------------
+       Quick sound control (topbar popover)
+       --------------------------------------------------------------------- */
+    soundPopOpen() {
+      const pop = document.getElementById("soundPop");
+      return !!pop && pop.classList.contains("open");
+    }
+
+    setSoundPop(open) {
+      const pop = document.getElementById("soundPop");
+      const button = document.getElementById("btnTopSound");
+      if (!pop || !button) return;
+      const next = !!open;
+      pop.classList.toggle("open", next);
+      pop.hidden = !next;
+      button.setAttribute("aria-expanded", next ? "true" : "false");
+      if (next) {
+        const slider = document.getElementById("popVolume");
+        if (slider) slider.focus({ preventScroll: true });
+      } else if (document.activeElement && pop.contains(document.activeElement)) {
+        button.focus({ preventScroll: true });
+      }
+    }
+
+    toggleSoundPop() {
+      this.setSoundPop(!this.soundPopOpen());
     }
 
     setCoach(value) {
@@ -733,6 +821,32 @@
       const soundLabel = document.getElementById("soundLabel");
       if (soundLabel) soundLabel.textContent = this.options.sound ? "Activado" : "Desactivado";
 
+      const optVolume = document.getElementById("optVolume");
+      if (optVolume && document.activeElement !== optVolume) {
+        optVolume.value = String(this.options.soundVolume);
+      }
+      const optVolumeLabel = document.getElementById("optVolumeLabel");
+      if (optVolumeLabel) optVolumeLabel.textContent = this.options.soundVolume + " %";
+      const volumeRow = document.getElementById("volumeRow");
+      if (volumeRow) volumeRow.classList.toggle("dim", !this.options.sound);
+
+      const popVolume = document.getElementById("popVolume");
+      if (popVolume && document.activeElement !== popVolume) {
+        popVolume.value = String(this.options.soundVolume);
+      }
+      const popVolumeLabel = document.getElementById("popVolumeLabel");
+      if (popVolumeLabel) popVolumeLabel.textContent = this.options.soundVolume + " %";
+      const popMute = document.getElementById("popMute");
+      if (popMute) popMute.classList.toggle("off", !this.options.sound);
+      const popMuteLabel = document.getElementById("popMuteLabel");
+      if (popMuteLabel) popMuteLabel.textContent = this.options.sound ? "Silenciar" : "Activar";
+      const topSound = document.getElementById("btnTopSound");
+      if (topSound) {
+        topSound.classList.toggle("off", !this.options.sound);
+        topSound.title = this.options.sound ? "Sonido de la mesa (activado)" : "Sonido de la mesa (silenciado)";
+        topSound.setAttribute("aria-label", topSound.title);
+      }
+
       const coachButton = document.getElementById("btnOptionsCoach");
       if (coachButton) {
         coachButton.classList.toggle("off", !this.options.coach);
@@ -819,6 +933,7 @@
       this.renderer.flashSeat(0);
       this.renderer.showCoach(advice);
       this.sound.play("card");
+      this.cueArrastre();
       this.persist();
       this.renderer.render(this.game);
       this.advance();
