@@ -1,0 +1,67 @@
+# TypeScript migration
+
+Objective: migrate all 34 JS sources (~10,500 lines) to TypeScript (route: full `.ts`
++ `tsc` build into `dist/`), replacing ESLint with oxlint and adopting oxfmt, with zero
+behavior change. Branch: `feat/typescript-migration`. Delivery strategy: ask-on-risk.
+Test runner: `npm test` / `npm run test:server` / `npm run test:ui` / `npm run bench`,
+all after `npm run build`; `tsc` (typescript@7, native) and oxlint gates included.
+
+## Specs
+
+S1. Verbatim request: "i'd like to migrate the project to typescript". Route chosen on
+    the decision page: "Full TypeScript + build step", user note: "using oxlint and
+    oxfmt".
+S2. Browser loading keeps classic `<script>` tags in the same order (architecture.md:
+    no ES modules, no reordering); compiled output preserves the IIFE `window.Guinote`
+    pattern and behavior. Sources keep `"use strict"` IIFEs; shared types live in
+    `src/types/*.d.ts` (declaration-only: no emit, no script tag, not in
+    tools/load-engine.js).
+S3. `dist/` mirrors the repo root (`tsc`, `rootDir: "."`, `outDir: "dist"`). Everything
+    runs from dist after `npm run build`: index.html tags point at `dist/src/...`,
+    compiled tests require compiled siblings, `npm start` runs `dist/server.js`, the
+    engine vm loader reads `dist/src/engine/*.js`. Repo-root static consumers
+    (load-engine `ROOT`, tests/layout.js `ROOT`) resolve the repo root two levels up
+    from their dist location; server.js publishes `dist` instead of `src`.
+S4. Zero behavior change: every work-unit commit keeps build + lint + `fmt:check` +
+    `npm test` + `npm run test:server` green; `npm run test:ui` at milestones
+    (foundation, after UI migration, at close); bench output identical to the baseline
+    captured on main.
+S5. oxlint replaces ESLint with per-folder env/globals parity (engine stays DOM-free by
+    construction; guard proven by probe); oxfmt is the formatter (defaults already match
+    the documented style: 2-space, double quotes, semicolons, printWidth 100).
+    conventions.md and commands.md updated in the same units.
+S6. Docs updated alongside behavior: AGENTS.md (identity + commands), README.md,
+    docs/agents/{architecture,conventions,commands}.md, MEMORY.md entry within its
+    200-line budget.
+
+## Tasks
+
+T1 | S5,S6 | inline | oxfmt: .oxfmtrc.json + devDep + fmt scripts + pure reformat | pending
+T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | pending
+T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | pending
+T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | pending
+T5 | S1,S2,S4 | inline | engine to .ts: ai, game | pending
+T6 | S1,S2,S4 | inline | engine to .ts: match-runner, coach + bench diff vs baseline | pending
+T7 | S1,S2,S4 | inline | src/shared + src/ui to .ts | pending
+T8 | S1,S2,S4 | inline | src/net to .ts | pending
+T9 | S1,S2,S4 | inline | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | pending
+T10 | S1,S4 | inline | tests to .ts | pending
+T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
+
+## Log
+
+L1. "i'd like to migrate the project to typescript" (verbatim).
+L2. Decision (choice page): route "Full TypeScript + build step", note "using oxlint
+    and oxfmt". The no-build identity (AGENTS.md, architecture.md, commands.md) is
+    knowingly traded for real .ts sources; ESLint→oxlint and oxfmt adoption come from
+    the user's note.
+L3. Recon: 34 .js files / 10,503 lines; typescript@7.0.2 (native port: emit done, same
+    tsconfig semantics), oxlint@1.97.0 (env/globals/overrides supported),
+    oxfmt@0.82.0 (defaults match the house style; --check/--list-different for CI).
+    CI matrix Node 22/24 + pinned Chrome for test:ui; bench is the engine's behavior
+    canary (seeded, each deal played twice).
+L4. Design: dist mirrors the repo so output paths stay stable while .js and .ts
+    coexist (ratchet: allowJs true, checkJs off — every commit builds and tests green
+    from dist; strict applies to each file as it becomes .ts). Route declared inline
+    for T1-T3 (small understood changes); later units stay inline unless the context
+    backstop fires.

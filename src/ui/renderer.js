@@ -17,7 +17,7 @@
     playedFlash: 480,
     cardShake: 340,
     toast: 1800,
-    trickToast: 1700
+    trickToast: 1700,
   };
 
   /* ------------------------------------------------------------------------
@@ -110,7 +110,7 @@
         rulesCloseTop: byId("rulesCloseTop"),
         overlayOptions: byId("overlayOptions"),
         optionsModal: byId("optionsModal"),
-        optionsCloseTop: byId("optionsCloseTop")
+        optionsCloseTop: byId("optionsCloseTop"),
       };
 
       this.buildBase();
@@ -145,21 +145,36 @@
         pod.id = "pod-" + player.id;
         pod.dataset.team = String(player.team);
         pod.innerHTML =
-          '<div class="avatar">' + escapeHtml(player.initial) + "</div>" +
-          '<div class="pod-main">' +
-            '<div class="pod-name">' +
-              '<button class="name-btn" type="button" data-name-seat="' + player.id + '"' +
-                ' title="Cambiar el nombre de ' + escapeHtml(player.name) + '"' +
-                ' aria-label="Cambiar el nombre de ' + escapeHtml(player.name) + '">' +
-                escapeHtml(player.name) + "</button>" +
-              "<small>" + G.TEAM_TAGS[player.team] + "</small></div>" +
-            '<div class="pod-meta">' +
-              '<span class="card-count"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#ico-card"></use></svg>' +
-              '<span class="cc-num">0</span></span>' +
-              '<span class="pod-status" id="status-' + player.id + '">En espera</span>' +
-            "</div>" +
+          '<div class="avatar">' +
+          escapeHtml(player.initial) +
           "</div>" +
-          '<div class="mini-fan" id="fan-' + player.id + '"></div>' +
+          '<div class="pod-main">' +
+          '<div class="pod-name">' +
+          '<button class="name-btn" type="button" data-name-seat="' +
+          player.id +
+          '"' +
+          ' title="Cambiar el nombre de ' +
+          escapeHtml(player.name) +
+          '"' +
+          ' aria-label="Cambiar el nombre de ' +
+          escapeHtml(player.name) +
+          '">' +
+          escapeHtml(player.name) +
+          "</button>" +
+          "<small>" +
+          G.TEAM_TAGS[player.team] +
+          "</small></div>" +
+          '<div class="pod-meta">' +
+          '<span class="card-count"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#ico-card"></use></svg>' +
+          '<span class="cc-num">0</span></span>' +
+          '<span class="pod-status" id="status-' +
+          player.id +
+          '">En espera</span>' +
+          "</div>" +
+          "</div>" +
+          '<div class="mini-fan" id="fan-' +
+          player.id +
+          '"></div>' +
           '<div class="turn-badge">Turno</div>';
         const target = byId("seat-" + player.seat);
         if (target) target.appendChild(pod);
@@ -169,19 +184,26 @@
       const human = game.players[0];
       const partner = game.players[human.partnerId];
       this.el.humanBar.innerHTML =
-        '<div class="avatar" id="humanAvatar">' + escapeHtml(human.initial) + "</div>" +
+        '<div class="avatar" id="humanAvatar">' +
+        escapeHtml(human.initial) +
+        "</div>" +
         '<div class="pod-main">' +
-          '<div class="human-name">' +
-            '<button class="name-btn" type="button" data-name-seat="' + human.id + '"' +
-              ' title="Cambiar tu nombre" aria-label="Cambiar tu nombre">' +
-              escapeHtml(human.name) + "</button>" +
-            '<small id="humanPartner">Pareja A · con ' + escapeHtml(partner.name) + "</small>" +
-          "</div>" +
-          '<div class="human-hint" id="humanHint">La mesa está lista.</div>' +
+        '<div class="human-name">' +
+        '<button class="name-btn" type="button" data-name-seat="' +
+        human.id +
+        '"' +
+        ' title="Cambiar tu nombre" aria-label="Cambiar tu nombre">' +
+        escapeHtml(human.name) +
+        "</button>" +
+        '<small id="humanPartner">Pareja A · con ' +
+        escapeHtml(partner.name) +
+        "</small>" +
+        "</div>" +
+        '<div class="human-hint" id="humanHint">La mesa está lista.</div>' +
         "</div>" +
         '<span class="human-count" title="Cartas en tu mano">' +
-          '<svg viewBox="0 0 16 20" aria-hidden="true"><use href="#ico-card"></use></svg>' +
-          '<b id="humanCountNum">0</b>' +
+        '<svg viewBox="0 0 16 20" aria-hidden="true"><use href="#ico-card"></use></svg>' +
+        '<b id="humanCountNum">0</b>' +
         "</span>" +
         '<div class="turn-badge">Turno</div>';
       this.el.humanHint = byId("humanHint");
@@ -194,17 +216,19 @@
       /* Side score */
       this.el.scoreboard.innerHTML =
         '<div class="hand-score-row us">' +
-          '<div class="hand-score-team">Nosotros <small>Pareja A</small></div>' +
-          '<div class="hand-score-stones" id="scoreboardStonesUs"></div>' +
-          '<div class="hand-score-pts"><b id="scoreboardPointsUs">0</b><small>pts mano</small></div>' +
+        '<div class="hand-score-team">Nosotros <small>Pareja A</small></div>' +
+        '<div class="hand-score-stones" id="scoreboardStonesUs"></div>' +
+        '<div class="hand-score-pts"><b id="scoreboardPointsUs">0</b><small>pts mano</small></div>' +
         "</div>" +
         '<div class="hand-score-row them">' +
-          '<div class="hand-score-team">Rivales <small>Pareja B</small></div>' +
-          '<div class="hand-score-stones" id="scoreboardStonesThem"></div>' +
-          '<div class="hand-score-pts"><b id="scoreboardPointsThem">0</b><small>pts mano</small></div>' +
+        '<div class="hand-score-team">Rivales <small>Pareja B</small></div>' +
+        '<div class="hand-score-stones" id="scoreboardStonesThem"></div>' +
+        '<div class="hand-score-pts"><b id="scoreboardPointsThem">0</b><small>pts mano</small></div>' +
         "</div>" +
         '<div class="hand-score-foot"><span>Puntos <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
-        '<span class="target" id="scoreboardTarget">A ' + game.matchTarget + " piedras</span></div>";
+        '<span class="target" id="scoreboardTarget">A ' +
+        game.matchTarget +
+        " piedras</span></div>";
 
       this.el.scoreboardStonesUs = byId("scoreboardStonesUs");
       this.el.scoreboardStonesThem = byId("scoreboardStonesThem");
@@ -313,7 +337,7 @@
         this.el.overlayConfirm,
         this.el.overlayRules,
         this.el.overlayOptions,
-        this.el.overlayResult
+        this.el.overlayResult,
       ].some((overlay) => overlay.classList.contains("open"));
     }
 
@@ -322,21 +346,25 @@
        --------------------------------------------------------------------- */
 
     activeOverlay() {
-      return [
-        this.el.overlayConfirm,
-        this.el.overlayRules,
-        this.el.overlayOptions,
-        this.el.overlayResult
-      ].find((overlay) => overlay.classList.contains("open")) || null;
+      return (
+        [
+          this.el.overlayConfirm,
+          this.el.overlayRules,
+          this.el.overlayOptions,
+          this.el.overlayResult,
+        ].find((overlay) => overlay.classList.contains("open")) || null
+      );
     }
 
     /** Keeps Tab and Shift+Tab inside the open dialog. */
     trapFocus(event) {
       const overlay = this.activeOverlay();
       if (!overlay) return;
-      const focusables = Array.from(overlay.querySelectorAll(
-        'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      )).filter((element) => element.getClientRects().length > 0);
+      const focusables = Array.from(
+        overlay.querySelectorAll(
+          'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0);
       if (focusables.length === 0) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -353,4 +381,4 @@
 
   G.Renderer = Renderer;
   G.Renderer.TIMING = TIMING;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

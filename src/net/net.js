@@ -108,4 +108,4 @@
   G.Net.canConnect = function () {
     return !!socketUrl();
   };
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

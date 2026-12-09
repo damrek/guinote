@@ -20,7 +20,7 @@ function playMatch(seed, levels) {
   game.players.forEach((player, index) => {
     player.aiLevel = levels[index];
   });
-  game.ai.rng = G.mulberry32(seed * 2654435761 >>> 0);
+  game.ai.rng = G.mulberry32((seed * 2654435761) >>> 0);
 
   let steps = 0;
   while (!game.matchOver && steps++ < 8000) {
@@ -70,10 +70,26 @@ const seconds = ((Date.now() - started) / 1000).toFixed(1);
 const winRate = ((expertWins / matches) * 100).toFixed(1);
 
 console.log(
-  "experto vs normal · " + matches + " partidas (" + PAIRS + " pares) en " + seconds + " s\n" +
-  "  victorias: experto " + expertWins + " – normal " + normalWins +
-  " (" + winRate + "%, mínimo " + MIN_WIN_RATE + "%)\n" +
-  "  piedras:   experto " + expertStones + " – normal " + normalStones
+  "experto vs normal · " +
+    matches +
+    " partidas (" +
+    PAIRS +
+    " pares) en " +
+    seconds +
+    " s\n" +
+    "  victorias: experto " +
+    expertWins +
+    " – normal " +
+    normalWins +
+    " (" +
+    winRate +
+    "%, mínimo " +
+    MIN_WIN_RATE +
+    "%)\n" +
+    "  piedras:   experto " +
+    expertStones +
+    " – normal " +
+    normalStones,
 );
 
 const failures = [];

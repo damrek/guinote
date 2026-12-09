@@ -19,8 +19,7 @@
     return {
       weWin: owner.team === player.team,
       mine: winner.playerId === player.id,
-      points: Scoring.trickPoints(after) +
-        (game.isLastTrick ? Scoring.LAST_TRICK_BONUS : 0)
+      points: Scoring.trickPoints(after) + (game.isLastTrick ? Scoring.LAST_TRICK_BONUS : 0),
     };
   }
 
@@ -50,14 +49,14 @@
         if (partnerWinning) {
           reasons.push("Tu pareja ya iba ganando.");
         } else if (following && play.weWin) {
-          reasons.push("Va ganando la baza" +
-            (play.points > 0 ? " y vale " + play.points + " puntos." : "."));
+          reasons.push(
+            "Va ganando la baza" + (play.points > 0 ? " y vale " + play.points + " puntos." : "."),
+          );
         } else if (!following) {
           reasons.push("Es la salida que mejor puntúa ahora mismo.");
         }
       } else if (option.weWin && !play.weWin) {
-        reasons.push("Tu carta dejaba la baza a los rivales; " +
-          best.fullName + " la gana.");
+        reasons.push("Tu carta dejaba la baza a los rivales; " + best.fullName + " la gana.");
         if (option.points > 0) {
           reasons.push("Había " + option.points + " puntos en juego.");
         }
@@ -87,4 +86,4 @@
   }
 
   G.Coach = Coach;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

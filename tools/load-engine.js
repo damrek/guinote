@@ -16,7 +16,15 @@ const ROOT = path.join(__dirname, "..");
 const ENGINE_DIR = path.join(ROOT, "src", "engine");
 
 /* Dependency order: each IIFE reads its dependencies off G when it loads. */
-const ENGINE_FILES = ["cards.js", "scoring.js", "rules.js", "ai.js", "game.js", "match-runner.js", "coach.js"];
+const ENGINE_FILES = [
+  "cards.js",
+  "scoring.js",
+  "rules.js",
+  "ai.js",
+  "game.js",
+  "match-runner.js",
+  "coach.js",
+];
 
 let cached = null;
 
@@ -33,11 +41,9 @@ function loadEngine() {
   if (cached) return cached;
   const context = createContext();
   for (const file of ENGINE_FILES) {
-    vm.runInContext(
-      fs.readFileSync(path.join(ENGINE_DIR, file), "utf8"),
-      context,
-      { filename: file }
-    );
+    vm.runInContext(fs.readFileSync(path.join(ENGINE_DIR, file), "utf8"), context, {
+      filename: file,
+    });
   }
   cached = context.Guinote;
   return cached;

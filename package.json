@@ -9,7 +9,9 @@
     "test": "node tests/layout.js && node tests/validation.js && node tests/runner.js",
     "test:server": "node tests/server.js",
     "test:ui": "node tests/ui.js",
-    "bench": "node tests/ai-levels.js"
+    "bench": "node tests/ai-levels.js",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
   },
   "dependencies": {
     "ws": "^8.23.1"
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0"
+    "globals": "^17.14.0",
+    "oxfmt": "^0.81.0"
   }
 }

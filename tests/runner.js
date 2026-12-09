@@ -50,16 +50,22 @@ function emptyHands(game) {
 {
   const game = seeded();
   const waiting = next(game, [0]);
-  assert(waiting.kind === "wait" && waiting.action === "play" && waiting.seat === 0,
-    "un asiento activo espera su turno de juego");
+  assert(
+    waiting.kind === "wait" && waiting.action === "play" && waiting.seat === 0,
+    "un asiento activo espera su turno de juego",
+  );
 
   const auto = next(game, []);
-  assert(auto.kind === "auto" && auto.action === "play" && auto.seat === 0,
-    "sin asientos activos el turno es automático");
+  assert(
+    auto.kind === "auto" && auto.action === "play" && auto.seat === 0,
+    "sin asientos activos el turno es automático",
+  );
 
   const byDefault = MatchRunner.nextStep(game, {});
-  assert(byDefault.kind === "wait" && byDefault.seat === 0,
-    "por defecto espera a los asientos humanos");
+  assert(
+    byDefault.kind === "wait" && byDefault.seat === 0,
+    "por defecto espera a los asientos humanos",
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -70,8 +76,10 @@ function emptyHands(game) {
   const step = next(game, []);
   const before = game.played.length;
   const applied = apply(game, step, { activeSeats: [], decider: firstLegal });
-  assert(applied.ok && applied.action === "play" && applied.seat === 0,
-    "applyStep juega el paso automático");
+  assert(
+    applied.ok && applied.action === "play" && applied.seat === 0,
+    "applyStep juega el paso automático",
+  );
   assert(game.played.length === before + 1, "la carta entra en el juego");
   assert(applied.result && applied.result.ok, "el resultado del motor viaja en el paso");
 }
@@ -82,11 +90,13 @@ function emptyHands(game) {
   const chosen = legal[legal.length - 1];
   const applied = apply(game, next(game, []), {
     activeSeats: [],
-    decider: () => chosen
+    decider: () => chosen,
   });
   assert(applied.ok, "el decididor inyectado se acepta");
-  assert(game.played[game.played.length - 1].id === chosen.id,
-    "el decididor inyectado elige la carta");
+  assert(
+    game.played[game.played.length - 1].id === chosen.id,
+    "el decididor inyectado elige la carta",
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -97,8 +107,10 @@ function emptyHands(game) {
   const step = next(game, []);
   assert(apply(game, step, { activeSeats: [] }).ok, "el primer paso se aplica");
   const stale = apply(game, step, { activeSeats: [] });
-  assert(stale.ok === false && stale.changed === true,
-    "un paso caducado se rechaza como cambio de estado");
+  assert(
+    stale.ok === false && stale.changed === true,
+    "un paso caducado se rechaza como cambio de estado",
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -121,33 +133,43 @@ function exchangeGame(sevenSeat = 0) {
 {
   const game = exchangeGame();
   const waiting = next(game, [0]);
-  assert(waiting.kind === "wait" && waiting.action === "exchange" && waiting.seat === 0,
-    "el asiento activo con el siete puede cambiar");
+  assert(
+    waiting.kind === "wait" && waiting.action === "exchange" && waiting.seat === 0,
+    "el asiento activo con el siete puede cambiar",
+  );
 
   const autoGame = exchangeGame();
   const auto = next(autoGame, []);
-  assert(auto.kind === "auto" && auto.action === "exchange",
-    "sin asientos activos el cambio es automático");
+  assert(
+    auto.kind === "auto" && auto.action === "exchange",
+    "sin asientos activos el cambio es automático",
+  );
   const applied = apply(autoGame, auto, { activeSeats: [] });
   assert(applied.ok && autoGame.exchangeDone, "el cambio automático se aplica");
   const after = next(autoGame, []);
-  assert(after.kind === "auto" && after.action === "closeTrick",
-    "tras el cambio la baza se cierra");
+  assert(
+    after.kind === "auto" && after.action === "closeTrick",
+    "tras el cambio la baza se cierra",
+  );
 }
 
 {
   const partnerActive = exchangeGame();
   const auto = next(partnerActive, [2]);
-  assert(auto.kind === "auto" && auto.action === "exchange" && auto.seat === 0,
-    "un siete en un asiento no activo se cambia solo");
+  assert(
+    auto.kind === "auto" && auto.action === "exchange" && auto.seat === 0,
+    "un siete en un asiento no activo se cambia solo",
+  );
 }
 
 {
   const game = exchangeGame();
   game.trumpCard = Deck.cardById("oros-5");
   const step = next(game, []);
-  assert(step.kind === "auto" && step.action === "closeTrick",
-    "sin cambio posible se cierra la baza");
+  assert(
+    step.kind === "auto" && step.action === "closeTrick",
+    "sin cambio posible se cierra la baza",
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -169,41 +191,50 @@ function canteGame(team = 0) {
 {
   const game = canteGame();
   const waiting = next(game, [0]);
-  assert(waiting.kind === "wait" && waiting.action === "declare" && waiting.seat === 0,
-    "el asiento activo con un cante espera su declaración");
+  assert(
+    waiting.kind === "wait" && waiting.action === "declare" && waiting.seat === 0,
+    "el asiento activo con un cante espera su declaración",
+  );
 
   const autoGame = canteGame();
   const auto = next(autoGame, []);
-  assert(auto.kind === "auto" && auto.action === "declare",
-    "sin asientos activos el cante es automático");
+  assert(
+    auto.kind === "auto" && auto.action === "declare",
+    "sin asientos activos el cante es automático",
+  );
   const applied = apply(autoGame, auto, { activeSeats: [] });
   assert(applied.ok && autoGame.canteTaken, "el cante automático se aplica");
   assert(applied.result && applied.result.points === 40, "se canta el 40 de triunfo");
   const after = next(autoGame, []);
-  assert(after.kind === "auto" && after.action === "closeTrick",
-    "tras el cante la baza se cierra");
+  assert(after.kind === "auto" && after.action === "closeTrick", "tras el cante la baza se cierra");
 }
 
 {
   const partnerActive = canteGame();
   const auto = next(partnerActive, [2]);
-  assert(auto.kind === "auto" && auto.action === "declare" && auto.seat === 0,
-    "un cante en un asiento no activo se canta solo");
+  assert(
+    auto.kind === "auto" && auto.action === "declare" && auto.seat === 0,
+    "un cante en un asiento no activo se canta solo",
+  );
 }
 
 {
   const otherTeam = canteGame(1);
   const step = next(otherTeam, [0]);
-  assert(step.kind === "auto" && step.action === "closeTrick",
-    "si el cante es del otro equipo se cierra la baza");
+  assert(
+    step.kind === "auto" && step.action === "closeTrick",
+    "si el cante es del otro equipo se cierra la baza",
+  );
 }
 
 {
   const taken = canteGame();
   taken.canteTaken = true;
   const step = next(taken, [0]);
-  assert(step.kind === "auto" && step.action === "closeTrick",
-    "con el cante ya resuelto se cierra la baza");
+  assert(
+    step.kind === "auto" && step.action === "closeTrick",
+    "con el cante ya resuelto se cierra la baza",
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -214,8 +245,7 @@ function canteGame(team = 0) {
   game.phase = "handEnd";
   game.lastHand = { handNumber: 1, points: [65, 65], matchOver: false };
   const end = next(game, [0]);
-  assert(end.kind === "end" && end.summary === game.lastHand,
-    "el fin de mano devuelve el resumen");
+  assert(end.kind === "end" && end.summary === game.lastHand, "el fin de mano devuelve el resumen");
 
   game.phase = "matchEnd";
   assert(next(game, [0]).kind === "end", "el fin de partida también termina");
@@ -230,12 +260,12 @@ function canteGame(team = 0) {
 {
   const game = seeded();
   const wait = next(game, [0]);
-  assert(apply(game, wait, { activeSeats: [0] }).ok === false,
-    "un paso de espera no se aplica");
-  assert(MatchRunner.applyStep(game, { kind: "auto", action: "invented", seat: 0 })
-    .ok === false, "un paso desconocido se rechaza");
-  assert(MatchRunner.applyStep(game, null).ok === false,
-    "un paso nulo se rechaza sin lanzar");
+  assert(apply(game, wait, { activeSeats: [0] }).ok === false, "un paso de espera no se aplica");
+  assert(
+    MatchRunner.applyStep(game, { kind: "auto", action: "invented", seat: 0 }).ok === false,
+    "un paso desconocido se rechaza",
+  );
+  assert(MatchRunner.applyStep(game, null).ok === false, "un paso nulo se rechaza sin lanzar");
 }
 
 /* --------------------------------------------------------------------------
@@ -256,9 +286,11 @@ function playHands(seed, variant, handsToPlay) {
     if (step.kind === "end") {
       assert(game.accountedCards() === 40, variant + ": las 40 cartas cuadran al cerrar la mano");
       assert(game.history.length === 10, variant + ": la mano tiene diez bazas");
-      assert(game.handPoints[0] + game.handPoints[1] ===
-        130 + game.declarationPoints[0] + game.declarationPoints[1],
-        variant + ": los puntos de la mano cuadran");
+      assert(
+        game.handPoints[0] + game.handPoints[1] ===
+          130 + game.declarationPoints[0] + game.declarationPoints[1],
+        variant + ": los puntos de la mano cuadran",
+      );
       hands += 1;
       if (game.matchOver || hands >= handsToPlay) break;
       game.nextHand();
@@ -274,8 +306,10 @@ function playHands(seed, variant, handsToPlay) {
         assert(game.exchangeSeven(step.seat).ok, variant + ": el humano cambia el siete");
       } else if (step.action === "declare") {
         const option = game.availableDeclarations(step.seat)[0];
-        assert(game.declarePair(step.seat, option.points, option.suit).ok,
-          variant + ": el humano canta su pareja");
+        assert(
+          game.declarePair(step.seat, option.points, option.suit).ok,
+          variant + ": el humano canta su pareja",
+        );
       }
     } else {
       const applied = apply(game, step, { activeSeats });
@@ -291,8 +325,10 @@ function playHands(seed, variant, handsToPlay) {
 for (const variant of ["mesa", "clasico"]) {
   const run = playHands(777, variant, 3);
   assert(run.hands >= 1, variant + ": se juega al menos una mano completa");
-  assert(run.game.stones[0] + run.game.stones[1] === run.hands,
-    variant + ": cada mano ganada suma una piedra");
+  assert(
+    run.game.stones[0] + run.game.stones[1] === run.hands,
+    variant + ": cada mano ganada suma una piedra",
+  );
 }
 
 console.log("OK (" + assertions + " assertions)");

@@ -9,8 +9,11 @@
 
 ## Code style
 
-- 2-space indent, double quotes, semicolons, `"use strict"` in the IIFE; keep section
-  banners. There is no formatter, so these are manual and must not be normalized away.
+- `oxfmt` owns the layout of the JS/TS sources (`npm run fmt`; CI runs `fmt:check`):
+  2-space indent, double quotes, semicolons, printWidth 100. Its scope is code only —
+  `css/`, `*.html` and `*.md` stay hand-crafted, ignored via `.oxfmtrc.json`.
+  Keep `"use strict"` in the IIFE and the section banners; formatters never touch
+  comments, and code inside them must simply stay formatted.
 
 ## Language and frozen literals
 

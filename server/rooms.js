@@ -30,7 +30,10 @@ function randomCode() {
 }
 
 function cleanNick(raw, fallback) {
-  const value = String(raw == null ? "" : raw).replace(/[<>&]/g, " ").replace(/\s+/g, " ").trim();
+  const value = String(raw == null ? "" : raw)
+    .replace(/[<>&]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!value) return fallback;
   return value.slice(0, 14);
 }
@@ -96,8 +99,8 @@ class Room {
         nick: seat ? seat.nick : NICKS[index],
         ready: seat ? !!seat.ready : false,
         connected: seat ? !!seat.connected : false,
-        isHost: host === index
-      }))
+        isHost: host === index,
+      })),
     };
   }
 
@@ -131,9 +134,7 @@ class Room {
       const seat = this.seats[(id + viewerSeat) % 4];
       return !!(seat && seat.afk);
     });
-    view.turnRemainingMs = this.pending
-      ? Math.max(0, this.pending.deadline - Date.now())
-      : null;
+    view.turnRemainingMs = this.pending ? Math.max(0, this.pending.deadline - Date.now()) : null;
     return view;
   }
 
@@ -205,7 +206,7 @@ class Room {
       ready: false,
       socket,
       connected: true,
-      afk: false
+      afk: false,
     };
     /* Joining a match already in progress takes over the free seat. */
     this.syncPlayer(free);
@@ -272,7 +273,10 @@ class Room {
 
   chatMessage(seatIndex, raw) {
     const seat = this.seats[seatIndex];
-    const text = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
+    const text = String(raw == null ? "" : raw)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, CHAT_MAX);
     if (!seat || !text) return { ok: false, error: "Mensaje vacío." };
     this.touch(seatIndex);
     const entry = { seat: seatIndex, nick: seat.nick, text, at: Date.now() };
@@ -331,7 +335,8 @@ class Room {
   }
 
   play(seatIndex, cardId) {
-    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    if (!this.game || this.status !== "playing")
+      return { ok: false, error: "La partida no está en marcha." };
     if (this.game.turn !== seatIndex) return { ok: false, error: "No es tu turno." };
     const result = this.game.playCard(seatIndex, String(cardId || ""));
     if (!result.ok) return result;
@@ -344,7 +349,8 @@ class Room {
   }
 
   declare(seatIndex, points, suit) {
-    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    if (!this.game || this.status !== "playing")
+      return { ok: false, error: "La partida no está en marcha." };
     const result = this.game.declarePair(seatIndex, Number(points), suit);
     if (!result.ok) return result;
     this.touch(seatIndex);
@@ -354,7 +360,8 @@ class Room {
   }
 
   exchange(seatIndex) {
-    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    if (!this.game || this.status !== "playing")
+      return { ok: false, error: "La partida no está en marcha." };
     const result = this.game.exchangeSeven(seatIndex);
     if (!result.ok) return result;
     this.touch(seatIndex);
@@ -364,7 +371,8 @@ class Room {
   }
 
   passExchange(seatIndex) {
-    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    if (!this.game || this.status !== "playing")
+      return { ok: false, error: "La partida no está en marcha." };
     const player = this.game.players[seatIndex];
     if (!player) return { ok: false, error: "Ese asiento no existe." };
     this.game.autoExchangeSeven(player.team, { skipSeats: this.connectedHumans(player.team) });
@@ -376,7 +384,8 @@ class Room {
   }
 
   passCante(seatIndex) {
-    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    if (!this.game || this.status !== "playing")
+      return { ok: false, error: "La partida no está en marcha." };
     const player = this.game.players[seatIndex];
     if (!player) return { ok: false, error: "Ese asiento no existe." };
     this.game.autoDeclareTeam(player.team, { skipSeats: this.connectedHumans(player.team) });
@@ -391,8 +400,10 @@ class Room {
   connectedHumans(team) {
     if (!this.game) return [];
     return this.game.players
-      .filter((player) => player.team === team &&
-        this.seats[player.id] && this.seats[player.id].connected)
+      .filter(
+        (player) =>
+          player.team === team && this.seats[player.id] && this.seats[player.id].connected,
+      )
       .map((player) => player.id);
   }
 
@@ -404,11 +415,13 @@ class Room {
   }
 
   nextHand(seatIndex) {
-    if (!this.game || this.status !== "playing") return { ok: false, error: "La partida no está en marcha." };
+    if (!this.game || this.status !== "playing")
+      return { ok: false, error: "La partida no está en marcha." };
     if (!this.seats[seatIndex] || !this.seats[seatIndex].connected) {
       return { ok: false, error: "Ese asiento no está conectado." };
     }
-    if (this.game.phase !== "handEnd") return { ok: false, error: "La mano todavía no ha terminado." };
+    if (this.game.phase !== "handEnd")
+      return { ok: false, error: "La mano todavía no ha terminado." };
     this.touch(seatIndex);
     this.cancelTimer();
     this.clearPending();
@@ -419,7 +432,8 @@ class Room {
   }
 
   newMatch(seatIndex) {
-    if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede empezar otra partida." };
+    if (!this.isHost(seatIndex))
+      return { ok: false, error: "Solo el anfitrión puede empezar otra partida." };
     if (!this.game) return { ok: false, error: "La partida no está en marcha." };
     this.touch(seatIndex);
     this.cancelTimer();
@@ -435,7 +449,8 @@ class Room {
   /** Host only, while the room waits: stones needed to win the match. */
   setConfig(seatIndex, matchTarget) {
     if (this.status !== "waiting") return { ok: false, error: "La partida ya ha empezado." };
-    if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede cambiar la partida." };
+    if (!this.isHost(seatIndex))
+      return { ok: false, error: "Solo el anfitrión puede cambiar la partida." };
     const target = this.G.Game.matchTargetOf(matchTarget);
     if (target === this.matchTarget) return { ok: true };
     this.matchTarget = target;
@@ -481,7 +496,7 @@ class Room {
       this.log("warn", "room.afk", { room: this.code, seat: seatIndex, kind });
       this.game.addLog(
         "<b>" + player.name + "</b> no responde: juega la IA.",
-        player.team === 0 ? "us" : "them"
+        player.team === 0 ? "us" : "them",
       );
     }
     this.broadcast();
@@ -496,12 +511,12 @@ class Room {
     this.clearPending();
     this.log("error", "room.halted", {
       room: this.code,
-      message: error && error.message
+      message: error && error.message,
     });
     for (let index = 0; index < this.seats.length; index++) {
       this.send(index, {
         t: "error",
-        message: "La partida se ha detenido por un error interno."
+        message: "La partida se ha detenido por un error interno.",
       });
     }
   }
@@ -545,7 +560,7 @@ class Room {
   /** Applies one automatic step and broadcasts; returns false when it went stale. */
   applyAuto(step) {
     const applied = this.G.MatchRunner.applyStep(this.game, step, {
-      activeSeats: this.activeSeats()
+      activeSeats: this.activeSeats(),
     });
     if (!applied.ok && applied.changed) return false;
     if (!applied.ok) throw new Error(applied.error || "Paso automático rechazado.");
@@ -593,7 +608,7 @@ class Room {
     this.schedule(this.delayFor(step), () => {
       /* A rejoin or an AFK change during the delay must win: re-read the seats. */
       const applied = this.G.MatchRunner.applyStep(this.game, step, {
-        activeSeats: this.activeSeats()
+        activeSeats: this.activeSeats(),
       });
       if (!applied.ok && applied.changed) return;
       if (!applied.ok) throw new Error(applied.error || "Paso automático rechazado.");
@@ -613,7 +628,8 @@ class RoomRegistry {
   }
 
   create(options = {}) {
-    if (this.rooms.size >= this.maxRooms) return { ok: false, error: "Hay demasiadas salas abiertas." };
+    if (this.rooms.size >= this.maxRooms)
+      return { ok: false, error: "Hay demasiadas salas abiertas." };
     let code = randomCode();
     while (this.rooms.has(code)) code = randomCode();
     const room = new Room({
@@ -623,14 +639,16 @@ class RoomRegistry {
       matchTarget: options.matchTarget,
       delays: options.delays,
       afkMs: this.afkMs,
-      log: this.log
+      log: this.log,
     });
     this.rooms.set(code, room);
     return { ok: true, room };
   }
 
   get(code) {
-    const key = String(code || "").trim().toUpperCase();
+    const key = String(code || "")
+      .trim()
+      .toUpperCase();
     return this.rooms.get(key) || null;
   }
 

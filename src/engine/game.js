@@ -36,14 +36,14 @@
 
   /* Random seed for a new match. */
   function randomSeed() {
-    return Math.floor(Math.random() * 0xFFFFFFFF) >>> 0;
+    return Math.floor(Math.random() * 0xffffffff) >>> 0;
   }
 
   const PLAYER_SEATS = [
-    { id: 0, name: "Tú",     seat: "bottom", team: 0, isHuman: true,  initial: "T" },
-    { id: 1, name: "Bruno",  seat: "left",   team: 1, isHuman: false, initial: "B" },
-    { id: 2, name: "Nuria",  seat: "top",    team: 0, isHuman: false, initial: "N" },
-    { id: 3, name: "Carla",  seat: "right",  team: 1, isHuman: false, initial: "C" }
+    { id: 0, name: "Tú", seat: "bottom", team: 0, isHuman: true, initial: "T" },
+    { id: 1, name: "Bruno", seat: "left", team: 1, isHuman: false, initial: "B" },
+    { id: 2, name: "Nuria", seat: "top", team: 0, isHuman: false, initial: "N" },
+    { id: 3, name: "Carla", seat: "right", team: 1, isHuman: false, initial: "C" },
   ];
   const PLAYER_COUNT = PLAYER_SEATS.length;
 
@@ -96,7 +96,7 @@
         map[String(player.id)] = player.name;
       });
       return map;
-    }
+    },
   };
 
   class Game {
@@ -105,14 +105,12 @@
       // With an external rng (tests) the deal comes from it; otherwise seeds rule.
       this.seedMode = options.rng ? "rng" : "seed";
       this.seedFixed = options.seed != null;
-      this.seed = options.seed != null
-        ? options.seed >>> 0
-        : (this.seedMode === "seed" ? randomSeed() : null);
+      this.seed =
+        options.seed != null ? options.seed >>> 0 : this.seedMode === "seed" ? randomSeed() : null;
       this.matchTarget = matchTargetOf(options.matchTarget);
       // Standard = 130 points without declarations; classic adds them and the seven exchange.
-      this.variant = options.variant === Game.VARIANTS.classic
-        ? Game.VARIANTS.classic
-        : Game.VARIANTS.standard;
+      this.variant =
+        options.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
 
       this.players = PLAYER_SEATS.map((config) => new G.Player(config));
 
@@ -221,7 +219,7 @@
       this.sortHand(player);
       this.addLog(
         "<b>" + player.name + "</b> cambia el siete de triunfo por " + visible.fullName + ".",
-        player.team === 0 ? "us" : "them"
+        player.team === 0 ? "us" : "them",
       );
       return { ok: true, card: visible };
     }
@@ -230,8 +228,13 @@
     passExchange(playerId) {
       const player = this.players[playerId];
       const winner = this.trickWinner && this.players[this.trickWinner.playerId];
-      if (!player || !winner || player.team !== winner.team ||
-        this.phase !== "trickEnd" || this.exchangeDone) {
+      if (
+        !player ||
+        !winner ||
+        player.team !== winner.team ||
+        this.phase !== "trickEnd" ||
+        this.exchangeDone
+      ) {
         return { ok: false, error: "No hay cambio que pasar." };
       }
       this.exchangeDone = true;
@@ -300,8 +303,9 @@
     declarePair(playerId, points, suit) {
       const player = this.players[playerId];
       if (!player) return { ok: false, error: "Ahora mismo no puedes cantar eso." };
-      const option = this.availableDeclarations(playerId)
-        .find((entry) => entry.points === points && entry.suit === suit);
+      const option = this.availableDeclarations(playerId).find(
+        (entry) => entry.points === points && entry.suit === suit,
+      );
       if (!option) return { ok: false, error: "Ahora mismo no puedes cantar eso." };
 
       const team = player.team;
@@ -311,9 +315,12 @@
       this.declaredCalls[team].push({ points, suit });
       this.canteTaken = true;
       this.addLog(
-        "<b>" + player.name + "</b> canta " + points +
-        (points === 40 ? " de triunfo." : " en " + G.SUITS[suit].name + "."),
-        team === 0 ? "us" : "them"
+        "<b>" +
+          player.name +
+          "</b> canta " +
+          points +
+          (points === 40 ? " de triunfo." : " en " + G.SUITS[suit].name + "."),
+        team === 0 ? "us" : "them",
       );
       return { ok: true, points, suit };
     }
@@ -364,7 +371,10 @@
       }
 
       if (options.variant) {
-        this.variant = options.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
+        this.variant =
+          options.variant === Game.VARIANTS.classic
+            ? Game.VARIANTS.classic
+            : Game.VARIANTS.standard;
       }
 
       if ("matchTarget" in options) {
@@ -372,7 +382,7 @@
       }
 
       this.handNumber = 0;
-      this.dealer = 3;               // This way the human leads the first hand.
+      this.dealer = 3; // This way the human leads the first hand.
       this.stones = [0, 0];
       this.handsWon = [0, 0];
       this.totalPoints = [0, 0];
@@ -392,9 +402,8 @@
       if (this.matchOver) return false;
       // The player who won the last trick deals next; the fallback keeps
       // abandoned and synthetic hands rotating.
-      this.dealer = this.lastTrickWinner == null
-        ? (this.dealer + 1) % PLAYER_COUNT
-        : this.lastTrickWinner;
+      this.dealer =
+        this.lastTrickWinner == null ? (this.dealer + 1) % PLAYER_COUNT : this.lastTrickWinner;
       this.startHand();
       return true;
     }
@@ -440,8 +449,8 @@
       }
 
       // 16 cards remain. The last one is turned up and will be the last drawn.
-      this.stock = deck;                       // 15 hidden cards
-      this.trumpCard = this.stock.pop();       // face-up trump card
+      this.stock = deck; // 15 hidden cards
+      this.trumpCard = this.stock.pop(); // face-up trump card
       this.trumpSuit = this.trumpCard.suit;
 
       this.turn = first;
@@ -449,11 +458,15 @@
       for (const player of this.players) this.sortHand(player);
 
       this.addLog(
-        "Mano " + this.handNumber +
-        " · reparte " + this.players[this.dealer].name +
-        " · triunfo " + G.SUITS[this.trumpSuit].name +
-        " · sale " + this.players[this.turn].name,
-        "sys"
+        "Mano " +
+          this.handNumber +
+          " · reparte " +
+          this.players[this.dealer].name +
+          " · triunfo " +
+          G.SUITS[this.trumpSuit].name +
+          " · sale " +
+          this.players[this.turn].name,
+        "sys",
       );
 
       return { first, trumpSuit: this.trumpSuit };
@@ -515,7 +528,7 @@
       if (!Rules.isLegal(this, player, card)) {
         return {
           ok: false,
-          error: Rules.legalReason(this, player, card) || "Jugada no permitida."
+          error: Rules.legalReason(this, player, card) || "Jugada no permitida.",
         };
       }
 
@@ -532,7 +545,7 @@
 
       this.addLog(
         "<b>" + player.name + "</b> juega " + card.fullName,
-        player.team === 0 ? "us" : "them"
+        player.team === 0 ? "us" : "them",
       );
 
       if (this.trick.length === PLAYER_COUNT) {
@@ -574,7 +587,7 @@
         entry,
         handOver,
         stockExhausted: this.stockExhausted,
-        stockRemaining: this.stockRemaining
+        stockRemaining: this.stockRemaining,
       };
 
       if (this.variant === Game.VARIANTS.classic) {
@@ -622,15 +635,20 @@
         points,
         cardPoints,
         last,
-        draws: []
+        draws: [],
       };
       this.history.push(entry);
       this.tricksPlayed += 1;
 
       this.addLog(
-        "Baza " + this.tricksPlayed + " para " + G.TEAM_NAMES[team] +
-        " · +" + points + (last ? " (incluye las 10 de últimas)" : ""),
-        team === 0 ? "us" : "them"
+        "Baza " +
+          this.tricksPlayed +
+          " para " +
+          G.TEAM_NAMES[team] +
+          " · +" +
+          points +
+          (last ? " (incluye las 10 de últimas)" : ""),
+        team === 0 ? "us" : "them",
       );
 
       return entry;
@@ -652,9 +670,8 @@
           this.trumpCardDrawn = true;
           this.trumpCardDrawnBy = playerId;
           this.addLog(
-            "<b>" + player.name + "</b> roba la carta de triunfo: " +
-            card.fullName + ".",
-            "sys"
+            "<b>" + player.name + "</b> roba la carta de triunfo: " + card.fullName + ".",
+            "sys",
           );
         }
 
@@ -691,23 +708,34 @@
         stones: this.stones.slice(),
         handsWon: this.handsWon.slice(),
         totalPoints: this.totalPoints.slice(),
-        target: this.matchTarget
+        target: this.matchTarget,
       };
       this.lastHand = summary;
       this.phase = this.matchOver ? "matchEnd" : "handEnd";
 
       this.addLog(
-        "Mano " + this.handNumber + " para " + G.TEAM_NAMES[winnerTeam] +
-        " · " + points[0] + "–" + points[1] +
-        (result.tie ? " (empate, decide la última baza)" : ""),
-        winnerTeam === 0 ? "us" : "them"
+        "Mano " +
+          this.handNumber +
+          " para " +
+          G.TEAM_NAMES[winnerTeam] +
+          " · " +
+          points[0] +
+          "–" +
+          points[1] +
+          (result.tie ? " (empate, decide la última baza)" : ""),
+        winnerTeam === 0 ? "us" : "them",
       );
 
       if (this.matchOver) {
         this.addLog(
-          "¡Partida para " + G.TEAM_NAMES[winnerTeam] + "! Tanteo final " +
-          this.stones[0] + "–" + this.stones[1] + ".",
-          "sys"
+          "¡Partida para " +
+            G.TEAM_NAMES[winnerTeam] +
+            "! Tanteo final " +
+            this.stones[0] +
+            "–" +
+            this.stones[1] +
+            ".",
+          "sys",
         );
       }
 
@@ -750,7 +778,7 @@
       copy.handPoints = this.handPoints.slice();
       copy.declarationPoints = this.declarationPoints.slice();
       copy.declaredCalls = this.declaredCalls.map((list) =>
-        list.map((call) => ({ points: call.points, suit: call.suit }))
+        list.map((call) => ({ points: call.points, suit: call.suit })),
       );
       copy.canteTaken = this.canteTaken;
       copy.exchangeDone = this.exchangeDone;
@@ -843,7 +871,11 @@
         lastTrickTeam: this.lastTrickTeam,
         played: cardIds(this.played),
         lastPlay: this.lastPlay
-          ? { playerId: this.lastPlay.playerId, card: this.lastPlay.card.id, seq: this.lastPlay.seq }
+          ? {
+              playerId: this.lastPlay.playerId,
+              card: this.lastPlay.card.id,
+              seq: this.lastPlay.seq,
+            }
           : null,
         playSeq: this.playSeq,
         log: this.log.slice(),
@@ -853,7 +885,7 @@
           id: player.id,
           hand: cardIds(player.hand),
           voids: Array.from(player.voids),
-          aiLevel: player.aiLevel
+          aiLevel: player.aiLevel,
         })),
         history: this.history.map((entry) => ({
           number: entry.number,
@@ -866,9 +898,9 @@
           draws: entry.draws.map((draw) => ({
             playerId: draw.playerId,
             card: draw.card.id,
-            public: draw.public
-          }))
-        }))
+            public: draw.public,
+          })),
+        })),
       };
     }
 
@@ -880,7 +912,8 @@
       if (!state || state.v !== 1) return null;
       if (typeof state.seed !== "number") return null;
       if (!Array.isArray(state.players) || state.players.length !== PLAYER_COUNT) return null;
-      if (!["idle", "playing", "trickEnd", "canteEnd", "handEnd", "matchEnd"].includes(state.phase)) return null;
+      if (!["idle", "playing", "trickEnd", "canteEnd", "handEnd", "matchEnd"].includes(state.phase))
+        return null;
       if (!Array.isArray(state.stones) || state.stones.length !== 2) return null;
 
       const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
@@ -899,8 +932,11 @@
       if (trump && !state.trumpCardDrawn) seen.add(trump.id);
 
       const hiddenTrump = trump && !state.trumpCardDrawn ? 1 : 0;
-      const total = hands.reduce((sum, hand) => sum + hand.length, 0) +
-        stock.length + played.length + hiddenTrump;
+      const total =
+        hands.reduce((sum, hand) => sum + hand.length, 0) +
+        stock.length +
+        played.length +
+        hiddenTrump;
       if (seen.size !== 40 || total !== 40) return null;
 
       return Game.hydrate(state, { hands, stock, played, trump });
@@ -913,9 +949,14 @@
     static hydrate(state, parts) {
       const { hands, stock, played, trump } = parts;
       const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
-      const game = new G.Game({ seed: state.seed, matchTarget: state.matchTarget, variant: state.variant });
+      const game = new G.Game({
+        seed: state.seed,
+        matchTarget: state.matchTarget,
+        variant: state.variant,
+      });
       game.seedFixed = !!state.seedFixed;
-      game.variant = state.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
+      game.variant =
+        state.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
       state.players.forEach((saved, index) => {
         const player = game.players[index];
         player.hand = hands[index];
@@ -945,9 +986,10 @@
       game.trumpCardDrawnBy = state.trumpCardDrawnBy == null ? null : state.trumpCardDrawnBy;
       game.stockExhaustedAnnounced = !!state.arrastreAnnounced;
       game.trick = (state.trick || []).map(rebuildPlay);
-      game.trickWinner = state.trickWinner == null
-        ? null
-        : game.trick.find((play) => play.playerId === state.trickWinner) || null;
+      game.trickWinner =
+        state.trickWinner == null
+          ? null
+          : game.trick.find((play) => play.playerId === state.trickWinner) || null;
       game.turn = state.turn;
       game.tricksPlayed = state.tricksPlayed;
       game.handPoints = state.handPoints.slice();
@@ -976,7 +1018,11 @@
       game.lastTrickTeam = state.lastTrickTeam;
       game.played = played;
       game.lastPlay = state.lastPlay
-        ? { playerId: state.lastPlay.playerId, card: rebuild(state.lastPlay.card), seq: state.lastPlay.seq }
+        ? {
+            playerId: state.lastPlay.playerId,
+            card: rebuild(state.lastPlay.card),
+            seq: state.lastPlay.seq,
+          }
         : null;
       game.playSeq = state.playSeq || 0;
       game.log = (state.log || []).slice();
@@ -991,7 +1037,11 @@
         points: entry.points,
         cardPoints: entry.cardPoints,
         last: entry.last,
-        draws: entry.draws.map((draw) => ({ playerId: draw.playerId, card: rebuild(draw.card), public: draw.public }))
+        draws: entry.draws.map((draw) => ({
+          playerId: draw.playerId,
+          card: rebuild(draw.card),
+          public: draw.public,
+        })),
       }));
 
       return game;
@@ -1050,7 +1100,7 @@
         hand: this.handNumber,
         trick: this.currentTrickNumber,
         text,
-        tone
+        tone,
       });
       if (this.log.length > LOG_LIMIT) {
         this.log.splice(0, this.log.length - LOG_LIMIT);
@@ -1075,4 +1125,4 @@
 
   G.Names = Names;
   G.Game = Game;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

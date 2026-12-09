@@ -21,7 +21,7 @@ const ES_GLOBALS = globals.es2026;
 /* The `vm` context from tools/load-engine.js: ES globals plus a window. */
 const ENGINE_GLOBALS = Object.assign({}, ES_GLOBALS, {
   window: "readonly",
-  console: "readonly"
+  console: "readonly",
 });
 
 /* src/shared/, src/ui/ and src/net/ need the DOM; nothing else does. */
@@ -39,10 +39,10 @@ module.exports = [
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "script",
-      globals: ES_GLOBALS
+      globals: ES_GLOBALS,
     },
     linterOptions: {
-      reportUnusedDisableDirectives: "error"
+      reportUnusedDisableDirectives: "error",
     },
     rules: {
       eqeqeq: ["error", "always", { null: "ignore" }],
@@ -51,26 +51,26 @@ module.exports = [
       /* Catches here are deliberate: the value is ignored, the flow continues. */
       "no-unused-vars": [
         "error",
-        { args: "after-used", argsIgnorePattern: "^_", caughtErrors: "none" }
-      ]
-    }
+        { args: "after-used", argsIgnorePattern: "^_", caughtErrors: "none" },
+      ],
+    },
   },
 
   /* Engine: no DOM, no Node. It only knows ES and its `window` namespace. */
   {
     files: ["src/engine/**/*.js"],
-    languageOptions: { globals: ENGINE_GLOBALS }
+    languageOptions: { globals: ENGINE_GLOBALS },
   },
 
   /* Browser layers: the DOM is available here. */
   {
     files: ["src/shared/**/*.js", "src/net/**/*.js", "src/ui/**/*.js"],
-    languageOptions: { globals: BROWSER_GLOBALS }
+    languageOptions: { globals: BROWSER_GLOBALS },
   },
 
   /* Node: server, the engine loader, the tests and this config file. */
   {
     files: ["server.js", "server/**/*.js", "tools/**/*.js", "tests/**/*.js", "eslint.config.js"],
-    languageOptions: { globals: NODE_GLOBALS }
-  }
+    languageOptions: { globals: NODE_GLOBALS },
+  },
 ];

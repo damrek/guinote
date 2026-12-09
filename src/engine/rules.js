@@ -79,11 +79,7 @@
 
       // Free phase: there is no obligation at all.
       if (!game.stockExhausted) {
-        return legalResult(
-          hand.slice(),
-          "free",
-          "Fase libre: puedes jugar cualquier carta."
-        );
+        return legalResult(hand.slice(), "free", "Fase libre: puedes jugar cualquier carta.");
       }
 
       const ledSuit = trick[0].card.suit;
@@ -95,21 +91,21 @@
       if (partnerWinning) {
         return suitCards.length > 0
           ? legalResult(
-            suitCards,
-            "assist-partner",
-            "Asiste al palo de salida; tu pareja va ganando."
-          )
+              suitCards,
+              "assist-partner",
+              "Asiste al palo de salida; tu pareja va ganando.",
+            )
           : legalResult(
-            hand.slice(),
-            "free-partner",
-            "Tu pareja va ganando: puedes descartar cualquier carta."
-          );
+              hand.slice(),
+              "free-partner",
+              "Tu pareja va ganando: puedes descartar cualquier carta.",
+            );
       }
 
       /* The rival team is winning the trick. */
       if (suitCards.length > 0) {
         const beating = suitCards.filter((card) =>
-          Rules.beats(card, best.card, ledSuit, game.trumpSuit)
+          Rules.beats(card, best.card, ledSuit, game.trumpSuit),
         );
 
         return beating.length > 0
@@ -120,21 +116,21 @@
       /* No card of the led suit: trumping is required when you can beat the trick. */
       const trumps = hand.filter((card) => card.suit === game.trumpSuit);
       const beatingTrumps = trumps.filter((card) =>
-        Rules.beats(card, best.card, ledSuit, game.trumpSuit)
+        Rules.beats(card, best.card, ledSuit, game.trumpSuit),
       );
 
       if (beatingTrumps.length > 0) {
         return legalResult(
           beatingTrumps,
           "trump",
-          "Debes fallar con un triunfo que supere la baza."
+          "Debes fallar con un triunfo que supere la baza.",
         );
       }
 
       return legalResult(
         hand.slice(),
         "free-void",
-        "No puedes superar la baza: descarta cualquier carta."
+        "No puedes superar la baza: descarta cualquier carta.",
       );
     }
 
@@ -154,4 +150,4 @@
   }
 
   G.Rules = Rules;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

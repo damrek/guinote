@@ -20,15 +20,17 @@
     aiDelayFloor: 300,
     trickPause: 1150,
     trickPauseFloor: 480,
-    countdownSeconds: 5
+    countdownSeconds: 5,
   };
 
   /* Below this width the coach is docked over the felt, so it starts folded.
      On short windows it would cover the trick, so it starts folded there too. */
   function coachStartsCollapsed() {
     try {
-      return window.matchMedia("(max-width: 1100px)").matches ||
-        window.matchMedia("(max-height: 780px)").matches;
+      return (
+        window.matchMedia("(max-width: 1100px)").matches ||
+        window.matchMedia("(max-height: 780px)").matches
+      );
     } catch (error) {
       return false;
     }
@@ -128,10 +130,14 @@
     }
 
     bindControls() {
-      document.getElementById("btnNewMatch").addEventListener("click", () => this.requestNewMatch());
+      document
+        .getElementById("btnNewMatch")
+        .addEventListener("click", () => this.requestNewMatch());
       document.getElementById("btnNewHand").addEventListener("click", () => this.requestNewHand());
       document.getElementById("btnReset").addEventListener("click", () => this.requestReset());
-      document.getElementById("btnRules").addEventListener("click", () => this.renderer.openRules());
+      document
+        .getElementById("btnRules")
+        .addEventListener("click", () => this.renderer.openRules());
       document.getElementById("btnOnline").addEventListener("click", () => this.lobby.show());
       document.getElementById("btnOptions").addEventListener("click", () => {
         this.syncOptions();
@@ -159,7 +165,9 @@
         this.renderer.invalidateLog();
         this.renderer.renderLog(this.game);
       });
-      document.getElementById("btnReplayHand").addEventListener("click", () => this.requestReplayHand());
+      document
+        .getElementById("btnReplayHand")
+        .addEventListener("click", () => this.requestReplayHand());
       document.getElementById("seedInput").addEventListener("change", (event) => {
         this.setSeed(event.target.value);
       });
@@ -251,12 +259,14 @@
 
       /* Match actions close the panel before opening their dialog:
          this way the focus the modal keeps does not stay inside the hidden drawer. */
-      this.drawer.addEventListener("click", (event) => {
-        const action = event.target.closest(
-          "#btnNewHand, #btnReset, #btnReplayHand"
-        );
-        if (action) this.setDrawer(false);
-      }, true);
+      this.drawer.addEventListener(
+        "click",
+        (event) => {
+          const action = event.target.closest("#btnNewHand, #btnReset, #btnReplayHand");
+          if (action) this.setDrawer(false);
+        },
+        true,
+      );
     }
 
     drawerOpen() {
@@ -295,7 +305,12 @@
         if (room && room.you === room.hostSeat) {
           this.lobby.send({ t: "newMatch" });
         } else {
-          this.notify("Nueva partida", "Solo el anfitrión puede empezar otra partida.", "warn", 2400);
+          this.notify(
+            "Nueva partida",
+            "Solo el anfitrión puede empezar otra partida.",
+            "warn",
+            2400,
+          );
         }
         return;
       }
@@ -304,7 +319,7 @@
       this.game.newMatch({
         seed: this.options.seed,
         variant: this.options.variant,
-        matchTarget: this.options.matchTarget
+        matchTarget: this.options.matchTarget,
       });
       this.syncStockSeen();
       this.persist();
@@ -377,19 +392,22 @@
           text: "Pedirás al servidor una partida nueva para toda la mesa. Solo puede hacerlo el anfitrión.",
           okLabel: "Sí, nueva partida",
           danger: true,
-          onOk: () => this.startMatch()
+          onOk: () => this.startMatch(),
         });
         return;
       }
       if (this.game.handNumber > 0 && !this.game.matchOver) {
         this.renderer.openConfirm({
           title: "¿Empezar una partida nueva?",
-          text: "Se abandonará la partida actual con el tanteo " +
-            this.game.stones[0] + "–" + this.game.stones[1] +
+          text:
+            "Se abandonará la partida actual con el tanteo " +
+            this.game.stones[0] +
+            "–" +
+            this.game.stones[1] +
             ". El marcador volverá a 0–0 y se repartirá una mano nueva.",
           okLabel: "Sí, nueva partida",
           danger: true,
-          onOk: () => this.startMatch()
+          onOk: () => this.startMatch(),
         });
         return;
       }
@@ -399,11 +417,22 @@
     requestNewHand() {
       if (this.mode === "online") {
         if (this.game.phase === "handEnd") this.startNextHand();
-        else this.notify("En online", "La mano se juega entera; pide la siguiente al terminarla.", "warn", 2600);
+        else
+          this.notify(
+            "En online",
+            "La mano se juega entera; pide la siguiente al terminarla.",
+            "warn",
+            2600,
+          );
         return;
       }
       if (this.game.matchOver) {
-        this.renderer.showToast("La partida ha terminado", "Empieza una partida nueva para seguir jugando.", "warn", 2200);
+        this.renderer.showToast(
+          "La partida ha terminado",
+          "Empieza una partida nueva para seguir jugando.",
+          "warn",
+          2200,
+        );
         return;
       }
       if (this.game.phase === "idle") {
@@ -419,7 +448,7 @@
         text: "Se descartará la mano actual sin sumar puntos. El tanteo de la partida no cambia.",
         okLabel: "Sí, nueva mano",
         danger: true,
-        onOk: () => this.abandonAndDeal()
+        onOk: () => this.abandonAndDeal(),
       });
     }
 
@@ -429,8 +458,12 @@
         return;
       }
       if (this.game.matchOver) {
-        this.renderer.showToast("La partida ha terminado",
-          "Empieza una partida nueva para seguir jugando.", "warn", 2200);
+        this.renderer.showToast(
+          "La partida ha terminado",
+          "Empieza una partida nueva para seguir jugando.",
+          "warn",
+          2200,
+        );
         return;
       }
       if (this.game.phase === "idle") {
@@ -438,8 +471,12 @@
         return;
       }
       if (this.game.phase === "handEnd" || this.game.phase === "matchEnd") {
-        this.renderer.showToast("La mano ya está cerrada",
-          "Usa «Nueva mano» o «Nueva partida».", "warn", 2200);
+        this.renderer.showToast(
+          "La mano ya está cerrada",
+          "Usa «Nueva mano» o «Nueva partida».",
+          "warn",
+          2200,
+        );
         return;
       }
       this.renderer.openConfirm({
@@ -447,13 +484,18 @@
         text: "Se repartirán las mismas cartas de la mano actual. El tanteo de la partida no cambia.",
         okLabel: "Sí, repetir",
         danger: true,
-        onOk: () => this.replayHand()
+        onOk: () => this.replayHand(),
       });
     }
 
     requestReset() {
       if (this.mode === "online") {
-        this.notify("En online", "El marcador lo lleva el servidor; usa «Nueva partida».", "warn", 2400);
+        this.notify(
+          "En online",
+          "El marcador lo lleva el servidor; usa «Nueva partida».",
+          "warn",
+          2400,
+        );
         return;
       }
       if (this.game.handNumber === 0) {
@@ -462,11 +504,15 @@
       }
       this.renderer.openConfirm({
         title: "¿Reiniciar la partida?",
-        text: "Se pondrá el marcador a 0–0 y se repartirá una mano nueva. Se perderá el tanteo actual " +
-          this.game.stones[0] + "–" + this.game.stones[1] + ".",
+        text:
+          "Se pondrá el marcador a 0–0 y se repartirá una mano nueva. Se perderá el tanteo actual " +
+          this.game.stones[0] +
+          "–" +
+          this.game.stones[1] +
+          ".",
         okLabel: "Sí, reiniciar",
         danger: true,
-        onOk: () => this.startMatch()
+        onOk: () => this.startMatch(),
       });
     }
 
@@ -528,7 +574,8 @@
     }
 
     setAnimationSpeed(value) {
-      if (!Options.accepts("animationSpeed", value) || value === this.options.animationSpeed) return;
+      if (!Options.accepts("animationSpeed", value) || value === this.options.animationSpeed)
+        return;
       if (!this.options.animations) return;
       this.options.animationSpeed = value;
       this.applyOptions();
@@ -654,7 +701,7 @@
         "Cantas " + points,
         points === 40 ? "Rey y Sota de triunfo" : "Rey y Sota de " + suit,
         "us",
-        2200
+        2200,
       );
       this.persist();
       this.renderer.render(this.game);
@@ -752,15 +799,21 @@
       const defaults = G.Names.defaults();
       this.renderer.showToast(
         "Nombres restaurados",
-        "La mesa vuelve a " + defaults.slice(0, -1).join(", ") + " y " + defaults[defaults.length - 1] + ".",
+        "La mesa vuelve a " +
+          defaults.slice(0, -1).join(", ") +
+          " y " +
+          defaults[defaults.length - 1] +
+          ".",
         "us",
-        2200
+        2200,
       );
     }
 
     /** The seed accepts digits; empty or with no numbers means random. */
     setSeed(value) {
-      const digits = String(value == null ? "" : value).replace(/\D/g, "").slice(0, 10);
+      const digits = String(value == null ? "" : value)
+        .replace(/\D/g, "")
+        .slice(0, 10);
       const next = digits ? Number(digits) : null;
       if (next === this.options.seed) {
         this.syncOptions();
@@ -789,7 +842,10 @@
       if (label) label.textContent = this.options.animations ? "Activadas" : "Desactivadas";
 
       document.querySelectorAll("#animationSpeedOptions .option-chip").forEach((chip) => {
-        chip.setAttribute("aria-pressed", String(chip.dataset.speed === this.options.animationSpeed));
+        chip.setAttribute(
+          "aria-pressed",
+          String(chip.dataset.speed === this.options.animationSpeed),
+        );
         chip.disabled = !this.options.animations;
       });
       const speedHint = document.getElementById("animationSpeedHint");
@@ -843,7 +899,9 @@
       const topSound = document.getElementById("btnTopSound");
       if (topSound) {
         topSound.classList.toggle("off", !this.options.sound);
-        topSound.title = this.options.sound ? "Sonido de la mesa (activado)" : "Sonido de la mesa (silenciado)";
+        topSound.title = this.options.sound
+          ? "Sonido de la mesa (activado)"
+          : "Sonido de la mesa (silenciado)";
         topSound.setAttribute("aria-label", topSound.title);
       }
 
@@ -851,7 +909,9 @@
       if (coachButton) {
         coachButton.classList.toggle("off", !this.options.coach);
         coachButton.setAttribute("aria-pressed", String(this.options.coach));
-        coachButton.title = this.options.coach ? "Desactivar el modo aprendiz" : "Activar el modo aprendiz";
+        coachButton.title = this.options.coach
+          ? "Desactivar el modo aprendiz"
+          : "Activar el modo aprendiz";
       }
       const coachLabel = document.getElementById("coachLabel");
       if (coachLabel) coachLabel.textContent = this.options.coach ? "Activado" : "Desactivado";
@@ -875,7 +935,8 @@
       }
       const replay = document.getElementById("btnReplayHand");
       if (replay) {
-        replay.disabled = this.game.phase === "idle" ||
+        replay.disabled =
+          this.game.phase === "idle" ||
           this.game.phase === "handEnd" ||
           this.game.phase === "matchEnd" ||
           this.game.matchOver;
@@ -918,9 +979,7 @@
         return;
       }
 
-      const advice = this.options.coach
-        ? G.Coach.advise(this.game, player, card)
-        : null;
+      const advice = this.options.coach ? G.Coach.advise(this.game, player, card) : null;
 
       const result = this.game.playCard(0, cardId);
       if (!result.ok) {
@@ -938,9 +997,8 @@
       this.renderer.render(this.game);
       this.advance();
     }
-
   }
 
   G.UI = UI;
   G.UI.TIMING = TIMING;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

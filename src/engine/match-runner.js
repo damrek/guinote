@@ -13,7 +13,7 @@
     play: "play",
     exchange: "exchange",
     declare: "declare",
-    closeTrick: "closeTrick"
+    closeTrick: "closeTrick",
   };
 
   /** Seats a present human controls; every other seat is played automatically. */
@@ -21,9 +21,7 @@
     if (options && options.activeSeats != null) {
       return new Set(options.activeSeats);
     }
-    return new Set(
-      game.players.filter((player) => player.isHuman).map((player) => player.id)
-    );
+    return new Set(game.players.filter((player) => player.isHuman).map((player) => player.id));
   }
 
   /** Lowest seat id matching `wanted`, or null. */
@@ -89,9 +87,10 @@
   function playStep(game, step, options) {
     const player = game.players[step.seat];
     if (!player) return { ok: false, error: "Ese asiento no existe." };
-    const decide = typeof options.decider === "function"
-      ? options.decider
-      : (currentGame, currentPlayer) => currentGame.ai.choose(currentPlayer);
+    const decide =
+      typeof options.decider === "function"
+        ? options.decider
+        : (currentGame, currentPlayer) => currentGame.ai.choose(currentPlayer);
     const card = decide(game, player);
     if (!card) return { ok: false, error: "El jugador automático no eligió carta." };
     const result = game.playCard(player.id, card.id);
@@ -104,7 +103,7 @@
     const winner = game.trickWinner && game.players[game.trickWinner.playerId];
     if (!winner) return { ok: false, error: "No hay baza que cerrar." };
     const result = game.autoExchangeSeven(winner.team, {
-      skipSeats: Array.from(activeSeatsOf(game, options))
+      skipSeats: Array.from(activeSeatsOf(game, options)),
     });
     return result
       ? { ok: true, action: ACTIONS.exchange, seat: result.playerId, result }
@@ -115,7 +114,7 @@
     const team = game.lastTrickTeam;
     if (team == null) return { ok: false, error: "No hay cante pendiente." };
     const result = game.autoDeclareTeam(team, {
-      skipSeats: Array.from(activeSeatsOf(game, options))
+      skipSeats: Array.from(activeSeatsOf(game, options)),
     });
     return result
       ? { ok: true, action: ACTIONS.declare, seat: result.playerId, result }
@@ -139,9 +138,7 @@
       return { ok: false, error: "No hay paso que aplicar." };
     }
     const current = nextStep(game, options);
-    if (current.kind !== "auto" ||
-      current.action !== step.action ||
-      current.seat !== step.seat) {
+    if (current.kind !== "auto" || current.action !== step.action || current.seat !== step.seat) {
       return { ok: false, changed: true, error: "El estado de la partida ha cambiado." };
     }
 
@@ -153,4 +150,4 @@
   }
 
   G.MatchRunner = { nextStep, applyStep };
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

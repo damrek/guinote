@@ -1,8 +1,9 @@
 # Commands
 
 Package manager: **npm** (no wrapper). `ws` is the runtime dependency of the online
-server only; `eslint`, `@eslint/js` and `globals` are dev-only and never reach the browser
-or the server. No formatter and no build step. Don't add more tooling unless asked.
+server only; dev-only tooling never reaches the browser or the server. `oxfmt` formats
+the JS/TS sources (`npm run fmt`; CI runs `npm run fmt:check`); `css/`, `*.html` and
+`*.md` are hand-crafted and outside its scope. Don't add more tooling unless asked.
 
 ## Run
 

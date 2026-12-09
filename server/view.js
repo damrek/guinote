@@ -14,7 +14,9 @@ const SEATS = ["bottom", "left", "top", "right"];
 /** Swaps "Nosotros" and "Rivales" in the log texts. */
 function swapTeamsInText(text, swap) {
   if (!swap || typeof text !== "string") return text;
-  return text.replace(/Nosotros|Rivales/g, (word) => (word === "Nosotros" ? "Rivales" : "Nosotros"));
+  return text.replace(/Nosotros|Rivales/g, (word) =>
+    word === "Nosotros" ? "Rivales" : "Nosotros",
+  );
 }
 
 /**
@@ -22,9 +24,9 @@ function swapTeamsInText(text, swap) {
  * Returns a plain object, ready for `Game.fromView` in the browser.
  */
 function buildView(game, viewerId) {
-  const map = (id) => (id == null ? null : ((id - viewerId + 4) % 4));
+  const map = (id) => (id == null ? null : (id - viewerId + 4) % 4);
   const swap = viewerId % 2 === 1;
-  const team = (value) => (value == null ? null : (swap ? 1 - value : value));
+  const team = (value) => (value == null ? null : swap ? 1 - value : value);
   const pair = (values) => {
     const left = Array.isArray(values) ? values.slice() : [0, 0];
     return swap ? [left[1] || 0, left[0] || 0] : left;
@@ -37,23 +39,25 @@ function buildView(game, viewerId) {
     return value;
   };
 
-  const players = game.players.map((player) => {
-    const id = map(player.id);
-    const isViewer = id === 0;
-    return {
-      id,
-      name: player.name,
-      initial: player.initial,
-      seat: SEATS[id],
-      team: team(player.team),
-      isHuman: isViewer,
-      partnerId: 2,
-      aiLevel: player.aiLevel,
-      voids: Array.from(player.voids),
-      handCount: player.hand.length,
-      hand: isViewer ? player.hand.map((entry) => entry.id) : []
-    };
-  }).sort((a, b) => a.id - b.id);
+  const players = game.players
+    .map((player) => {
+      const id = map(player.id);
+      const isViewer = id === 0;
+      return {
+        id,
+        name: player.name,
+        initial: player.initial,
+        seat: SEATS[id],
+        team: team(player.team),
+        isHuman: isViewer,
+        partnerId: 2,
+        aiLevel: player.aiLevel,
+        voids: Array.from(player.voids),
+        handCount: player.hand.length,
+        hand: isViewer ? player.hand.map((entry) => entry.id) : [],
+      };
+    })
+    .sort((a, b) => a.id - b.id);
 
   return {
     v: 1,
@@ -72,15 +76,15 @@ function buildView(game, viewerId) {
     exchangeDone: game.exchangeDone,
     sungCantes: swap
       ? [
-        (game.declaredCalls[1] || []).map((call) => call.points),
-        (game.declaredCalls[0] || []).map((call) => call.points)
-      ]
+          (game.declaredCalls[1] || []).map((call) => call.points),
+          (game.declaredCalls[0] || []).map((call) => call.points),
+        ]
       : game.declaredCalls.map((list) => list.map((call) => call.points)),
     sungCanteSuits: swap
       ? [
-        (game.declaredCalls[1] || []).map((call) => call.suit),
-        (game.declaredCalls[0] || []).map((call) => call.suit)
-      ]
+          (game.declaredCalls[1] || []).map((call) => call.suit),
+          (game.declaredCalls[0] || []).map((call) => call.suit),
+        ]
       : game.declaredCalls.map((list) => list.map((call) => call.suit)),
     matchOver: game.matchOver,
     phase: game.phase,
@@ -99,10 +103,10 @@ function buildView(game, viewerId) {
     lastTrickTeam: team(game.lastTrickTeam),
     lastPlay: game.lastPlay
       ? {
-        playerId: map(game.lastPlay.playerId),
-        card: game.lastPlay.card.id,
-        seq: game.lastPlay.seq
-      }
+          playerId: map(game.lastPlay.playerId),
+          card: game.lastPlay.card.id,
+          seq: game.lastPlay.seq,
+        }
       : null,
     playSeq: game.playSeq,
     log: game.log.map((entry) => ({
@@ -110,21 +114,23 @@ function buildView(game, viewerId) {
       hand: entry.hand,
       trick: entry.trick,
       text: swapTeamsInText(entry.text, swap),
-      tone: tone(entry.tone)
+      tone: tone(entry.tone),
     })),
     logSeq: game.logSeq,
-    lastHand: game.lastHand ? {
-      handNumber: game.lastHand.handNumber,
-      points: pair(game.lastHand.points),
-      cantePoints: pair(game.lastHand.declarationPoints),
-      winnerTeam: team(game.lastHand.winnerTeam),
-      tie: game.lastHand.tie,
-      matchOver: game.lastHand.matchOver,
-      stones: pair(game.lastHand.stones),
-      handsWon: pair(game.lastHand.handsWon),
-      totalPoints: pair(game.lastHand.totalPoints),
-      target: game.lastHand.target
-    } : null,
+    lastHand: game.lastHand
+      ? {
+          handNumber: game.lastHand.handNumber,
+          points: pair(game.lastHand.points),
+          cantePoints: pair(game.lastHand.declarationPoints),
+          winnerTeam: team(game.lastHand.winnerTeam),
+          tie: game.lastHand.tie,
+          matchOver: game.lastHand.matchOver,
+          stones: pair(game.lastHand.stones),
+          handsWon: pair(game.lastHand.handsWon),
+          totalPoints: pair(game.lastHand.totalPoints),
+          target: game.lastHand.target,
+        }
+      : null,
     history: game.history.map((entry) => ({
       number: entry.number,
       plays: entry.plays.map((play) => ({ playerId: map(play.playerId), card: play.card.id })),
@@ -135,9 +141,9 @@ function buildView(game, viewerId) {
       last: entry.last,
       draws: entry.draws
         .filter((draw) => draw.public)
-        .map((draw) => ({ playerId: map(draw.playerId), card: draw.card.id, public: true }))
+        .map((draw) => ({ playerId: map(draw.playerId), card: draw.card.id, public: true })),
     })),
-    players
+    players,
   };
 }
 

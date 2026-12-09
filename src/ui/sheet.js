@@ -62,6 +62,6 @@
     init: initSheet,
     select: selectSheetPane,
     current: currentSheetPane,
-    default: defaultSheetPane
+    default: defaultSheetPane,
   };
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

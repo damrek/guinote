@@ -70,7 +70,7 @@
         startButton: byId("lobbyStartBtn"),
         leave: byId("lobbyLeave"),
         hint: byId("lobbyHint"),
-        empty: byId("lobbyEmpty")
+        empty: byId("lobbyEmpty"),
       };
 
       this.bind();
@@ -112,7 +112,8 @@
         this.el.targetInput.addEventListener("change", () => this.setTarget());
       }
       if (this.el.ready) this.el.ready.addEventListener("click", () => this.toggleReady());
-      if (this.el.startButton) this.el.startButton.addEventListener("click", () => this.startMatch());
+      if (this.el.startButton)
+        this.el.startButton.addEventListener("click", () => this.startMatch());
       if (this.el.leave) this.el.leave.addEventListener("click", () => this.leave());
       if (this.el.form) {
         this.el.form.addEventListener("submit", (event) => {
@@ -189,8 +190,7 @@
     connect(code, auto) {
       this.code = String(code || "").toUpperCase();
       this.autojoin = !!auto;
-      if (this.net && this.net.available() && this.net.socket &&
-        this.net.socket.readyState === 1) {
+      if (this.net && this.net.available() && this.net.socket && this.net.socket.readyState === 1) {
         this.onOpen();
         return;
       }
@@ -199,7 +199,7 @@
         open: () => this.onOpen(),
         message: (message) => this.onMessage(message),
         close: () => this.onClose(),
-        giveup: () => this.onGiveUp()
+        giveup: () => this.onGiveUp(),
       });
       if (!this.net.available()) {
         this.renderOffline();
@@ -212,7 +212,12 @@
       this.app.setOnlineConnection(true);
       if (this.pendingCreate) {
         this.pendingCreate = false;
-        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue(), variant: this.variantValue() });
+        this.net.send({
+          t: "create",
+          nick: this.nickValue(),
+          matchTarget: this.stonesValue(),
+          variant: this.variantValue(),
+        });
         return;
       }
       this.hello();
@@ -226,7 +231,7 @@
         t: "hello",
         code: this.code,
         token,
-        nick: this.nickValue()
+        nick: this.nickValue(),
       });
     }
 
@@ -258,7 +263,12 @@
       const ready = !!(this.net && this.net.socket && this.net.socket.readyState === 1);
       this.pendingCreate = !ready;
       if (ready) {
-        this.net.send({ t: "create", nick: this.nickValue(), matchTarget: this.stonesValue(), variant: this.variantValue() });
+        this.net.send({
+          t: "create",
+          nick: this.nickValue(),
+          matchTarget: this.stonesValue(),
+          variant: this.variantValue(),
+        });
         return;
       }
       if (!this.net || !this.net.available()) this.connect("", false);
@@ -311,9 +321,7 @@
         case "state":
           this.hide();
           if (this.room) {
-            this.room.status = message.view.matchOver
-              ? "finished"
-              : "playing";
+            this.room.status = message.view.matchOver ? "finished" : "playing";
           }
           this.app.onOnlineState(message.view);
           break;
@@ -354,7 +362,7 @@
         "Sin conexión",
         "El servidor no responde. Abre «Online» para volver a intentarlo.",
         "warn",
-        4000
+        4000,
       );
     }
 
@@ -367,11 +375,12 @@
 
       if (this.el.codeLabel) this.el.codeLabel.textContent = room.code;
       if (this.el.status) {
-        this.el.status.textContent = room.status === "waiting"
-          ? "Sala abierta · " + room.seats.filter((seat) => !seat.free).length + " de 4"
-          : room.status === "finished"
-            ? "Partida terminada"
-            : "En partida";
+        this.el.status.textContent =
+          room.status === "waiting"
+            ? "Sala abierta · " + room.seats.filter((seat) => !seat.free).length + " de 4"
+            : room.status === "finished"
+              ? "Partida terminada"
+              : "En partida";
       }
       if (this.el.start) this.el.start.hidden = true;
       if (this.el.room) this.el.room.hidden = false;
@@ -388,32 +397,59 @@
       }
 
       if (this.el.seats) {
-        this.el.seats.innerHTML = room.seats.map((seat) => {
-          const tags = [];
-          if (seat.seat === this.seat) tags.push('<span class="lobby-tag you">Tú</span>');
-          if (seat.isHost) tags.push('<span class="lobby-tag host">Anfitrión</span>');
-          if (seat.free) tags.push('<span class="lobby-tag ai">IA</span>');
-          else if (seat.ready) tags.push('<span class="lobby-tag ready">Listo</span>');
-          if (!seat.free && !seat.connected) tags.push('<span class="lobby-tag off">Sin conexión</span>');
+        this.el.seats.innerHTML = room.seats
+          .map((seat) => {
+            const tags = [];
+            if (seat.seat === this.seat) tags.push('<span class="lobby-tag you">Tú</span>');
+            if (seat.isHost) tags.push('<span class="lobby-tag host">Anfitrión</span>');
+            if (seat.free) tags.push('<span class="lobby-tag ai">IA</span>');
+            else if (seat.ready) tags.push('<span class="lobby-tag ready">Listo</span>');
+            if (!seat.free && !seat.connected)
+              tags.push('<span class="lobby-tag off">Sin conexión</span>');
 
-          let action = "";
-          if (room.status === "waiting" && seat.free && seat.seat !== this.seat) {
-            action = '<button class="tiny-link" type="button" data-sit="' + seat.seat + '">Sentarme</button>';
-          }
-          const canKick = room.status === "waiting" && !seat.free &&
-            seat.seat !== this.seat && room.you === room.hostSeat;
-          if (canKick) {
-            action += '<button class="tiny-link" type="button" data-kick="' + seat.seat + '">Expulsar</button>';
-          }
+            let action = "";
+            if (room.status === "waiting" && seat.free && seat.seat !== this.seat) {
+              action =
+                '<button class="tiny-link" type="button" data-sit="' +
+                seat.seat +
+                '">Sentarme</button>';
+            }
+            const canKick =
+              room.status === "waiting" &&
+              !seat.free &&
+              seat.seat !== this.seat &&
+              room.you === room.hostSeat;
+            if (canKick) {
+              action +=
+                '<button class="tiny-link" type="button" data-kick="' +
+                seat.seat +
+                '">Expulsar</button>';
+            }
 
-          return '<li class="lobby-seat' + (seat.seat === this.seat ? " me" : "") +
-            '" data-team="' + seat.team + '">' +
-            '<span class="lobby-where">' + seat.label + " · Pareja " + (seat.team === 0 ? "A" : "B") + "</span>" +
-            '<span class="lobby-nick">' + escapeHtml(seat.free ? "Asiento libre" : seat.nick) + "</span>" +
-            '<span class="lobby-tags">' + tags.join("") + "</span>" +
-            '<span class="lobby-actions">' + action + "</span>" +
-            "</li>";
-        }).join("");
+            return (
+              '<li class="lobby-seat' +
+              (seat.seat === this.seat ? " me" : "") +
+              '" data-team="' +
+              seat.team +
+              '">' +
+              '<span class="lobby-where">' +
+              seat.label +
+              " · Pareja " +
+              (seat.team === 0 ? "A" : "B") +
+              "</span>" +
+              '<span class="lobby-nick">' +
+              escapeHtml(seat.free ? "Asiento libre" : seat.nick) +
+              "</span>" +
+              '<span class="lobby-tags">' +
+              tags.join("") +
+              "</span>" +
+              '<span class="lobby-actions">' +
+              action +
+              "</span>" +
+              "</li>"
+            );
+          })
+          .join("");
       }
 
       const ready = !!(mine && mine.ready);
@@ -426,9 +462,7 @@
       if (this.el.startButton) {
         this.el.startButton.hidden = !(room.status === "waiting" && room.you === room.hostSeat);
       }
-      this.app.lobbyStatus(
-        room.status === "waiting" ? "Sala " + room.code : "En partida"
-      );
+      this.app.lobbyStatus(room.status === "waiting" ? "Sala " + room.code : "En partida");
     }
 
     appendChat(entry) {
@@ -437,7 +471,12 @@
       if (empty) empty.remove();
       const line = document.createElement("p");
       line.className = "lobby-line";
-      line.innerHTML = '<b data-seat="' + entry.seat + '">' + escapeHtml(entry.nick) + "</b> " +
+      line.innerHTML =
+        '<b data-seat="' +
+        entry.seat +
+        '">' +
+        escapeHtml(entry.nick) +
+        "</b> " +
         escapeHtml(entry.text);
       this.el.log.appendChild(line);
       this.el.log.scrollTop = this.el.log.scrollHeight;
@@ -448,7 +487,9 @@
       const url = location.origin + this.room.link;
       const done = () => this.app.notify("Enlace copiado", url, "us", 2200);
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done, () => this.app.notify("Enlace", url, "us", 4000));
+        navigator.clipboard
+          .writeText(url)
+          .then(done, () => this.app.notify("Enlace", url, "us", 4000));
       } else {
         this.app.notify("Enlace de la sala", url, "us", 4200);
       }
@@ -505,4 +546,4 @@
   }
 
   G.Lobby = Lobby;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

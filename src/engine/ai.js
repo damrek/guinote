@@ -85,7 +85,7 @@
       if (step.kind !== "auto") break;
       const applied = G.MatchRunner.applyStep(game, step, {
         activeSeats: [],
-        decider: fastPolicy
+        decider: fastPolicy,
       });
       if (!applied.ok) break;
     }
@@ -270,7 +270,7 @@
         myStones: g.stones[player.team],
         oppStones: g.stones[1 - player.team],
         myPoints: g.handPoints[player.team],
-        oppPoints: g.handPoints[1 - player.team]
+        oppPoints: g.handPoints[1 - player.team],
       };
     }
 
@@ -330,9 +330,7 @@
       // In the free phase everyone may play any card.
       if (!ctx.stockExhausted) {
         return unseen.filter(
-          (card) =>
-            !opp.voids.has(card.suit) &&
-            Rules.beats(card, bestCard, ledSuit, trumpSuit)
+          (card) => !opp.voids.has(card.suit) && Rules.beats(card, bestCard, ledSuit, trumpSuit),
         ).length;
       }
 
@@ -341,29 +339,23 @@
       if (bestIsTrump) {
         if (ledSuit === trumpSuit) {
           if (opp.voids.has(trumpSuit)) return 0;
-          return unseen.filter(
-            (card) => card.suit === trumpSuit && card.power > bestCard.power
-          ).length;
+          return unseen.filter((card) => card.suit === trumpSuit && card.power > bestCard.power)
+            .length;
         }
         // Trump over a led suit that is not trump: only someone without the
         // led suit can beat it (and truly void in it).
         if (!opp.voids.has(ledSuit)) return 0;
-        return unseen.filter(
-          (card) => card.suit === trumpSuit && card.power > bestCard.power
-        ).length;
+        return unseen.filter((card) => card.suit === trumpSuit && card.power > bestCard.power)
+          .length;
       }
 
       if (opp.voids.has(ledSuit)) {
         return unseen.filter(
-          (card) =>
-            card.suit === trumpSuit &&
-            Rules.beats(card, bestCard, ledSuit, trumpSuit)
+          (card) => card.suit === trumpSuit && Rules.beats(card, bestCard, ledSuit, trumpSuit),
         ).length;
       }
 
-      return unseen.filter(
-        (card) => card.suit === ledSuit && card.power > bestCard.power
-      ).length;
+      return unseen.filter((card) => card.suit === ledSuit && card.power > bestCard.power).length;
     }
 
     isSuitBoss(card, ctx) {
@@ -381,11 +373,7 @@
       const p = ctx.player;
       const trump = g.trumpSuit;
       const isTrump = card.suit === trump;
-      const threat = this.threatAgainst(
-        { playerId: p.id, card },
-        ctx,
-        true
-      );
+      const threat = this.threatAgainst({ playerId: p.id, card }, ctx, true);
       const safety = 1 - threat;
       const boss = this.isSuitBoss(card, ctx);
       const suitCount = p.hand.filter((c) => c.suit === card.suit).length;
@@ -399,10 +387,10 @@
           score -= 1.05;
           if (trumpsInHand >= 4 && card.power <= 3) score += 0.25;
         } else {
-          score += (9 - card.power) * 0.11;                  // low cards first
-          score += (5 - Math.min(5, suitCount)) * 0.16;      // short suits
+          score += (9 - card.power) * 0.11; // low cards first
+          score += (5 - Math.min(5, suitCount)) * 0.16; // short suits
           score += card.value === 0 ? 0.22 : -0.06 * card.value;
-          if (boss && card.power >= 8) score += 0.45;        // Ace/Three of the suit
+          if (boss && card.power >= 8) score += 0.45; // Ace/Three of the suit
         }
         score += safety * 0.45;
         if (ctx.isLastTrick) score += safety * 3.6 + card.value * 0.08;
@@ -537,11 +525,9 @@
     }
 
     evaluate(card, ctx) {
-      return ctx.trick.length === 0
-        ? this.evaluateLead(card, ctx)
-        : this.evaluateFollow(card, ctx);
+      return ctx.trick.length === 0 ? this.evaluateLead(card, ctx) : this.evaluateFollow(card, ctx);
     }
   }
 
   G.AI = AI;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

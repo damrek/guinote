@@ -30,7 +30,7 @@ const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
 const RATE_LIMITS = {
   chat: { windowMs: 10 * 1000, max: 10 },
   create: { windowMs: 60 * 1000, max: 5 },
-  join: { windowMs: 60 * 1000, max: 30 }
+  join: { windowMs: 60 * 1000, max: 30 },
 };
 const MAX_RATE_KEYS = 4096;
 const HEARTBEAT_MS = 30 * 1000;
@@ -47,7 +47,7 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".ttf": "font/ttf",
-  ".woff2": "font/woff2"
+  ".woff2": "font/woff2",
 };
 
 /* Only what the game needs is published; never server/, tests/ or .git. */
@@ -73,7 +73,7 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
-  "frame-ancestors 'none'"
+  "frame-ancestors 'none'",
 ].join("; ");
 
 /* Applied to every static response, including 304 and errors. */
@@ -85,7 +85,7 @@ function securityHeaders() {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY"
+    "X-Frame-Options": "DENY",
   };
 }
 
@@ -151,7 +151,7 @@ function serveStatic(req, res) {
   }
   if (pathname === "/") pathname = "/index.html";
   const full = resolvePublic(pathname);
-  if (!full || (!full.startsWith(ROOT + path.sep))) {
+  if (!full || !full.startsWith(ROOT + path.sep)) {
     notFound(res);
     return;
   }
@@ -166,8 +166,8 @@ function serveStatic(req, res) {
     const headers = {
       "Content-Type": MIME[ext] || "application/octet-stream",
       "Cache-Control": pathname.startsWith("/assets/") ? ASSET_CACHE : TEXT_CACHE,
-      "ETag": etag,
-      "Last-Modified": stat.mtime.toUTCString()
+      ETag: etag,
+      "Last-Modified": stat.mtime.toUTCString(),
     };
     if (compressible) headers.Vary = "Accept-Encoding";
     if (notModified(req, etag, stat.mtimeMs)) {
@@ -205,7 +205,9 @@ function createLogger(level = process.env.LOG_LEVEL) {
   return (name, event, fields) => {
     const weight = LOG_LEVELS[name] || LOG_LEVELS.info;
     if (weight < threshold) return;
-    const line = JSON.stringify(Object.assign({ at: new Date().toISOString(), level: name, event }, fields));
+    const line = JSON.stringify(
+      Object.assign({ at: new Date().toISOString(), level: name, event }, fields),
+    );
     (weight >= LOG_LEVELS.warn ? process.stderr : process.stdout).write(line + "\n");
   };
 }
@@ -245,7 +247,7 @@ function createRateGuard(limits = {}, maxKeys = MAX_RATE_KEYS) {
           hits.delete(key);
         }
       }
-    }
+    },
   };
   return guard;
 }
@@ -285,12 +287,14 @@ function originAllowed(req, allowed) {
 function createServer(options = {}) {
   const G = options.engine || loadEngine();
   const log = options.logger || createLogger();
-  const registry = options.registry || new RoomRegistry({
-    G,
-    afkMs: options.afkMs,
-    maxRooms: options.maxRooms,
-    log: (name, event, fields) => log(name, event, fields)
-  });
+  const registry =
+    options.registry ||
+    new RoomRegistry({
+      G,
+      afkMs: options.afkMs,
+      maxRooms: options.maxRooms,
+      log: (name, event, fields) => log(name, event, fields),
+    });
   const allowedOrigins = allowedOriginsOf(options);
   const rate = createRateGuard(options.limits);
   const heartbeatMs = options.heartbeatMs || HEARTBEAT_MS;
@@ -306,10 +310,10 @@ function createServer(options = {}) {
       if (originAllowed(info.req, allowedOrigins)) return true;
       log("warn", "ws.origin_rejected", {
         origin: info.req.headers.origin,
-        host: info.req.headers.host
+        host: info.req.headers.host,
       });
       return false;
-    }
+    },
   });
 
   const sweeper = setInterval(() => registry.sweep(), 60 * 1000);
@@ -342,7 +346,7 @@ function createServer(options = {}) {
       log,
       perIp,
       maxPerIp,
-      nextId: () => ++connections
+      nextId: () => ++connections,
     });
   });
 
@@ -377,7 +381,7 @@ function createServer(options = {}) {
           }
         }
       });
-    }
+    },
   };
 }
 

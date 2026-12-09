@@ -21,4 +21,4 @@
 
   G.byId = byId;
   G.escapeHtml = escapeHtml;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

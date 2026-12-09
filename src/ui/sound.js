@@ -91,7 +91,8 @@
         osc.frequency.setValueAtTime(options.freq, start);
         if (options.glideTo) {
           osc.frequency.exponentialRampToValueAtTime(
-            options.glideTo, start + (options.glideTime || options.dur)
+            options.glideTo,
+            start + (options.glideTime || options.dur),
           );
         }
         gain.gain.setValueAtTime(0.0001, start);
@@ -111,9 +112,7 @@
       const ctx = this.ensure();
       if (!ctx || !this.master) return;
       if (!this.noise) {
-        this.noise = ctx.createBuffer(
-          1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate
-        );
+        this.noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate);
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       }
@@ -128,9 +127,7 @@
         filter.Q.value = options.q === undefined ? 1 : options.q;
         const gain = ctx.createGain();
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(
-          LEVEL * rel, start + (options.attack || 0.004)
-        );
+        gain.gain.exponentialRampToValueAtTime(LEVEL * rel, start + (options.attack || 0.004));
         gain.gain.exponentialRampToValueAtTime(0.0001, start + options.dur);
         src.connect(filter);
         filter.connect(gain);
@@ -206,7 +203,12 @@
         /* The deck is empty and the arrastre begins: a low swell, two knocks. */
         case "arrastre":
           this.tone({
-            freq: 98, dur: 0.5, type: "sawtooth", rel: 0.3, glideTo: 82, glideTime: 0.5
+            freq: 98,
+            dur: 0.5,
+            type: "sawtooth",
+            rel: 0.3,
+            glideTo: 82,
+            glideTime: 0.5,
           });
           this.burst({ dur: 0.06, rel: 0.5, band: 320, q: 2, delay: 0.08 });
           this.burst({ dur: 0.06, rel: 0.5, band: 320, q: 2, delay: 0.2 });
@@ -231,4 +233,4 @@
   }
 
   G.Sound = Sound;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

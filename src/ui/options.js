@@ -13,12 +13,17 @@
 
   const FONT_SIZES = { small: "pequena", normal: "normal", large: "grande", huge: "muy-grande" };
   const CARD_SIZES = { normal: "normal", large: "grande", huge: "muy-grande" };
-  const ANIMATION_SPEEDS = { slow: "lenta", normal: "normal", fast: "rapida", veryFast: "muy-rapida" };
+  const ANIMATION_SPEEDS = {
+    slow: "lenta",
+    normal: "normal",
+    fast: "rapida",
+    veryFast: "muy-rapida",
+  };
   const ANIMATION_TIME = {
     [ANIMATION_SPEEDS.slow]: 1.4,
     [ANIMATION_SPEEDS.normal]: 1,
     [ANIMATION_SPEEDS.fast]: 0.7,
-    [ANIMATION_SPEEDS.veryFast]: 0.45
+    [ANIMATION_SPEEDS.veryFast]: 0.45,
   };
   const AI_LEVELS = { easy: "facil", normal: "normal", expert: "experto" };
   const VARIANTS = G.Game.VARIANTS;
@@ -30,7 +35,7 @@
     cardSize: CARD_SIZES,
     animationSpeed: ANIMATION_SPEEDS,
     aiLevel: AI_LEVELS,
-    variant: VARIANTS
+    variant: VARIANTS,
   };
 
   /** Is `value` one of the frozen strings accepted for that option? */
@@ -60,7 +65,7 @@
       sound: false,
       soundVolume: DEFAULT_VOLUME,
       coach: false,
-      seed: null
+      seed: null,
     };
   }
 
@@ -87,8 +92,11 @@
         options.handOrder = saved.handOrder;
       }
       if (typeof saved.sound === "boolean") options.sound = saved.sound;
-      if (Number.isInteger(saved.soundVolume) &&
-        saved.soundVolume >= 0 && saved.soundVolume <= 100) {
+      if (
+        Number.isInteger(saved.soundVolume) &&
+        saved.soundVolume >= 0 &&
+        saved.soundVolume <= 100
+      ) {
         options.soundVolume = saved.soundVolume;
       }
       if (typeof saved.coach === "boolean") options.coach = saved.coach;
@@ -124,6 +132,6 @@
     read,
     save,
     applyDocument,
-    animationTime
+    animationTime,
   };
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

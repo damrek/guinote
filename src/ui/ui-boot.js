@@ -19,4 +19,4 @@
   } else {
     boot();
   }
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

@@ -47,4 +47,4 @@
 
   G.Scoring = Scoring;
   G.Scoring.LAST_TRICK_BONUS = LAST_TRICK_BONUS;
-})(window.Guinote = window.Guinote || {});
+})((window.Guinote = window.Guinote || {}));

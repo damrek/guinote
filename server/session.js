@@ -51,7 +51,7 @@ function attachSession(options) {
     id: nextId(),
     room: null,
     seat: null,
-    ip
+    ip,
   };
   /* Adapter: rooms speak in objects and here they are serialized to JSON. */
   const link = {
@@ -62,7 +62,7 @@ function attachSession(options) {
       } catch (error) {
         /* already closed */
       }
-    }
+    },
   };
   session.link = link;
 
@@ -77,7 +77,7 @@ function attachSession(options) {
       seat,
       token,
       rejoined: !!rejoined,
-      link: "/?sala=" + room.code
+      link: "/?sala=" + room.code,
     });
     if (room.status === "waiting") sendJson(ws, { t: "room", room: room.snapshot(seat) });
     else sendJson(ws, { t: "state", view: room.viewFor(seat) });
@@ -115,7 +115,12 @@ function attachSession(options) {
         fail("Demasiados intentos de entrada. Espera un minuto.");
         return;
       }
-      const joined = registry.join({ code: msg.code, token: msg.token, nick: msg.nick, socket: link });
+      const joined = registry.join({
+        code: msg.code,
+        token: msg.token,
+        nick: msg.nick,
+        socket: link,
+      });
       if (!joined.ok) {
         fail(joined.error);
         return;
@@ -123,7 +128,7 @@ function attachSession(options) {
       log("info", "room.join", {
         code: joined.room.code,
         seat: joined.seat,
-        rejoined: !!joined.rejoined
+        rejoined: !!joined.rejoined,
       });
       enter(joined.room, joined.seat, joined.token, joined.rejoined);
       return;
@@ -138,9 +143,15 @@ function attachSession(options) {
 
     let result;
     switch (msg.t) {
-      case "sit": result = room.sit(seat, Number(msg.seat)); break;
-      case "ready": result = room.setReady(seat, msg.value); break;
-      case "nick": result = room.setNick(seat, msg.name); break;
+      case "sit":
+        result = room.sit(seat, Number(msg.seat));
+        break;
+      case "ready":
+        result = room.setReady(seat, msg.value);
+        break;
+      case "nick":
+        result = room.setNick(seat, msg.name);
+        break;
       case "chat":
         if (!rate.allow("chat", "socket:" + session.id)) {
           log("warn", "rate.limited", { limit: "chat", room: room.code, seat });
@@ -149,16 +160,36 @@ function attachSession(options) {
         }
         result = room.chatMessage(seat, msg.text);
         break;
-      case "start": result = room.start(seat); break;
-      case "kick": result = room.kick(seat, Number(msg.seat)); break;
-      case "play": result = room.play(seat, msg.card); break;
-      case "declare": result = room.declare(seat, msg.points, msg.suit); break;
-      case "exchange": result = room.exchange(seat); break;
-      case "passExchange": result = room.passExchange(seat); break;
-      case "passCante": result = room.passCante(seat); break;
-      case "nextHand": result = room.nextHand(seat); break;
-      case "newMatch": result = room.newMatch(seat); break;
-      case "config": result = room.setConfig(seat, msg.matchTarget); break;
+      case "start":
+        result = room.start(seat);
+        break;
+      case "kick":
+        result = room.kick(seat, Number(msg.seat));
+        break;
+      case "play":
+        result = room.play(seat, msg.card);
+        break;
+      case "declare":
+        result = room.declare(seat, msg.points, msg.suit);
+        break;
+      case "exchange":
+        result = room.exchange(seat);
+        break;
+      case "passExchange":
+        result = room.passExchange(seat);
+        break;
+      case "passCante":
+        result = room.passCante(seat);
+        break;
+      case "nextHand":
+        result = room.nextHand(seat);
+        break;
+      case "newMatch":
+        result = room.newMatch(seat);
+        break;
+      case "config":
+        result = room.setConfig(seat, msg.matchTarget);
+        break;
       case "ping":
         sendJson(ws, { t: "pong" });
         return;
@@ -186,7 +217,7 @@ function attachSession(options) {
         type: msg.t,
         room: session.room ? session.room.code : null,
         seat: session.seat,
-        message: error && error.message
+        message: error && error.message,
       });
       fail("Error interno.");
     }
@@ -201,7 +232,7 @@ function attachSession(options) {
       log("error", "room.leave_failed", {
         room: session.room.code,
         seat: session.seat,
-        message: error && error.message
+        message: error && error.message,
       });
     }
   });
