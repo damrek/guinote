@@ -94,8 +94,8 @@ src/ui/renderer-panels.ts    Panel lateral, historial, registro y entrenador
 src/ui/renderer-overlays.ts  Diálogos, pantalla de resultado y avisos
 src/ui/sound.ts       Sonidos sintetizados con WebAudio
 src/ui/ui.ts          Eventos, turnos, pausas y flujo de partida
-src/net/net.js        Transporte WebSocket del modo online
-src/net/lobby.js      Sala de espera: asientos, listo, chat y enlaces
+src/net/net.ts        Transporte WebSocket del modo online
+src/net/lobby.ts      Sala de espera: asientos, listo, chat y enlaces
 server.js             Servidor HTTP estático y WebSocket de las salas
 server/rooms.js       Salas, asientos, reconexión y partida autoritativa
 server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)

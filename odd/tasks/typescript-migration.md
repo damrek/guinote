@@ -43,7 +43,7 @@ T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules
 T5 | S1,S2,S4 | delegated (context backstop) | engine to .ts: ai, game | done (hash lands in the next unit's doc update) — emit diff vs shipped dist: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint clean, fmt:check clean
 T6 | S1,S2,S4 | delegated (backstop) | engine to .ts: match-runner, coach + bench diff vs baseline | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint + fmt:check clean; engine 7/7 .ts
 T7 | S1,S2,S4 | delegated (backstop) | src/shared + src/ui to .ts | done (hash lands in the next unit's doc update) — 13 files, emit diffs comment-only; tests/layout.js source filter → .ts; test:ui milestone 40 green; bench identical; lint/fmt/test/server green; guinote.d.ts +~500 lines (interface-layer ambients + Lobby forward-declared for T8)
-T8 | S1,S2,S4 | inline | src/net to .ts | pending
+T8 | S1,S2,S4 | delegated (backstop) | src/net to .ts | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench identical; Net ambient added (NetHandlers as METHOD declarations → bivariance), Lobby forward refined (LobbyRoom.you/hostSeat nullable, source-proven); test/server/lint/fmt green
 T9 | S1,S2,S4 | inline | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | pending
 T10 | S1,S4 | inline | tests to .ts | pending
 T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
@@ -158,3 +158,15 @@ L18. T7 (delegated): shared/dom + the 12 ui modules typed; the S4 "after UI migr
      lobby.js touches G.Net; ui.js consumes G.Lobby) — T8 refines it like T6 did
      MatchRunner. guinote.d.ts first 639 lines byte-identical to HEAD (additive section
      only).
+L19. T8 (delegated): net.ts + lobby.ts typed; the whole of src/ is now TypeScript.
+     Load-bearing pattern: NetHandlers declares its handlers as METHOD declarations
+     (`message?(payload: unknown): void`) so handler params stay bivariant under
+     strictFunctionTypes and the lobby annotates its arrows cast-free — a property/
+     index-signature shape would be contravariant and reject them. The T7 Lobby forward
+     declaration was wrong on two counts (LobbyRoom.you and hostSeat() are number | null;
+     status mutates) — refined against source. saveRoomToken's delete-path cast is
+     behavior-provable, not value-provable (code can be null there; the erased cast keeps
+     JS's null→"null" coercion byte-identical and delete-tokens["null"] is a no-op on a
+     well-formed store). ServerMessage models only the six t's the lobby acts on; "pong"
+     stays typed-out with the runtime default-break. @types/node + @types/ws already in
+     devDependencies (T9 needs no install). Bench identical; all gates green.

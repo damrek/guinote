@@ -1,16 +1,16 @@
 /* ==========================================================================
-   lobby.js · Waiting room: create or join, seats, ready and chat
+   lobby.ts · Waiting room: create or join, seats, ready and chat
    ==========================================================================
    It talks to `Net` and to the UI: when a match state arrives it hands it to
    `app.onOnlineState`, and when the room changes it repaints the seat list.
    Reconnection tokens live in localStorage keyed by room code.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const ROOMS_KEY = "guinote.rooms";
 
-  function readRoomTokens() {
+  function readRoomTokens(): Record<string, string> {
     try {
       const raw = window.localStorage.getItem(ROOMS_KEY);
       if (!raw) return {};
@@ -21,11 +21,11 @@
     }
   }
 
-  function saveRoomToken(code, token) {
+  function saveRoomToken(code: string | null, token: string | null): void {
     try {
       const tokens = readRoomTokens();
-      if (token) tokens[code] = token;
-      else delete tokens[code];
+      if (token) tokens[code as string] = token;
+      else delete tokens[code as string];
       window.localStorage.setItem(ROOMS_KEY, JSON.stringify(tokens));
     } catch (error) {
       /* without storage reconnection does not survive a reload */
@@ -35,8 +35,67 @@
   const byId = G.byId;
   const escapeHtml = G.escapeHtml;
 
+  /** One line of the room chat, as the server stores it. */
+  interface ChatEntry {
+    seat: number;
+    nick: string;
+    text: string;
+  }
+
+  /*
+   * The messages the lobby acts on, discriminated by `t`. Anything else the
+   * server sends (e.g. `pong`) falls through the switch to its default arm.
+   */
+  type ServerMessage =
+    | { t: "joined"; seat: number; code: string; token: string; rejoined?: boolean }
+    | { t: "room"; room: Guinote.LobbyRoom }
+    | { t: "chat"; message: ChatEntry }
+    | { t: "state"; view: Guinote.OnlineView }
+    | { t: "error"; message?: string }
+    | { t: "kicked" };
+
+  /* Every index.html id the lobby paints through; byId types the base
+     HTMLElement, so inputs, selects and buttons carry a proven cast. */
+  interface LobbyElements {
+    overlay: HTMLElement | null;
+    modal: HTMLElement | null;
+    closeTop: HTMLElement | null;
+    start: HTMLElement | null;
+    room: HTMLElement | null;
+    nick: HTMLInputElement | null;
+    stones: HTMLInputElement | null;
+    variant: HTMLSelectElement | null;
+    code: HTMLInputElement | null;
+    create: HTMLButtonElement | null;
+    join: HTMLButtonElement | null;
+    codeLabel: HTMLElement | null;
+    status: HTMLElement | null;
+    targetLabel: HTMLElement | null;
+    targetRow: HTMLElement | null;
+    targetInput: HTMLInputElement | null;
+    copy: HTMLElement | null;
+    seats: HTMLElement | null;
+    log: HTMLElement | null;
+    form: HTMLElement | null;
+    text: HTMLInputElement | null;
+    ready: HTMLElement | null;
+    startButton: HTMLElement | null;
+    leave: HTMLElement | null;
+    hint: HTMLElement | null;
+    empty: HTMLElement | null;
+  }
+
   class Lobby {
-    constructor(app) {
+    declare app: Guinote.UI;
+    declare net: Guinote.Net | null;
+    declare room: Guinote.LobbyRoom | null;
+    declare seat: number | null;
+    declare code: string | null;
+    declare autojoin: boolean;
+    declare pendingCreate: boolean;
+    declare el: LobbyElements;
+
+    constructor(app: Guinote.UI) {
       this.app = app;
       this.net = null;
       this.room = null;
@@ -50,22 +109,22 @@
         closeTop: byId("lobbyCloseTop"),
         start: byId("lobbyStart"),
         room: byId("lobbyRoom"),
-        nick: byId("lobbyNick"),
-        stones: byId("lobbyStones"),
-        variant: byId("lobbyVariant"),
-        code: byId("lobbyCode"),
-        create: byId("lobbyCreate"),
-        join: byId("lobbyJoin"),
+        nick: byId("lobbyNick") as HTMLInputElement | null,
+        stones: byId("lobbyStones") as HTMLInputElement | null,
+        variant: byId("lobbyVariant") as HTMLSelectElement | null,
+        code: byId("lobbyCode") as HTMLInputElement | null,
+        create: byId("lobbyCreate") as HTMLButtonElement | null,
+        join: byId("lobbyJoin") as HTMLButtonElement | null,
         codeLabel: byId("lobbyCodeLabel"),
         status: byId("lobbyStatus"),
         targetLabel: byId("lobbyTargetLabel"),
         targetRow: byId("lobbyTargetRow"),
-        targetInput: byId("lobbyTargetInput"),
+        targetInput: byId("lobbyTargetInput") as HTMLInputElement | null,
         copy: byId("lobbyCopy"),
         seats: byId("lobbySeats"),
         log: byId("lobbyLog"),
         form: byId("lobbyForm"),
-        text: byId("lobbyText"),
+        text: byId("lobbyText") as HTMLInputElement | null,
         ready: byId("lobbyReady"),
         startButton: byId("lobbyStartBtn"),
         leave: byId("lobbyLeave"),
@@ -77,7 +136,7 @@
       this.setNickDefault();
     }
 
-    setNickDefault() {
+    setNickDefault(): void {
       if (!this.el.nick) return;
       const names = this.app && this.app.names;
       const own = (names && names["0"]) || "";
@@ -85,7 +144,7 @@
       this.el.nick.placeholder = own || "Tu nombre";
     }
 
-    bind() {
+    bind(): void {
       if (this.el.create) this.el.create.addEventListener("click", () => this.create());
       if (this.el.join) this.el.join.addEventListener("click", () => this.joinFromInput());
       if (this.el.code) {
@@ -123,12 +182,12 @@
       }
       if (this.el.seats) {
         this.el.seats.addEventListener("click", (event) => {
-          const sit = event.target.closest("[data-sit]");
+          const sit: HTMLElement | null = (event.target as Element).closest("[data-sit]");
           if (sit) {
             this.send({ t: "sit", seat: Number(sit.dataset.sit) });
             return;
           }
-          const kick = event.target.closest("[data-kick]");
+          const kick: HTMLElement | null = (event.target as Element).closest("[data-kick]");
           if (kick) this.send({ t: "kick", seat: Number(kick.dataset.kick) });
         });
       }
@@ -136,7 +195,7 @@
 
     /* --------------------------- opening ----------------------------------- */
 
-    show() {
+    show(): void {
       if (!this.el.overlay) return;
       this.setNickDefault();
       this.el.overlay.classList.add("open");
@@ -155,24 +214,24 @@
     }
 
     /** Switches section in the room window. */
-    showSection(name) {
+    showSection(name: string): void {
       if (G.SheetUI) G.SheetUI.select(this.el.modal, name);
     }
 
-    clearOffline() {
+    clearOffline(): void {
       if (this.el.create) this.el.create.disabled = false;
       if (this.el.join) this.el.join.disabled = false;
       if (this.el.hint) this.el.hint.hidden = true;
       if (this.el.status && !this.room) this.el.status.textContent = "Sin sala";
     }
 
-    hide() {
+    hide(): void {
       if (!this.el.overlay) return;
       this.el.overlay.classList.remove("open");
       this.el.overlay.setAttribute("aria-hidden", "true");
     }
 
-    renderOffline() {
+    renderOffline(): void {
       if (this.el.status) this.el.status.textContent = "Sin servidor";
       if (this.el.hint) {
         this.el.hint.hidden = false;
@@ -187,7 +246,7 @@
 
     /* --------------------------- connection -------------------------------- */
 
-    connect(code, auto) {
+    connect(code: string, auto?: boolean): void {
       this.code = String(code || "").toUpperCase();
       this.autojoin = !!auto;
       if (this.net && this.net.available() && this.net.socket && this.net.socket.readyState === 1) {
@@ -197,7 +256,7 @@
       if (this.net) this.net.close();
       this.net = new G.Net({
         open: () => this.onOpen(),
-        message: (message) => this.onMessage(message),
+        message: (message: ServerMessage) => this.onMessage(message),
         close: () => this.onClose(),
         giveup: () => this.onGiveUp(),
       });
@@ -208,11 +267,11 @@
       this.net.open();
     }
 
-    onOpen() {
+    onOpen(): void {
       this.app.setOnlineConnection(true);
       if (this.pendingCreate) {
         this.pendingCreate = false;
-        this.net.send({
+        this.net!.send({
           t: "create",
           nick: this.nickValue(),
           matchTarget: this.stonesValue(),
@@ -223,7 +282,7 @@
       this.hello();
     }
 
-    hello() {
+    hello(): void {
       if (!this.net) return;
       const tokens = readRoomTokens();
       const token = this.code ? tokens[this.code] || null : null;
@@ -235,35 +294,35 @@
       });
     }
 
-    nickValue() {
+    nickValue(): string {
       const value = this.el.nick ? this.el.nick.value.trim() : "";
       return value.slice(0, 14) || this.app.defaultNick();
     }
 
     /** Stones typed in the create form, clamped to the engine's range. */
-    stonesValue() {
+    stonesValue(): number {
       const raw = this.el.stones ? String(this.el.stones.value).trim() : "";
       return raw ? G.Game.matchTargetOf(raw) : 5;
     }
 
     /** Variant chosen in the create form; the server applies it to the room. */
-    variantValue() {
+    variantValue(): Guinote.Variant {
       const value = this.el.variant ? this.el.variant.value : "mesa";
       return value === "clasico" ? "clasico" : "mesa";
     }
 
     /** The host changes the target while the room is still waiting. */
-    setTarget() {
+    setTarget(): void {
       const room = this.room;
       if (!room || !this.el.targetInput || room.you !== room.hostSeat) return;
       this.send({ t: "config", matchTarget: G.Game.matchTargetOf(this.el.targetInput.value) });
     }
 
-    create() {
+    create(): void {
       const ready = !!(this.net && this.net.socket && this.net.socket.readyState === 1);
       this.pendingCreate = !ready;
       if (ready) {
-        this.net.send({
+        this.net!.send({
           t: "create",
           nick: this.nickValue(),
           matchTarget: this.stonesValue(),
@@ -275,7 +334,7 @@
       else if (!this.net.socket) this.net.open();
     }
 
-    joinFromInput() {
+    joinFromInput(): void {
       const code = (this.el.code ? this.el.code.value : "").trim().toUpperCase();
       if (code.length < 3) {
         this.app.notify("Código de sala", "Escribe el código que te han pasado.", "warn");
@@ -286,15 +345,15 @@
 
     /* ---------------------------- messages --------------------------------- */
 
-    onMessage(message) {
+    onMessage(message: ServerMessage): void {
       if (!message || !message.t) return;
       switch (message.t) {
         case "joined":
           this.seat = message.seat;
           this.code = message.code;
-          this.net.seat = message.seat;
-          this.net.token = message.token;
-          this.net.code = message.code;
+          this.net!.seat = message.seat;
+          this.net!.token = message.token;
+          this.net!.code = message.code;
           saveRoomToken(message.code, message.token);
           /* Reloading must return to this seat: boot() reads ?sala= from the URL. */
           if (location.search.indexOf("sala=" + this.code) < 0) {
@@ -340,7 +399,7 @@
       }
     }
 
-    onClose() {
+    onClose(): void {
       this.app.setOnlineConnection(false);
       if (this.room || this.seat != null) {
         if (this.el.status) this.el.status.textContent = "Reconectando…";
@@ -348,7 +407,7 @@
       }
     }
 
-    onGiveUp() {
+    onGiveUp(): void {
       /* Drop the dead socket so Create/Join reconnect; close first so its
          "Reconectando…" message precedes this warning. */
       if (this.net) {
@@ -368,7 +427,7 @@
 
     /* ----------------------------- painting -------------------------------- */
 
-    renderRoom() {
+    renderRoom(): void {
       const room = this.room;
       if (!room) return;
       const mine = room.seats.find((seat) => seat.seat === this.seat);
@@ -465,7 +524,7 @@
       this.app.lobbyStatus(room.status === "waiting" ? "Sala " + room.code : "En partida");
     }
 
-    appendChat(entry) {
+    appendChat(entry: ChatEntry): void {
       if (!this.el.log) return;
       const empty = this.el.log.querySelector(".lobby-log-empty");
       if (empty) empty.remove();
@@ -482,7 +541,7 @@
       this.el.log.scrollTop = this.el.log.scrollHeight;
     }
 
-    copyLink() {
+    copyLink(): void {
       if (!this.room) return;
       const url = location.origin + this.room.link;
       const done = () => this.app.notify("Enlace copiado", url, "us", 2200);
@@ -497,7 +556,7 @@
 
     /* ---------------------------- actions ---------------------------------- */
 
-    send(message) {
+    send(message: unknown): boolean {
       if (!this.net || !this.net.send(message)) {
         this.app.notify("Sin conexión", "La sala no responde; espera un momento.", "warn", 2400);
         return false;
@@ -505,22 +564,22 @@
       return true;
     }
 
-    toggleReady() {
+    toggleReady(): void {
       const mine = this.room && this.room.seats.find((seat) => seat.seat === this.seat);
       this.send({ t: "ready", value: !(mine && mine.ready) });
     }
 
-    startMatch() {
+    startMatch(): void {
       this.send({ t: "start" });
     }
 
-    sendChat() {
+    sendChat(): void {
       const text = this.el.text ? this.el.text.value.trim() : "";
       if (!text) return;
-      if (this.send({ t: "chat", text })) this.el.text.value = "";
+      if (this.send({ t: "chat", text })) this.el.text!.value = "";
     }
 
-    leave(silent) {
+    leave(silent?: boolean): void {
       const code = this.code;
       if (code) saveRoomToken(code, null);
       if (this.net) this.net.close();
@@ -546,4 +605,4 @@
   }
 
   G.Lobby = Lobby;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

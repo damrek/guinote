@@ -1123,17 +1123,77 @@ declare namespace Guinote {
   /** The live interface instance, created once at boot. */
   let app: UI;
 
-  /* --------------------------- net (forward) ----------------------------- */
+  /* --------------------------------- net ---------------------------------- */
 
   /*
-   * Forward declaration: the waiting-room class lives in src/net/lobby.js,
-   * which migrates in the next unit (T8); the table only steers it. The
-   * full room model is typed when that file becomes TypeScript.
+   * The transport dispatches one parsed server message per call; the
+   * lobby is its only consumer, so the handler names are fixed here.
    */
+  interface NetHandlers {
+    open?(payload: unknown): void;
+    message?(payload: unknown): void;
+    close?(payload: unknown): void;
+    giveup?(payload: unknown): void;
+  }
+
+  /** WebSocket transport for online mode; the waiting room drives it. */
+  class Net {
+    constructor(handlers?: NetHandlers);
+    handlers: NetHandlers;
+    /** ws:// or wss:// endpoint; null when the page is not served over http(s). */
+    url: string | null;
+    socket: WebSocket | null;
+    closed: boolean;
+    retries: number;
+    timer: NodeJS.Timeout | null;
+    /** Seat, room code and reconnection token of this connection. */
+    seat: number | null;
+    code: string | null;
+    token: string | null;
+    available(): boolean;
+    /** Dispatches one parsed server message to its handler, if any. */
+    emit(type: keyof NetHandlers, payload?: unknown): void;
+    /** Opens the socket; false when no server can be reached from this page. */
+    open(): boolean;
+    /** Serializes and sends; false when the socket is not open. */
+    send(message: unknown): boolean;
+    close(): void;
+    /** Server-side URL: true when the page is served over http(s). */
+    static canConnect(): boolean;
+  }
+
+  /** One seat of the waiting room, as the server snapshots it. */
+  interface LobbySeat {
+    seat: number;
+    label: string;
+    team: number;
+    free: boolean;
+    nick: string;
+    ready: boolean;
+    connected: boolean;
+    isHost: boolean;
+  }
+
+  /*
+   * The room the server broadcasts. `you` and `hostSeat` are null while
+   * the viewer holds no seat; `status` moves on to playing/finished.
+   */
+  interface LobbyRoom {
+    code: string;
+    link: string;
+    status: "waiting" | "playing" | "finished";
+    hostSeat: number | null;
+    you: number | null;
+    variant: Variant;
+    matchTarget: number;
+    seats: LobbySeat[];
+  }
+
+  /** The waiting room: the table only opens it and steers it through. */
   class Lobby {
     constructor(app: UI);
-    /** Seats of this connection and of the host, as the server reports. */
-    room: { you: number; hostSeat: number } | null;
+    /** The room this connection is in; null before joining and after leaving. */
+    room: LobbyRoom | null;
     show(): void;
     connect(code: string, auto?: boolean): void;
     /** Sends a message; false when the room is not reachable. */

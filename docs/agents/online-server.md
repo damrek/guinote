@@ -1,7 +1,7 @@
 # Online server
 
 - Online code lives in CommonJS under `server/`; the browser side only adds
-  `src/net/net.js` and `src/net/lobby.js`.
+  `src/net/net.ts` and `src/net/lobby.ts`.
 - Protocol messages are `{t: ...}` objects; `Room` talks to sockets through `send(msg)`
   and `server/session.js` serializes them to JSON.
 - `server.js` owns the heartbeat, the per-IP cap and the limits.

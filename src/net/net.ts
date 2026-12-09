@@ -1,22 +1,35 @@
 /* ==========================================================================
-   net.js · WebSocket transport for online mode
+   net.ts · WebSocket transport for online mode
    ==========================================================================
    It only talks to the server: it sends actions and dispatches incoming messages.
    If the server is not there (file://), `available()` is false and the lobby says so.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const RETRY_MS = 2000;
   const MAX_RETRIES = 30;
 
-  function socketUrl() {
+  function socketUrl(): string | null {
     if (location.protocol !== "http:" && location.protocol !== "https:") return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
 
   class Net {
-    constructor(handlers) {
+    declare handlers: Guinote.NetHandlers;
+    declare url: string | null;
+    declare socket: WebSocket | null;
+    declare closed: boolean;
+    declare retries: number;
+    declare timer: NodeJS.Timeout | null;
+    declare seat: number | null;
+    declare code: string | null;
+    declare token: string | null;
+
+    /* Static assigned right after the class body. */
+    declare static canConnect: () => boolean;
+
+    constructor(handlers?: Guinote.NetHandlers) {
       this.handlers = handlers || {};
       this.url = socketUrl();
       this.socket = null;
@@ -28,16 +41,16 @@
       this.token = null;
     }
 
-    available() {
+    available(): boolean {
       return !!this.url;
     }
 
-    emit(type, payload) {
+    emit(type: keyof Guinote.NetHandlers, payload?: unknown): void {
       const handler = this.handlers[type];
       if (handler) handler(payload);
     }
 
-    open() {
+    open(): boolean {
       if (!this.url) return false;
       this.closed = false;
       try {
@@ -74,7 +87,7 @@
       return true;
     }
 
-    send(message) {
+    send(message: unknown): boolean {
       if (!this.socket || this.socket.readyState !== 1) return false;
       try {
         this.socket.send(JSON.stringify(message));
@@ -84,7 +97,7 @@
       }
     }
 
-    close() {
+    close(): void {
       this.closed = true;
       if (this.timer) {
         clearTimeout(this.timer);
@@ -105,7 +118,7 @@
   }
 
   G.Net = Net;
-  G.Net.canConnect = function () {
+  G.Net.canConnect = function (): boolean {
     return !!socketUrl();
   };
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));
