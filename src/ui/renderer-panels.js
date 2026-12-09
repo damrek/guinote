@@ -135,7 +135,6 @@
     if (!this.el.coachPanel) return;
     this.el.coachPanel.hidden = !on;
     if (!on) this.clearCoach();
-    this.syncCoachClasses();
   },
   setCoachCollapsed(collapsed) {
     if (!this.el.coachPanel || !this.el.coachToggle) return;
@@ -145,15 +144,6 @@
       "aria-label",
       collapsed ? "Desplegar el entrenador" : "Plegar el entrenador"
     );
-    this.syncCoachClasses();
-  },
-  syncCoachClasses() {
-    const panel = this.el.coachPanel;
-    const felt = this.el.felt;
-    if (!panel || !felt) return;
-    const visible = !panel.hidden;
-    felt.classList.toggle("coach-on", visible);
-    felt.classList.toggle("coach-open", visible && !panel.classList.contains("collapsed"));
   },
   showCoach(advice) {
     if (!advice || !this.el.coachPanel || this.el.coachPanel.hidden) return;

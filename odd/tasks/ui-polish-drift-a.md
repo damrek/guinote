@@ -68,3 +68,8 @@ The visual reference is the approved drift board (three directions, Drift A reco
 - In the mobile sheets (rules, options, lobby) every pane repeated its title: the accordion header and `.pane-head` said the same words 24 px apart. `.pane-head` is now hidden inside the accordion; the header keeps the accessible name.
 
 Known limitation, unchanged: a window under ~650 px tall cannot fit the mobile felt (fixed trick height + hand + bar), so it still scrolls. Evidence: `npm test` → layout 166 (130 new font checks) + 247774 + 714; `npm run test:ui` → 40; `npm run lint` clean; the audit reported `scrollWidth === innerWidth`, `scrollHeight === innerHeight` and no sub-9 px label at every captured size, and the remaining box intersections are the transparent trick corridor and the toast over the resolved trick.
+
+Combined-branch review (2026-12-09, on `feat/ui-polish-combined`): the stale gold
+`.status-banner[data-tone="warn"]` border rule in `css/table.css` was deleted, so the
+amber `--warn` border S6 reserves for warnings now takes effect — the later gold rule
+had been overriding it in the cascade.

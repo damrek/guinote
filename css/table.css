@@ -228,7 +228,6 @@
 .status-banner[data-tone="warn"]{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
 .status-banner[data-tone="us"]{border-color:rgba(111,222,192,.4)}
 .status-banner[data-tone="them"]{border-color:rgba(255,156,150,.4)}
-.status-banner[data-tone="warn"]{border-color:rgba(232,197,106,.55)}
 
 /* Your turn lives in the seat pod and the hand; the banner stays a quiet
    live region so it does not become a fourth signal. */

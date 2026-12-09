@@ -8,7 +8,7 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
 
 ## Specs
 
-- **S1 — New sounds, louder.** The synthesized cue set grows from 7 to 13: keep
+- **S1 — New sounds, louder.** The synthesized cue set grows from 7 to 12: keep
   `card`, `invalid`, `declaration`, `trickUs`, `trickThem`, `win`, `lose` (redesigned,
   louder); add `deal` (each deal), `turn` (it becomes the human's play), `arrastre`
   (stock empties), `stone` (a hand is won, non-final), `chat` (online, other seats).
@@ -35,13 +35,13 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
 ## Tasks
 
 - **T1 · Phase 1 (S1+S2, inline).** RED in `tests/ui.js` → `src/ui/sound.js` (master
-  gain + limiter + 13 cues + `playTest`), `src/ui/options.js` (`soundVolume`),
+  gain + limiter + 12 cues + `playTest`), `src/ui/options.js` (`soundVolume`),
   `index.html` (Sonido pane rows), `src/ui/ui.js` (bind/sync/setSoundVolume,
   deal+arrastre hooks, stock tracker), `src/ui/ui-turns.js` (turn/stone/arrastre
   hooks), `src/net/lobby.js` (chat cue, other seats), `css/overlays.css` (slider row).
   Commit `feat(ui): …`. — **done**: RED `FALLO: las opciones tienen un control de
   volumen` → GREEN `OK · 28 comprobaciones de interfaz`; `npm run lint` OK; `npm test`
-  OK (80 partidas, 714 assertions). Commit `feat(ui): 13 cues + master volume + Sonido pane`.
+  OK (80 partidas, 714 assertions). Commit `feat(ui): 12 cues + master volume + Sonido pane`.
 - **T2 · Phase 2 (S3, inline).** RED popover tests → `index.html` (topbar button +
   popover), `src/ui/ui.js` (popover open/close/mute, `coachStartsCollapsed` +
   height), `css/base.css` (button, popover, `.vol-slider`), `css/table.css`
@@ -96,3 +96,9 @@ Phase 2), docs and tests beside the behavior. Runner: `npm run lint`, `npm test`
   `eslint` clean · `npm test` OK (80 partidas, 714 assertions) · `test:server`
   OK (298) · `test:ui` OK (37). Manual desktop+narrow visual pass and the
   ear-loudness check remain with the user; delivery (push/PR) is the user's call.
+- **L9 (combined-branch review, 2026-12-09).** The cue count was corrected: S1's named
+  list (7 kept + 5 added) has always been **12** cues, not the 13 the S1/T1 lines said.
+  Also `syncCoachClasses()` and its `.coach-on`/`.coach-open` toggles were dropped (no
+  CSS or test consumed them after drift-a removed the trick lifts), so S3's «the trick
+  lifts when the coach is open» clause is permanently unmet — the drift-a trade-off of
+  accepting the graze on a very short felt stands.
