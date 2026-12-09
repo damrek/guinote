@@ -41,7 +41,7 @@ T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-f
 T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | done · 4920ea2 — build+test+test:server+test:ui+lint+fmt:check+bench all green from dist
 T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | done · be7a4a5 — emit diff vs shipped dist: 3 header + superseded-JSDoc comment lines only; test 166/247774/714, server 298, bench 24·23–1·119–43 identical; DOM-free guard re-proven on .ts
 T5 | S1,S2,S4 | delegated (context backstop) | engine to .ts: ai, game | done (hash lands in the next unit's doc update) — emit diff vs shipped dist: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint clean, fmt:check clean
-T6 | S1,S2,S4 | inline | engine to .ts: match-runner, coach + bench diff vs baseline | pending
+T6 | S1,S2,S4 | delegated (backstop) | engine to .ts: match-runner, coach + bench diff vs baseline | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint + fmt:check clean; engine 7/7 .ts
 T7 | S1,S2,S4 | inline | src/shared + src/ui to .ts | pending
 T8 | S1,S2,S4 | inline | src/net to .ts | pending
 T9 | S1,S2,S4 | inline | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | pending
@@ -138,3 +138,10 @@ L16. T5 (delegated to one bounded worker — the advisory ~150k context backstop
      passExchange and `G.SUITS[this.trumpSuit]` needed no cast at all (assignment
      narrowing is stronger than predicted). Emit diff: the two renamed headers only;
      bench identical (24 · 23–1 · 119–43); all gates green.
+L17. T6 (delegated, same backstop route): match-runner.ts + coach.ts typed; the engine is
+     now fully TypeScript. CoachAdvice ambient added; MatchRunner ambient verified against
+     the source, one source-proven refinement: applyStep's step param widens to
+     `RunnerStep | null | undefined` (its own `!step` no-op guard). match-runner.ts keeps a
+     local flat `ApplyStep` interface so the exported object stays assignable via
+     contravariance; coach.ts keeps its projection local. Emit diff: renamed headers only;
+     bench identical; test 247774+714, server 298, lint zero warnings, fmt byte-level no-op.

@@ -82,8 +82,8 @@ src/engine/scoring.ts Valores, puntos de baza y resolución de la mano
 src/engine/rules.ts   Legalidad: fase libre, asistir, montar y fallar
 src/engine/ai.ts      Decisión de los tres jugadores automáticos
 src/engine/game.ts    Estado de la partida, reparto, robos y tanteo
-src/engine/match-runner.js  Fase actual compartida: paso humano o automático
-src/engine/coach.js   Modo aprendiz: qué habría jugado el entrenador
+src/engine/match-runner.ts  Fase actual compartida: paso humano o automático
+src/engine/coach.ts   Modo aprendiz: qué habría jugado el entrenador
 src/shared/dom.js     Helpers de interfaz compartidos (escape, byId)
 src/ui/card-art.js    HTML de naipes, palos y piedras del marcador
 src/ui/sheet.js       Ventanas con carril lateral (reglas, opciones, sala)

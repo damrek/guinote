@@ -55,7 +55,7 @@ Never task state.
 - `player.aiLevel` is `facil | normal | experto` (default `normal`). `experto` samples `MC_SAMPLES`
   worlds (hand sizes and `voids` only), plays each candidate and rolls out with `fastPolicy` on a
   `cloneGame()`, so the real game is never mutated; the seeded bench plays each deal twice so the reparto favours no side.
-- `AI.rankCards(player)` sorts legal cards by heuristic score without noise or rng, and `src/engine/coach.js`
+- `AI.rankCards(player)` sorts legal cards by heuristic score without noise or rng, and `src/engine/coach.ts`
   (`G.Coach.advise`) explains the human's play with it. It is DOM-free, never mutates and never consumes rng
   (asserted), and states only provable facts: who wins with each card, points at stake, partner was winning.
 

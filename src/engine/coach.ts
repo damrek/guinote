@@ -1,26 +1,33 @@
 /* ==========================================================================
-   coach.js · Apprentice mode: what the coach would have played and why
+   coach.ts · Apprentice mode: what the coach would have played and why
    ==========================================================================
    It invents nothing: it uses the AI heuristic ranking (noise-free) and explains
    the difference with checkable facts from the table (who wins the trick, what
    points were at stake, whether the partner was winning). It never touches the game.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const Rules = G.Rules;
   const Scoring = G.Scoring;
 
   /* How the trick would look if the player added `card`, and what it would be worth. */
-  function projection(game, player, card) {
+  function projection(game: Guinote.Game, player: Guinote.Player, card: Guinote.Card): Projection {
     const after = game.trick.concat([{ playerId: player.id, card }]);
     const winner = Rules.bestPlay(after, game.trumpSuit);
-    const owner = game.players[winner.playerId];
+    const owner = game.players[winner!.playerId];
     return {
       weWin: owner.team === player.team,
-      mine: winner.playerId === player.id,
+      mine: winner!.playerId === player.id,
       points: Scoring.trickPoints(after) + (game.isLastTrick ? Scoring.LAST_TRICK_BONUS : 0),
     };
+  }
+
+  /* What the projected trick says: who takes it and what it is worth. */
+  interface Projection {
+    weWin: boolean;
+    mine: boolean;
+    points: number;
   }
 
   class Coach {
@@ -28,7 +35,11 @@
      * Returns { same, played, best, gap, headline, reasons } or null when there
      * are no legal plays. `gap` is how much more the best card scored.
      */
-    static advise(game, player, played) {
+    static advise(
+      game: Guinote.Game,
+      player: Guinote.Player,
+      played: Guinote.Card,
+    ): Guinote.CoachAdvice | null {
       const ranked = game.ai.rankCards(player);
       if (ranked.length === 0) return null;
 
@@ -86,4 +97,4 @@
   }
 
   G.Coach = Coach;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

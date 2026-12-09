@@ -583,12 +583,38 @@ declare namespace Guinote {
   interface MatchRunnerApi {
     /** What the match needs now; only performable steps are named. */
     nextStep(game: Game | null | undefined, options?: RunnerOptions): RunnerStep;
-    /** Applies exactly one automatic step; re-asks the match first. */
+    /**
+     * Applies exactly one automatic step; re-asks the match first. A nullish
+     * game or step is rejected as a no-op, never an error.
+     */
     applyStep(
       game: Game | null | undefined,
-      step: RunnerStep,
+      step: RunnerStep | null | undefined,
       options?: RunnerOptions,
     ): RunnerApplyResult;
+  }
+
+  /* ------------------------------- coach -------------------------------- */
+
+  /** What `Coach.advise` returns: the human's play and the coach's pick. */
+  interface CoachAdvice {
+    /** Whether the played card was also the coach's pick. */
+    same: boolean;
+    /** The card the human actually played. */
+    played: Card;
+    /** The card the coach would have played. */
+    best: Card;
+    /** How much more the best card scored than the played one. */
+    gap: number;
+    headline: string;
+    /** At most two checkable reasons. */
+    reasons: string[];
+  }
+
+  /** Apprentice mode: explains the human's play from the noise-free ranking. */
+  class Coach {
+    /** The comparison; null when the player has no legal plays. */
+    static advise(game: Game, player: Player, played: Card): CoachAdvice | null;
   }
 
   /* ----------------------------- registry ------------------------------- */

@@ -1,15 +1,15 @@
 /* ==========================================================================
-   match-runner.js · One phase driver for the browser, the server and the AI
+   match-runner.ts · One phase driver for the browser, the server and the AI
    ==========================================================================
    The match asks for exactly one thing at a time: a human action, an automatic
    action, or the end of the hand. This module answers that question and applies
    the automatic steps; who waits, how long and what to paint stays in the
    callers. It is DOM-free and stateless, so Node tests can drive a whole match.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
-  const ACTIONS = {
+  const ACTIONS: Record<Guinote.RunnerAction, Guinote.RunnerAction> = {
     play: "play",
     exchange: "exchange",
     declare: "declare",
@@ -17,7 +17,7 @@
   };
 
   /** Seats a present human controls; every other seat is played automatically. */
-  function activeSeatsOf(game, options) {
+  function activeSeatsOf(game: Guinote.Game, options: Guinote.RunnerOptions): Set<number> {
     if (options && options.activeSeats != null) {
       return new Set(options.activeSeats);
     }
@@ -25,7 +25,12 @@
   }
 
   /** Lowest seat id matching `wanted`, or null. */
-  function findSeat(game, active, wanted, canAct) {
+  function findSeat(
+    game: Guinote.Game,
+    active: Set<number>,
+    wanted: boolean,
+    canAct: (player: Guinote.Player) => boolean,
+  ): number | null {
     for (const player of game.players) {
       if (active.has(player.id) !== wanted) continue;
       if (canAct(player)) return player.id;
@@ -39,7 +44,10 @@
    * {kind:"idle"}. Only performable automatic steps are named, so a caller
    * can never loop on an exchange or a cante nobody can make.
    */
-  function nextStep(game, options = {}) {
+  function nextStep(
+    game: Guinote.Game | null | undefined,
+    options: Guinote.RunnerOptions = {},
+  ): Guinote.RunnerStep {
     if (!game) return { kind: "idle" };
 
     const active = activeSeatsOf(game, options);
@@ -65,7 +73,8 @@
       if (game.lastTrickTeam == null || game.canteTaken) {
         return { kind: "auto", action: ACTIONS.closeTrick };
       }
-      const canDeclare = (player) => game.availableDeclarations(player.id).length > 0;
+      const canDeclare = (player: Guinote.Player) =>
+        game.availableDeclarations(player.id).length > 0;
       const waiting = findSeat(game, active, true, canDeclare);
       if (waiting != null) {
         return { kind: "wait", action: ACTIONS.declare, seat: waiting };
@@ -84,13 +93,29 @@
     return { kind: "idle" };
   }
 
-  function playStep(game, step, options) {
-    const player = game.players[step.seat];
+  /*
+   * What applyStep accepts: any step shape nextStep can return (its `action`
+   * and `seat` are read across kinds) and, like the game, a nullish no-op.
+   */
+  interface ApplyStep {
+    kind?: Guinote.RunnerStep["kind"];
+    action?: Guinote.RunnerAction;
+    seat?: number;
+    summary?: Guinote.HandSummary | null;
+  }
+
+  function playStep(
+    game: Guinote.Game,
+    step: ApplyStep,
+    options: Guinote.RunnerOptions,
+  ): Guinote.RunnerApplyResult {
+    const player = game.players[step.seat!];
     if (!player) return { ok: false, error: "Ese asiento no existe." };
     const decide =
       typeof options.decider === "function"
         ? options.decider
-        : (currentGame, currentPlayer) => currentGame.ai.choose(currentPlayer);
+        : (currentGame: Guinote.Game, currentPlayer: Guinote.Player) =>
+            currentGame.ai.choose(currentPlayer);
     const card = decide(game, player);
     if (!card) return { ok: false, error: "El jugador automático no eligió carta." };
     const result = game.playCard(player.id, card.id);
@@ -99,7 +124,11 @@
       : { ok: false, action: ACTIONS.play, seat: player.id, result, error: result.error };
   }
 
-  function exchangeStep(game, step, options) {
+  function exchangeStep(
+    game: Guinote.Game,
+    step: ApplyStep,
+    options: Guinote.RunnerOptions,
+  ): Guinote.RunnerApplyResult {
     const winner = game.trickWinner && game.players[game.trickWinner.playerId];
     if (!winner) return { ok: false, error: "No hay baza que cerrar." };
     const result = game.autoExchangeSeven(winner.team, {
@@ -110,7 +139,11 @@
       : { ok: false, action: ACTIONS.exchange, seat: step.seat, error: "No hay cambio posible." };
   }
 
-  function declareStep(game, step, options) {
+  function declareStep(
+    game: Guinote.Game,
+    step: ApplyStep,
+    options: Guinote.RunnerOptions,
+  ): Guinote.RunnerApplyResult {
     const team = game.lastTrickTeam;
     if (team == null) return { ok: false, error: "No hay cante pendiente." };
     const result = game.autoDeclareTeam(team, {
@@ -121,7 +154,7 @@
       : { ok: false, action: ACTIONS.declare, seat: step.seat, error: "No hay cante posible." };
   }
 
-  function closeTrickStep(game) {
+  function closeTrickStep(game: Guinote.Game): Guinote.RunnerApplyResult {
     const result = game.phase === "canteEnd" ? game.closeTrick() : game.completeTrick();
     return result
       ? { ok: true, action: ACTIONS.closeTrick, result }
@@ -133,7 +166,11 @@
    * captured before an await (or before a state replacement) can never act on
    * a game that moved. Never throws.
    */
-  function applyStep(game, step, options = {}) {
+  function applyStep(
+    game: Guinote.Game | null | undefined,
+    step: ApplyStep | null | undefined,
+    options: Guinote.RunnerOptions = {},
+  ): Guinote.RunnerApplyResult {
     if (!game || !step) {
       return { ok: false, error: "No hay paso que aplicar." };
     }
@@ -150,4 +187,4 @@
   }
 
   G.MatchRunner = { nextStep, applyStep };
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));
