@@ -303,6 +303,9 @@
           this.renderRoom();
           break;
         case "chat":
+          if (message.message && message.message.seat !== this.seat) {
+            this.app.sound.play("chat");
+          }
           this.appendChat(message.message);
           break;
         case "state":

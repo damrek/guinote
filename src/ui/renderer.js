@@ -63,13 +63,16 @@
         statusBanner: byId("statusBanner"),
         statusMain: byId("statusMain"),
         statusSub: byId("statusSub"),
+        statusSr: byId("statusSr"),
         trickArea: byId("trickArea"),
         toast: byId("tableToast"),
         stonesUs: byId("stonesUs"),
         stonesThem: byId("stonesThem"),
         stonesTarget: byId("stonesTarget"),
-        ptsUs: byId("ptsUs"),
-        ptsThem: byId("ptsThem"),
+        matchUs: byId("matchUs"),
+        matchThem: byId("matchThem"),
+        handUs: byId("handUs"),
+        handThem: byId("handThem"),
         sidebarTrump: byId("sidebarTrump"),
         trumpName: byId("trumpName"),
         phaseText: byId("phaseText"),
@@ -200,7 +203,7 @@
           '<div class="hand-score-stones" id="scoreboardStonesThem"></div>' +
           '<div class="hand-score-pts"><b id="scoreboardPointsThem">0</b><small>pts mano</small></div>' +
         "</div>" +
-        '<div class="hand-score-foot"><span>Acumulado <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
+        '<div class="hand-score-foot"><span>Puntos <b id="totalUs">0</b> – <b id="totalThem">0</b></span>' +
         '<span class="target" id="scoreboardTarget">A ' + game.matchTarget + " piedras</span></div>";
 
       this.el.scoreboardStonesUs = byId("scoreboardStonesUs");
