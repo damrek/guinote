@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ai.js · Artificial intelligence for the three automatic players
+   ai.ts · Artificial intelligence for the three automatic players
    ==========================================================================
    The AI uses ONLY public or its own information:
      · its cards,
@@ -10,7 +10,7 @@
        (only inferred once the stock is exhausted, where following suit is mandatory).
    It never reads the other players' hands or the hidden stock.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const Rules = G.Rules;
@@ -33,7 +33,7 @@
    * field, so the narrative state is dropped here and the log is muted.
    * The real game is never mutated.
    */
-  function cloneGame(source) {
+  function cloneGame(source: Guinote.Game): Guinote.Game {
     const copy = source.clone();
     copy.players.forEach((player) => {
       player.isHuman = false;
@@ -46,7 +46,7 @@
     return copy;
   }
 
-  function shuffleInPlace(array, rng) {
+  function shuffleInPlace(array: Guinote.Card[], rng: () => number): Guinote.Card[] {
     for (let i = array.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [array[i], array[j]] = [array[j], array[i]];
@@ -59,7 +59,7 @@
    * leading trump. It is the same for every candidate, so comparing
    * averages stays valid even though it is not optimal.
    */
-  function fastPolicy(game, player) {
+  function fastPolicy(game: Guinote.Game, player: Guinote.Player): Guinote.Card {
     const legal = Rules.legalCards(game, player);
     if (legal.length === 1) return legal[0];
     const leading = game.trick.length === 0;
@@ -78,7 +78,7 @@
   }
 
   /** Ends the simulated hand and returns each team's points. */
-  function rolloutHand(game) {
+  function rolloutHand(game: Guinote.Game): number[] {
     let guard = 0;
     while (guard++ < MC_ROLLOUT_LIMIT) {
       const step = G.MatchRunner.nextStep(game, { activeSeats: [] });
@@ -97,7 +97,7 @@
    * cards, contains at least one of the `bad` cards we care about.
    * Hypergeometric distribution.
    */
-  function atLeastOne(N, bad, handSize) {
+  function atLeastOne(N: number, bad: number, handSize: number): number {
     if (bad <= 0 || handSize <= 0 || N <= 0) return 0;
     if (bad >= N) return 1;
     let none = 1;
@@ -110,14 +110,46 @@
     return Math.max(0, Math.min(1, 1 - none));
   }
 
+  /* Everything one decision reads: the game, the player, the trick and
+     the counters the heuristics below work with. */
+  interface Ctx {
+    g: Guinote.Game;
+    player: Guinote.Player;
+    partner: Guinote.Player;
+    trick: Guinote.Play[];
+    ledSuit: Guinote.Suit | null;
+    best: Guinote.Play | null;
+    bestPlayer: Guinote.Player | null;
+    partnerWinning: boolean;
+    opponentWinning: boolean;
+    playedIds: Set<number>;
+    opponents: Guinote.Player[];
+    opponentsBehind: Guinote.Player[];
+    unseen: Guinote.Card[];
+    trickPoints: number;
+    stockRemaining: number;
+    stockExhausted: boolean;
+    isLastTrick: boolean;
+    lastToPlay: boolean;
+    position: number;
+    myStones: number;
+    oppStones: number;
+    myPoints: number;
+    oppPoints: number;
+  }
+
   class AI {
-    constructor(game) {
+    /* Fixed at construction. Declared, so nothing is emitted. */
+    declare game: Guinote.Game;
+    declare rng: () => number;
+
+    constructor(game: Guinote.Game) {
       this.game = game;
       this.rng = game.rng || Math.random;
     }
 
     /** Chooses a legal card. It is the only entry point. */
-    choose(player) {
+    choose(player: Guinote.Player): Guinote.Card {
       const legal = Rules.legalCards(this.game, player);
       if (legal.length === 0) {
         throw new Error("La IA no tiene jugadas legales: estado inconsistente.");
@@ -134,7 +166,7 @@
     }
 
     /** Legal cards sorted by the heuristic score, without noise or randomness. */
-    rankCards(player) {
+    rankCards(player: Guinote.Player): { card: Guinote.Card; score: number }[] {
       const legal = Rules.legalCards(this.game, player);
       if (legal.length === 0) return [];
       const ctx = this.makeContext(player);
@@ -144,7 +176,7 @@
     }
 
     /** Normal level: heuristic evaluation with a little noise. */
-    chooseNormal(legal, player) {
+    chooseNormal(legal: Guinote.Card[], player: Guinote.Player): Guinote.Card {
       const ctx = this.makeContext(player);
       let best = legal[0];
       let bestScore = -Infinity;
@@ -160,7 +192,7 @@
     }
 
     /** Easy level: sometimes plays at random and otherwise with a lot of noise. */
-    chooseEasy(legal, player) {
+    chooseEasy(legal: Guinote.Card[], player: Guinote.Player): Guinote.Card {
       if (this.rng() < 0.45) {
         return legal[Math.floor(this.rng() * legal.length)];
       }
@@ -184,7 +216,7 @@
      * known-void suits; then it plays the candidate card and finishes
      * the hand with the fast policy.
      */
-    chooseMonteCarlo(legal, player) {
+    chooseMonteCarlo(legal: Guinote.Card[], player: Guinote.Player): Guinote.Card | null {
       const worlds = [];
       for (let i = 0; i < MC_SAMPLES; i++) worlds.push(this.sampleWorld(player));
 
@@ -215,7 +247,7 @@
      * Deals the unseen cards among the foreign hands and the stock, never
      * looking at the real hands: only their sizes and their voids.
      */
-    sampleWorld(player) {
+    sampleWorld(player: Guinote.Player): Guinote.Game {
       const world = cloneGame(this.game);
       const pool = shuffleInPlace(this.unseenCards(player).slice(), this.rng);
 
@@ -237,7 +269,7 @@
     /* ---------------------------------------------------------------------
        Decision context
        --------------------------------------------------------------------- */
-    makeContext(player) {
+    makeContext(player: Guinote.Player): Ctx {
       const g = this.game;
       const trick = g.trick;
       const ledSuit = trick.length ? trick[0].card.suit : null;
@@ -275,7 +307,7 @@
     }
 
     /** Shuffles everything except the own cards, the played cards and the trump still in the stock. */
-    unseenCards(player) {
+    unseenCards(player: Guinote.Player): Guinote.Card[] {
       const g = this.game;
       const seen = new Set();
       for (const card of player.hand) seen.add(card.id);
@@ -287,7 +319,7 @@
     /* ---------------------------------------------------------------------
        Risk: can any rival still to play beat this card?
        --------------------------------------------------------------------- */
-    threatAgainst(bestPlay, ctx, includeAll) {
+    threatAgainst(bestPlay: Guinote.Play | null, ctx: Ctx, includeAll?: boolean): number {
       if (!bestPlay) return 0;
       const g = ctx.g;
       const bestCard = bestPlay.card;
@@ -324,7 +356,13 @@
      * Number of unseen cards this rival could hold that would beat
      * the winning card, respecting the following-suit obligation in the endgame.
      */
-    countBeatersFor(opp, bestCard, ledSuit, trumpSuit, ctx) {
+    countBeatersFor(
+      opp: Guinote.Player,
+      bestCard: Guinote.Card,
+      ledSuit: Guinote.Suit,
+      trumpSuit: Guinote.Suit | null,
+      ctx: Ctx,
+    ): number {
       const unseen = ctx.unseen;
 
       // In the free phase everyone may play any card.
@@ -358,7 +396,7 @@
       return unseen.filter((card) => card.suit === ledSuit && card.power > bestCard.power).length;
     }
 
-    isSuitBoss(card, ctx) {
+    isSuitBoss(card: Guinote.Card, ctx: Ctx): boolean {
       if (ctx.player.hand.some((c) => c.suit === card.suit && c.power > card.power)) {
         return false;
       }
@@ -368,7 +406,7 @@
     /* ---------------------------------------------------------------------
        Lead evaluation
        --------------------------------------------------------------------- */
-    evaluateLead(card, ctx) {
+    evaluateLead(card: Guinote.Card, ctx: Ctx): number {
       const g = ctx.g;
       const p = ctx.player;
       const trump = g.trumpSuit;
@@ -430,14 +468,14 @@
     /* ---------------------------------------------------------------------
        Evaluation of a card when a trick is already open
        --------------------------------------------------------------------- */
-    evaluateFollow(card, ctx) {
+    evaluateFollow(card: Guinote.Card, ctx: Ctx): number {
       const g = ctx.g;
       const p = ctx.player;
       const after = ctx.trick.concat([{ playerId: p.id, card }]);
       const afterBest = Rules.bestPlay(after, g.trumpSuit);
-      const afterBestPlayer = g.players[afterBest.playerId];
+      const afterBestPlayer = g.players[afterBest!.playerId];
       const weWin = afterBestPlayer.team === p.team;
-      const iWin = afterBest.playerId === p.id;
+      const iWin = afterBest!.playerId === p.id;
       const total = ctx.trickPoints + card.value + (ctx.isLastTrick ? LAST_TRICK_BONUS : 0);
       const threat = ctx.lastToPlay ? 0 : this.threatAgainst(afterBest, ctx);
       const secure = 1 - threat;
@@ -463,7 +501,7 @@
       if (ctx.partnerWinning && weWin) {
         const load = card.value * (ctx.lastToPlay ? 0.24 : 0.12);
         score += load * (ctx.lastToPlay ? 1 : 0.55 + 0.7 * secure);
-        if (card.power < ctx.best.card.power) score += 0.14;
+        if (card.power < ctx.best!.card.power) score += 0.14;
       }
 
       /* Overtaking the partner does not give the trick to the team and spends strength. */
@@ -524,10 +562,10 @@
       return score;
     }
 
-    evaluate(card, ctx) {
+    evaluate(card: Guinote.Card, ctx: Ctx): number {
       return ctx.trick.length === 0 ? this.evaluateLead(card, ctx) : this.evaluateFollow(card, ctx);
     }
   }
 
   G.AI = AI;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

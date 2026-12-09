@@ -1,7 +1,7 @@
 /* ==========================================================================
-   game.js · Overall match state and hand flow
+   game.ts · Overall match state and hand flow
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const Rules = G.Rules;
@@ -24,10 +24,10 @@
    * Rule variants. The string values are frozen: they live in the saved match,
    * in `guinote.options` and in the `data-variant` attributes the UI reads.
    */
-  const VARIANTS = { standard: "mesa", classic: "clasico" };
+  const VARIANTS: Guinote.VariantMap = { standard: "mesa", classic: "clasico" };
 
   /** Clamps a requested match target; anything unusable falls back to five. */
-  function matchTargetOf(value) {
+  function matchTargetOf(value: unknown): number {
     if (value == null || String(value).trim() === "") return DEFAULT_STONES;
     const stones = Math.floor(Number(value));
     if (!Number.isFinite(stones)) return DEFAULT_STONES;
@@ -35,11 +35,11 @@
   }
 
   /* Random seed for a new match. */
-  function randomSeed() {
+  function randomSeed(): number {
     return Math.floor(Math.random() * 0xffffffff) >>> 0;
   }
 
-  const PLAYER_SEATS = [
+  const PLAYER_SEATS: Guinote.PlayerConfig[] = [
     { id: 0, name: "Tú", seat: "bottom", team: 0, isHuman: true, initial: "T" },
     { id: 1, name: "Bruno", seat: "left", team: 1, isHuman: false, initial: "B" },
     { id: 2, name: "Nuria", seat: "top", team: 0, isHuman: false, initial: "N" },
@@ -51,15 +51,29 @@
   const NAME_MAX = 14;
   const DEFAULT_NAMES = PLAYER_SEATS.map((seat) => seat.name);
 
+  /*
+   * lastHand crosses the save boundary under two spellings: the engine keeps
+   * `declarationPoints`, the frozen save keeps `cantePoints`. The converters
+   * assign one and delete the other, so they work on this intersection (both
+   * optional) and return it as the target shape.
+   */
+  type SummaryBase = Omit<Guinote.HandSummary, "declarationPoints"> & {
+    declarationPoints?: number[];
+    cantePoints?: number[];
+  };
+
+  /* A play in saved form: the seat plus the card id, never a Card object. */
+  type Saved = { playerId: number; card: string };
+
   const Names = {
     MAX: NAME_MAX,
 
-    defaults() {
+    defaults(): string[] {
       return DEFAULT_NAMES.slice();
     },
 
     /** Makes a name safe to paint: flat, short and without HTML markup. */
-    clean(raw) {
+    clean(raw: unknown): string {
       if (typeof raw !== "string") return "";
       // Control characters are exactly what gets stripped here.
       // eslint-disable-next-line no-control-regex
@@ -68,7 +82,7 @@
     },
 
     /** Avatar initial; falls back to "?" when the name has no letters or digits. */
-    initial(name) {
+    initial(name: string | null | undefined): string {
       const text = String(name == null ? "" : name).replace(/[^\p{L}\p{N}]+/gu, "");
       if (!text) return "?";
       return text.charAt(0).toLocaleUpperCase("es");
@@ -78,9 +92,9 @@
      * Applies a {id: name} map to the match seats. An empty or invalid value
      * resets that seat to its original name.
      */
-    apply(game, map) {
+    apply(game: Guinote.Game | null, map: Record<string, string> | null | undefined): void {
       if (!game || !Array.isArray(game.players)) return;
-      const source = map && typeof map === "object" ? map : {};
+      const source: Record<string, string> = map && typeof map === "object" ? map : {};
       game.players.forEach((player, index) => {
         const name = Names.clean(source[String(player.id)]) || DEFAULT_NAMES[index];
         player.name = name;
@@ -89,8 +103,8 @@
     },
 
     /** Serializable map of the names currently on the table. */
-    read(game) {
-      const map = {};
+    read(game: Guinote.Game | null): Record<string, string> {
+      const map: Record<string, string> = {};
       if (!game || !Array.isArray(game.players)) return map;
       game.players.forEach((player) => {
         map[String(player.id)] = player.name;
@@ -100,7 +114,55 @@
   };
 
   class Game {
-    constructor(options = {}) {
+    /* Match configuration and hand state, all fixed in the constructor.
+       Declared, so nothing is emitted for any of them. */
+    declare rng: () => number;
+    declare seedMode: "rng" | "seed";
+    declare seedFixed: boolean;
+    declare seed: number | null;
+    declare matchTarget: number;
+    declare variant: Guinote.Variant;
+    declare players: Guinote.Player[];
+    declare ai: Guinote.AI;
+    declare dealer: number;
+    declare handNumber: number;
+    declare stones: number[];
+    declare handsWon: number[];
+    declare totalPoints: number[];
+    declare matchOver: boolean;
+    declare phase: Guinote.Phase;
+    declare stock: Guinote.Card[];
+    declare trumpCard: Guinote.Card | null;
+    declare trumpSuit: Guinote.Suit | null;
+    declare trumpCardDrawn: boolean;
+    declare trumpCardDrawnBy: number | null;
+    declare stockExhaustedAnnounced: boolean;
+    declare trick: Guinote.Play[];
+    declare trickWinner: Guinote.Play | null;
+    declare turn: number;
+    declare tricksPlayed: number;
+    declare handPoints: number[];
+    declare declarationPoints: number[];
+    declare declaredCalls: Guinote.DeclaredCall[][];
+    declare canteTaken: boolean;
+    declare exchangeDone: boolean;
+    declare lastTrickWinner: number | null;
+    declare lastTrickTeam: number | null;
+    declare history: Guinote.TrickEntry[];
+    declare played: Guinote.Card[];
+    declare lastPlay: Guinote.PlayRecord | null;
+    declare playSeq: number;
+    declare log: Guinote.LogEntry[];
+    declare logSeq: number;
+    declare lastHand: Guinote.HandSummary | null;
+
+    /* Statics assigned right after the class body. */
+    declare static MIN_STONES: number;
+    declare static MAX_STONES: number;
+    declare static VARIANTS: Guinote.VariantMap;
+    declare static matchTargetOf: (value: unknown) => number;
+
+    constructor(options: Guinote.GameOptions = {}) {
       this.rng = options.rng || Math.random;
       // With an external rng (tests) the deal comes from it; otherwise seeds rule.
       this.seedMode = options.rng ? "rng" : "seed";
@@ -154,36 +216,36 @@
 
     /* ------------------------------ queries -------------------------------- */
 
-    get currentPlayer() {
+    get currentPlayer(): Guinote.Player {
       return this.players[this.turn];
     }
 
-    get stockRemaining() {
+    get stockRemaining(): number {
       return this.stock.length + (this.trumpCard && !this.trumpCardDrawn ? 1 : 0);
     }
 
-    get stockExhausted() {
+    get stockExhausted(): boolean {
       return this.handNumber > 0 && this.stockRemaining === 0;
     }
 
-    get isLastTrick() {
+    get isLastTrick(): boolean {
       return this.tricksPlayed === TRICKS_PER_HAND - 1;
     }
 
-    get currentTrickNumber() {
+    get currentTrickNumber(): number {
       return Math.min(this.tricksPlayed + 1, TRICKS_PER_HAND);
     }
 
-    get totalTricks() {
+    get totalTricks(): number {
       return TRICKS_PER_HAND;
     }
 
-    playerById(id) {
+    playerById(id: number): Guinote.Player | null {
       return this.players.find((p) => p.id === id) || null;
     }
 
     /** Deal generator: determined by the seed and the hand number. */
-    dealRng(handNumber) {
+    dealRng(handNumber: number): () => number {
       if (this.seedMode === "rng" || this.seed == null) return this.rng;
       return G.mulberry32(G.mixSeed(this.seed, handNumber));
     }
@@ -194,27 +256,27 @@
      * The seven of trump can be exchanged for the face-up card after the team
      * wins a trick and before drawing, when that card is worth points.
      */
-    canExchangeSeven(playerId) {
+    canExchangeSeven(playerId: number): boolean {
       if (this.variant !== Game.VARIANTS.classic || this.phase !== "trickEnd") return false;
       if (this.exchangeDone || !this.trickWinner) return false;
       if (!this.trumpCard || this.trumpCardDrawn || this.trumpCard.value <= 0) return false;
       const player = this.players[playerId];
       const winner = this.players[this.trickWinner.playerId];
       if (!player || !winner || player.team !== winner.team) return false;
-      return player.hand.some((card) => card.id === this.trumpSuit + "-7");
+      return player.hand.some((card) => card.id === this.trumpSuit! + "-7");
     }
 
     /** Swaps the player's seven of trump for the face-up card. */
-    exchangeSeven(playerId) {
+    exchangeSeven(playerId: number): Guinote.ExchangeResult {
       const player = this.players[playerId];
       if (!player || !this.canExchangeSeven(playerId)) {
         return { ok: false, error: "Ahora mismo no puedes cambiar el siete." };
       }
 
-      const index = player.hand.findIndex((card) => card.id === this.trumpSuit + "-7");
-      const visible = this.trumpCard;
+      const index = player.hand.findIndex((card) => card.id === this.trumpSuit! + "-7");
+      const visible = this.trumpCard!;
       player.hand.splice(index, 1, visible);
-      this.trumpCard = G.Deck.cardById(this.trumpSuit + "-7");
+      this.trumpCard = G.Deck.cardById(this.trumpSuit! + "-7");
       this.exchangeDone = true;
       this.sortHand(player);
       this.addLog(
@@ -225,7 +287,7 @@
     }
 
     /** Declines the exchange for the current trick. */
-    passExchange(playerId) {
+    passExchange(playerId: number): Guinote.PassResult {
       const player = this.players[playerId];
       const winner = this.trickWinner && this.players[this.trickWinner.playerId];
       if (
@@ -245,7 +307,10 @@
      * Automatic seven exchange for an AI team. Human seats only move when
      * includeHuman is set (offline simulations and covered online seats).
      */
-    autoExchangeSeven(team, options = {}) {
+    autoExchangeSeven(
+      team: number,
+      options: { skipSeats?: number[]; includeHuman?: boolean } = {},
+    ): { playerId: number; card: Guinote.Card } | null {
       if (this.variant !== Game.VARIANTS.classic || this.phase !== "trickEnd") return null;
       if (this.exchangeDone || !this.trickWinner) return null;
       const winner = this.players[this.trickWinner.playerId];
@@ -267,7 +332,7 @@
      * Cantes the player can sing right now: only the team that won the last
      * trick, after the draw and before the next card, one per won trick.
      */
-    availableDeclarations(playerId) {
+    availableDeclarations(playerId: number): Guinote.CanteOption[] {
       if (this.variant !== Game.VARIANTS.classic) return [];
       if (this.phase !== "canteEnd" || this.canteTaken) return [];
       const player = this.players[playerId];
@@ -277,7 +342,7 @@
     }
 
     /** Cante pairs the player holds: the trump 40 and each non-trump 20. */
-    canteOptions(player) {
+    canteOptions(player: Guinote.Player): Guinote.CanteOption[] {
       const options = [];
       for (const suit of G.SUIT_ORDER) {
         const pair = CANTE_RANKS.map((rank) => suit + "-" + rank);
@@ -288,7 +353,7 @@
     }
 
     /** Has the team already sung this cante (a legacy cante blocks all 20s)? */
-    hasDeclared(team, option) {
+    hasDeclared(team: number, option: Guinote.CanteOption): boolean {
       return this.declaredCalls[team].some((declared) => {
         if (declared.points !== option.points) return false;
         if (option.points === 40) return true;
@@ -300,7 +365,7 @@
      * Manual cante: the human declares 40 or 20 while holding the pair.
      * Returns {ok, error?, points?, suit?}.
      */
-    declarePair(playerId, points, suit) {
+    declarePair(playerId: number, points: number, suit: Guinote.Suit): Guinote.DeclareResult {
       const player = this.players[playerId];
       if (!player) return { ok: false, error: "Ahora mismo no puedes cantar eso." };
       const option = this.availableDeclarations(playerId).find(
@@ -326,7 +391,7 @@
     }
 
     /** The human declines to sing in this trick. */
-    passCante(playerId) {
+    passCante(playerId: number): Guinote.PassResult {
       const player = this.players[playerId];
       if (!player || this.phase !== "canteEnd" || player.team !== this.lastTrickTeam) {
         return { ok: false, error: "No hay cante que pasar." };
@@ -336,7 +401,10 @@
     }
 
     /** Automatic cante for an AI team (40 first, then the first 20). */
-    autoDeclareTeam(team, options = {}) {
+    autoDeclareTeam(
+      team: number,
+      options: { skipSeats?: number[]; includeHuman?: boolean } = {},
+    ): { playerId: number; points: number; suit: Guinote.Suit } | null {
       if (this.variant !== Game.VARIANTS.classic || this.phase !== "canteEnd") return null;
       if (this.canteTaken || this.lastTrickTeam !== team) return null;
       const skip = new Set(options.skipSeats || []);
@@ -362,7 +430,7 @@
      * Starts a match. A numeric `seed` pins it; `seed: null` draws a
      * new one; without the key the seed set at construction is kept.
      */
-    newMatch(options = {}) {
+    newMatch(options: Guinote.GameOptions = {}): Guinote.Game {
       if ("seed" in options) {
         this.seed = options.seed == null ? randomSeed() : options.seed >>> 0;
         this.seedFixed = options.seed != null;
@@ -398,7 +466,7 @@
       return this;
     }
 
-    nextHand() {
+    nextHand(): boolean {
       if (this.matchOver) return false;
       // The player who won the last trick deals next; the fallback keeps
       // abandoned and synthetic hands rotating.
@@ -409,7 +477,7 @@
     }
 
     /** Abandons the current hand and deals another without scoring it. */
-    dealNewHand() {
+    dealNewHand(): Guinote.Game {
       // The abandoned hand must not leave partial points in the running total.
       this.totalPoints[0] -= this.handPoints[0];
       this.totalPoints[1] -= this.handPoints[1];
@@ -420,7 +488,7 @@
     }
 
     /** Re-deals the current hand with the same seed, without touching the score. */
-    replayHand() {
+    replayHand(): boolean {
       if (this.seed == null) return false;
       if (this.phase !== "playing" && this.phase !== "trickEnd") return false;
 
@@ -434,7 +502,7 @@
       return true;
     }
 
-    startHand() {
+    startHand(): Guinote.StartHandResult {
       this.handNumber += 1;
       this.resetHandState();
 
@@ -444,13 +512,13 @@
       // One card at a time, starting with the player to the dealer's right.
       for (let round = 0; round < HAND_SIZE; round++) {
         for (let i = 0; i < PLAYER_COUNT; i++) {
-          this.players[(first + i) % PLAYER_COUNT].hand.push(deck.pop());
+          this.players[(first + i) % PLAYER_COUNT].hand.push(deck.pop()!);
         }
       }
 
       // 16 cards remain. The last one is turned up and will be the last drawn.
       this.stock = deck; // 15 hidden cards
-      this.trumpCard = this.stock.pop(); // face-up trump card
+      this.trumpCard = this.stock.pop()!; // face-up trump card
       this.trumpSuit = this.trumpCard.suit;
 
       this.turn = first;
@@ -473,7 +541,7 @@
     }
 
     /** Clears the match and the players to start a hand. */
-    resetHandState() {
+    resetHandState(): void {
       this.phase = "playing";
       this.stock = [];
       this.trick = [];
@@ -507,7 +575,7 @@
      * Plays a card. Returns {ok, error?, complete?}.
      * All legality validation goes through Rules.
      */
-    playCard(playerId, cardId) {
+    playCard(playerId: number, cardId: string): Guinote.PlayResult {
       if (this.phase !== "playing") {
         return { ok: false, error: "No es momento de jugar." };
       }
@@ -563,7 +631,7 @@
      * Closes the trick: adds points, draws cards and clears the table. In the
      * classic variant it opens the cante window; closeTrick() then resumes.
      */
-    completeTrick() {
+    completeTrick(): Guinote.TrickResult | null {
       if (this.phase !== "trickEnd" || !this.trickWinner) return null;
 
       const win = this.trickWinner;
@@ -581,7 +649,7 @@
       this.announceStockExhausted();
 
       const handOver = this.players.every((player) => player.hand.length === 0);
-      const result = {
+      const result: Guinote.TrickResult = {
         winner: { playerId: winningPlayer.id, player: winningPlayer },
         points,
         entry,
@@ -607,18 +675,21 @@
     }
 
     /** Closes the cante window: deals the next trick or finishes the hand. */
-    closeTrick() {
+    closeTrick(): Guinote.CloseTrickResult {
       if (this.phase !== "canteEnd") return null;
       this.canteTaken = false;
       const handOver = this.players.every((player) => player.hand.length === 0);
       if (handOver) return { summary: this.finishHand() };
       this.phase = "playing";
-      this.turn = this.lastTrickWinner;
+      this.turn = this.lastTrickWinner!;
       return { summary: null };
     }
 
     /** Adds the trick points to the winner and records them in the history. */
-    recordTrick(winningPlayer, { cardPoints, points, last }) {
+    recordTrick(
+      winningPlayer: Guinote.Player,
+      { cardPoints, points, last }: { cardPoints: number; points: number; last: boolean },
+    ): Guinote.TrickEntry {
       const team = winningPlayer.team;
 
       this.handPoints[team] += points;
@@ -655,7 +726,7 @@
     }
 
     /** Draw: starts with the winner and continues clockwise. */
-    drawAfterTrick(winningPlayer, entry) {
+    drawAfterTrick(winningPlayer: Guinote.Player, entry: Guinote.TrickEntry): void {
       if (this.stockRemaining <= 0) return;
 
       for (let i = 0; i < PLAYER_COUNT; i++) {
@@ -666,7 +737,7 @@
         if (this.stock.length > 0) {
           card = this.stock.pop();
         } else if (!this.trumpCardDrawn) {
-          card = this.trumpCard;
+          card = this.trumpCard!;
           this.trumpCardDrawn = true;
           this.trumpCardDrawnBy = playerId;
           this.addLog(
@@ -683,15 +754,15 @@
       }
     }
 
-    announceStockExhausted() {
+    announceStockExhausted(): void {
       if (this.stockRemaining > 0 || this.stockExhaustedAnnounced) return;
       this.stockExhaustedAnnounced = true;
       this.addLog("El mazo está agotado: comienza el arrastre.", "sys");
     }
 
-    finishHand() {
+    finishHand(): Guinote.HandSummary {
       const points = this.handPoints.slice();
-      const result = Scoring.handWinner(points, this.lastTrickTeam);
+      const result = Scoring.handWinner(points, this.lastTrickTeam!);
       const winnerTeam = result.team;
 
       this.stones[winnerTeam] += 1;
@@ -749,7 +820,7 @@
      * containers. The AI is shared on purpose: it holds no state of its own
      * beyond the game it was built with, and a simulation never asks it.
      */
-    clone() {
+    clone(): Guinote.Game {
       const copy = Object.create(Game.prototype);
       copy.rng = this.rng;
       copy.seedMode = this.seedMode;
@@ -818,26 +889,26 @@
      */
 
     /** `lastHand` summary: domain shape -> frozen save shape. */
-    static lastHandToState(summary) {
+    static lastHandToState(summary: Guinote.HandSummary | null): Guinote.SavedHandSummary | null {
       if (!summary) return null;
-      const saved = Object.assign({}, summary);
+      const saved: SummaryBase = Object.assign({}, summary);
       saved.cantePoints = summary.declarationPoints;
       delete saved.declarationPoints;
-      return saved;
+      return saved as Guinote.SavedHandSummary;
     }
 
     /** `lastHand` summary: frozen save shape -> domain shape. */
-    static lastHandFromState(saved) {
+    static lastHandFromState(saved: SummaryBase | null): Guinote.HandSummary | null {
       if (!saved) return null;
-      const summary = Object.assign({}, saved);
+      const summary: SummaryBase = Object.assign({}, saved);
       summary.declarationPoints = saved.declarationPoints || saved.cantePoints || [0, 0];
       delete summary.cantePoints;
-      return summary;
+      return summary as Guinote.HandSummary;
     }
 
     /** Serializable match state: plain data only. */
-    toState() {
-      const cardIds = (cards) => cards.map((card) => card.id);
+    toState(): Guinote.MatchState {
+      const cardIds = (cards: Guinote.Card[]): string[] => cards.map((card) => card.id);
       return {
         v: 1,
         seed: this.seed,
@@ -908,7 +979,7 @@
      * Rebuilds a saved match. Returns null when the state is incomplete
      * or does not account for the 40 cards: it is never trusted.
      */
-    static fromState(state) {
+    static fromState(state: Guinote.MatchState | null): Guinote.Game | null {
       if (!state || state.v !== 1) return null;
       if (typeof state.seed !== "number") return null;
       if (!Array.isArray(state.players) || state.players.length !== PLAYER_COUNT) return null;
@@ -916,7 +987,7 @@
         return null;
       if (!Array.isArray(state.stones) || state.stones.length !== 2) return null;
 
-      const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
+      const rebuild = (id: string | null) => (id == null ? null : G.Deck.cardById(id));
       const hands = state.players.map((player) => (player.hand || []).map(rebuild));
       const stock = (state.stock || []).map(rebuild);
       const played = (state.played || []).map(rebuild);
@@ -926,9 +997,9 @@
       if (state.trumpCard != null && !trump) return null;
 
       const seen = new Set();
-      for (const hand of hands) for (const card of hand) seen.add(card.id);
-      for (const card of stock) seen.add(card.id);
-      for (const card of played) seen.add(card.id);
+      for (const hand of hands as Guinote.Card[][]) for (const card of hand) seen.add(card.id);
+      for (const card of stock as Guinote.Card[]) seen.add(card.id);
+      for (const card of played as Guinote.Card[]) seen.add(card.id);
       if (trump && !state.trumpCardDrawn) seen.add(trump.id);
 
       const hiddenTrump = trump && !state.trumpCardDrawn ? 1 : 0;
@@ -946,9 +1017,17 @@
      * Pours an already-read plain state into a fresh match. It is shared by the
      * save (`fromState`, strict) and the network view (`fromView`, partial).
      */
-    static hydrate(state, parts) {
+    static hydrate(
+      state: Guinote.HydrateState,
+      parts: {
+        hands: (Guinote.Card | null)[][];
+        stock: (Guinote.Card | null)[];
+        played: (Guinote.Card | null)[];
+        trump: Guinote.Card | null;
+      },
+    ): Guinote.Game {
       const { hands, stock, played, trump } = parts;
-      const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
+      const rebuild = (id: string | null) => (id == null ? null : G.Deck.cardById(id));
       const game = new G.Game({
         seed: state.seed,
         matchTarget: state.matchTarget,
@@ -959,7 +1038,7 @@
         state.variant === Game.VARIANTS.classic ? Game.VARIANTS.classic : Game.VARIANTS.standard;
       state.players.forEach((saved, index) => {
         const player = game.players[index];
-        player.hand = hands[index];
+        player.hand = hands[index] as Guinote.Card[];
         player.voids = new Set(saved.voids || []);
         if (saved.aiLevel) player.aiLevel = saved.aiLevel;
         // The local save carries no names (they live in guinote.names), but the
@@ -970,7 +1049,7 @@
         }
       });
 
-      const rebuildPlay = (play) => ({ playerId: play.playerId, card: rebuild(play.card) });
+      const rebuildPlay = (play: Saved) => ({ playerId: play.playerId, card: rebuild(play.card) });
 
       game.dealer = state.dealer;
       game.handNumber = state.handNumber;
@@ -979,13 +1058,13 @@
       game.totalPoints = (state.totalPoints || [0, 0]).slice();
       game.matchOver = !!state.matchOver;
       game.phase = state.phase;
-      game.stock = stock;
+      game.stock = stock as Guinote.Card[];
       game.trumpCard = trump;
       game.trumpSuit = state.trumpSuit || null;
       game.trumpCardDrawn = !!state.trumpCardDrawn;
       game.trumpCardDrawnBy = state.trumpCardDrawnBy == null ? null : state.trumpCardDrawnBy;
       game.stockExhaustedAnnounced = !!state.arrastreAnnounced;
-      game.trick = (state.trick || []).map(rebuildPlay);
+      game.trick = (state.trick || []).map(rebuildPlay) as Guinote.Play[];
       game.trickWinner =
         state.trickWinner == null
           ? null
@@ -1000,7 +1079,7 @@
         if (Array.isArray(list)) {
           return list
             .map((points, index) => {
-              const suit = Array.isArray(suits) && G.SUITS[suits[index]] ? suits[index] : null;
+              const suit = Array.isArray(suits) && G.SUITS[suits[index]!] ? suits[index] : null;
               return { points, suit };
             })
             .filter((call) => call.points === 20 || call.points === 40);
@@ -1016,11 +1095,11 @@
       game.exchangeDone = !!state.exchangeDone;
       game.lastTrickWinner = state.lastTrickWinner;
       game.lastTrickTeam = state.lastTrickTeam;
-      game.played = played;
+      game.played = played as Guinote.Card[];
       game.lastPlay = state.lastPlay
         ? {
             playerId: state.lastPlay.playerId,
-            card: rebuild(state.lastPlay.card),
+            card: rebuild(state.lastPlay.card) as Guinote.Card,
             seq: state.lastPlay.seq,
           }
         : null;
@@ -1030,8 +1109,8 @@
       game.lastHand = Game.lastHandFromState(state.lastHand);
       game.history = (state.history || []).map((entry) => ({
         number: entry.number,
-        plays: entry.plays.map(rebuildPlay),
-        cards: entry.plays.map((play) => rebuild(play.card)),
+        plays: entry.plays.map(rebuildPlay) as Guinote.Play[],
+        cards: entry.plays.map((play) => rebuild(play.card)) as Guinote.Card[],
         winnerId: entry.winnerId,
         winnerTeam: entry.winnerTeam,
         points: entry.points,
@@ -1041,7 +1120,7 @@
           playerId: draw.playerId,
           card: rebuild(draw.card),
           public: draw.public,
-        })),
+        })) as Guinote.Draw[],
       }));
 
       return game;
@@ -1053,11 +1132,11 @@
      * is why the 40-card deal is not validated here. It is enough for the drawing,
      * `Rules.legalInfo` and the getters (`stockRemaining`, `stockExhausted`) to work.
      */
-    static fromView(state) {
+    static fromView(state: Guinote.ViewState | null): Guinote.Game | null {
       if (!state || typeof state.seed !== "number") return null;
       if (!Array.isArray(state.players) || state.players.length !== PLAYER_COUNT) return null;
 
-      const rebuild = (id) => (id == null ? null : G.Deck.cardById(id));
+      const rebuild = (id: string | null) => (id == null ? null : G.Deck.cardById(id));
       const hands = state.players.map((player) => {
         const cards = Array.isArray(player.hand) ? player.hand : [];
         if (cards.length > 0) return cards.map(rebuild);
@@ -1071,7 +1150,7 @@
 
     /* ------------------------------ utilities ------------------------------ */
 
-    sortHand(player) {
+    sortHand(player: Guinote.Player): void {
       player.hand.sort(Game.compareCards(this.trumpSuit, "left"));
     }
 
@@ -1080,13 +1159,16 @@
      * within each suit, the strongest card first. It is shared by the engine,
      * which sorts the hands, and the drawing, which honors the human preference.
      */
-    static compareCards(trumpSuit, order) {
+    static compareCards(
+      trumpSuit: Guinote.Suit | null,
+      order: "left" | "right",
+    ): (a: Guinote.Card, b: Guinote.Card) => number {
       const trumpRank = order === "right" ? 100 : -1;
-      const suitRank = (suit) => {
+      const suitRank = (suit: Guinote.Suit): number => {
         if (suit === trumpSuit) return trumpRank;
         return G.SUIT_ORDER.indexOf(suit);
       };
-      return (a, b) => {
+      return (a: Guinote.Card, b: Guinote.Card): number => {
         const sa = suitRank(a.suit);
         const sb = suitRank(b.suit);
         if (sa !== sb) return sa - sb;
@@ -1094,7 +1176,7 @@
       };
     }
 
-    addLog(text, tone = "dim") {
+    addLog(text: string, tone: string = "dim"): void {
       this.log.push({
         id: ++this.logSeq,
         hand: this.handNumber,
@@ -1111,7 +1193,7 @@
      * Number of accounted cards. It must be 40 throughout the hand:
      * hands + hidden stock + face-up trump + played cards.
      */
-    accountedCards() {
+    accountedCards(): number {
       const hands = this.players.reduce((sum, p) => sum + p.hand.length, 0);
       const trump = this.trumpCard && !this.trumpCardDrawn ? 1 : 0;
       return hands + this.stock.length + trump + this.played.length;
@@ -1125,4 +1207,4 @@
 
   G.Names = Names;
   G.Game = Game;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

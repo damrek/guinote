@@ -39,8 +39,8 @@ S6. Docs updated alongside behavior: AGENTS.md (identity + commands), README.md,
 T1 | S5,S6 | inline | oxfmt: .oxfmtrc.json + devDep + fmt scripts + pure reformat | done · 3336255 (fmt:check + lint + npm test green)
 T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | done · c4d80fa (probe-proven: document and process flagged in src/engine)
 T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | done · 4920ea2 — build+test+test:server+test:ui+lint+fmt:check+bench all green from dist
-T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | done (hash lands in the next unit's doc update) — emit diff vs shipped dist: 3 header + superseded-JSDoc comment lines only; test 166/247774/714, server 298, bench 24·23–1·119–43 identical; DOM-free guard re-proven on .ts
-T5 | S1,S2,S4 | inline | engine to .ts: ai, game | pending
+T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | done · be7a4a5 — emit diff vs shipped dist: 3 header + superseded-JSDoc comment lines only; test 166/247774/714, server 298, bench 24·23–1·119–43 identical; DOM-free guard re-proven on .ts
+T5 | S1,S2,S4 | delegated (context backstop) | engine to .ts: ai, game | done (hash lands in the next unit's doc update) — emit diff vs shipped dist: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint clean, fmt:check clean
 T6 | S1,S2,S4 | inline | engine to .ts: match-runner, coach + bench diff vs baseline | pending
 T7 | S1,S2,S4 | inline | src/shared + src/ui to .ts | pending
 T8 | S1,S2,S4 | inline | src/net to .ts | pending
@@ -115,3 +115,26 @@ L13. T4 (oxlint): bare `Guinote` in `typeof Guinote` positions needs a root-leve
 L14. T4 evidence: gates from dist all green — test 166/247774/714, test:server 298,
      bench 24 partidas · experto 23–1 (95.8%) · piedras 119–43, identical to the
      baseline; fmt:check + lint clean; README file map now names the .ts sources.
+L15. TRAP (git, caught live at T5 review): `git mv` stages the rename with the OLD
+     blob and every edit after it stays unstaged until an explicit `git add`. The
+     first T4 commit shipped .js content at .ts paths (renames showed 100%
+     similarity). Fix: add each renamed file, amend, and verify — but the first
+     amend also swept the worker's staged ai/game renames in, so the four index
+     paths went back to 4920ea2 (`git reset 4920ea2 -- <paths>`) before the second
+     amend (be7a4a5). Rule for every ratchet commit: explicit `git add` per renamed
+     file, then `git show --stat` must show <100% similarity plus a typed-line
+     spot check at HEAD.
+L16. T5 (delegated to one bounded worker — the advisory ~150k context backstop fired,
+     per the L4 route note; parent kept git, doc and mirror). ai.ts + game.ts typed
+     under strict; guinote.d.ts +436 additive lines: Game/AI/MatchRunner ambients
+     (MatchRunner declared ahead for T6, verified against match-runner.js), the
+     MatchState/HydrateState/ViewState save contracts, discriminated ok-result
+     unions, PlayRecord/SavedTrickEntry. Worker findings worth keeping: oxlint DOES
+     flag no-control-regex and DOES honor eslint-disable-next-line — the comment in
+     Names.clean is an ACTIVE suppression, never remove it (restored after the
+     handoff wrongly called it stale); TS7 does not propagate property-assignment
+     narrowing into whole-object assignability, so lastHandToState/FromState return
+     through erased `as` casts (provable by the preceding unconditional assignment);
+     passExchange and `G.SUITS[this.trumpSuit]` needed no cast at all (assignment
+     narrowing is stronger than predicted). Emit diff: the two renamed headers only;
+     bench identical (24 · 23–1 · 119–43); all gates green.

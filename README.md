@@ -80,8 +80,8 @@ css/responsive.css    Puntos de ruptura (se carga al final)
 src/engine/cards.ts   Baraja, cartas y jugadores
 src/engine/scoring.ts Valores, puntos de baza y resolución de la mano
 src/engine/rules.ts   Legalidad: fase libre, asistir, montar y fallar
-src/engine/ai.js      Decisión de los tres jugadores automáticos
-src/engine/game.js    Estado de la partida, reparto, robos y tanteo
+src/engine/ai.ts      Decisión de los tres jugadores automáticos
+src/engine/game.ts    Estado de la partida, reparto, robos y tanteo
 src/engine/match-runner.js  Fase actual compartida: paso humano o automático
 src/engine/coach.js   Modo aprendiz: qué habría jugado el entrenador
 src/shared/dom.js     Helpers de interfaz compartidos (escape, byId)
