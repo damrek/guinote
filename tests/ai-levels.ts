@@ -5,8 +5,9 @@
    so the deal never favors a side.
    ========================================================================== */
 "use strict";
+import type {} from "http";
 
-const { loadEngine } = require("../tools/load-engine");
+const { loadEngine } = require("../tools/load-engine") as typeof import("../tools/load-engine");
 
 const G = loadEngine();
 const PAIRS = Number(process.argv[2]) || 12;
@@ -14,7 +15,7 @@ const PAIRS = Number(process.argv[2]) || 12;
    95.8 % over these pairs, so 85 % is a floor, not a target. */
 const MIN_WIN_RATE = 85;
 
-function playMatch(seed, levels) {
+function playMatch(seed: number, levels: Guinote.AiLevel[]): Guinote.Game {
   const game = new G.Game({ seed });
   game.newMatch({ seed });
   game.players.forEach((player, index) => {
@@ -44,8 +45,8 @@ function playMatch(seed, levels) {
   return game;
 }
 
-const EXPERT = ["experto", "normal", "experto", "normal"];
-const NORMAL = ["normal", "experto", "normal", "experto"];
+const EXPERT: Guinote.AiLevel[] = ["experto", "normal", "experto", "normal"];
+const NORMAL: Guinote.AiLevel[] = ["normal", "experto", "normal", "experto"];
 
 let expertStones = 0;
 let normalStones = 0;
@@ -92,7 +93,7 @@ console.log(
     normalStones,
 );
 
-const failures = [];
+const failures: string[] = [];
 if (Number(winRate) < MIN_WIN_RATE) failures.push("victorias por debajo del mínimo");
 if (expertStones <= normalStones) failures.push("piedras insuficientes");
 if (failures.length > 0) {

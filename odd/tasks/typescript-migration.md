@@ -45,7 +45,8 @@ T6 | S1,S2,S4 | delegated (backstop) | engine to .ts: match-runner, coach + benc
 T7 | S1,S2,S4 | delegated (backstop) | src/shared + src/ui to .ts | done (hash lands in the next unit's doc update) — 13 files, emit diffs comment-only; tests/layout.js source filter → .ts; test:ui milestone 40 green; bench identical; lint/fmt/test/server green; guinote.d.ts +~500 lines (interface-layer ambients + Lobby forward-declared for T8)
 T8 | S1,S2,S4 | delegated (backstop) | src/net to .ts | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench identical; Net ambient added (NetHandlers as METHOD declarations → bivariance), Lobby forward refined (LobbyRoom.you/hostSeat nullable, source-proven); test/server/lint/fmt green
 T9 | S1,S2,S4 | delegated → inline (Go usage limit) | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | done (hash lands in the next unit's doc update) — 5 files, emit diffs comment-only; oxlint server.ts glob added (DOM-free guard re-proven); test 166/247774/714, server 298, lint+fmt clean, bench identical
-T10 | S1,S4 | inline | tests to .ts | pending
+T10 | S1,S4 | delegated → inline (usage limits) | tests to .ts | done (hash lands in the next unit's doc update) — 6 suites; emit: marker line per file + one object trailing comma (runner) + 3 erased-cast paren pairs (server), all provably inert; the other 4 files token-identical; test 166/247774/714, server 298, ui 40, bench identical
+T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
 T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
 
 ## Log
@@ -180,3 +181,15 @@ L20. T9 (delegated worker hit an infrastructure limit — OpenCode Go 5-hour cap
      zero `any`/`@ts-ignore` escapes in the five files. Emit diffs: renamed headers plus
      two renamed file-mention comments only; test 166/247774/714, server 298, bench 24 ·
      23–1 (95.8%) · 119–43 identical; lint zero warnings.
+L21. T10 (worker hit the free usage limit mid-typing; parent finished tests/ui.ts
+     inline): making the test scripts modules is mandatory for strict typing (top-level
+     names collide across global scripts), and tsc7 CommonJS then emits exactly one
+     `Object.defineProperty(exports, "__esModule", { value: true });` marker per test
+     (probed: no zero-emit module form exists). AUTHORIZED: the marker line per file,
+     because the emit rule is the proof instrument for zero behavior change, not the
+     criterion; the marker is inert in standalone test entry points. Additional
+     emit deltas, all token-classified against the pre-edit tsc(.js) baseline: 4 of 6
+     files are token-identical apart from the marker; runner has one object-literal
+     trailing comma and server three paren pairs around erased casts. Every delta is
+     provably behavior-neutral, and the full suites (166 / 247774 / 298 / ui 40 /
+     bench 24 · 23–1 · 119–43) pin the outcome.

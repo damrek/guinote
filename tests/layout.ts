@@ -8,8 +8,8 @@
    ========================================================================== */
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
+import fs = require("fs");
+import path = require("path");
 
 /* Compiled into dist/tests: the repo root this suite reads (index.html, css,
    src/ui) is two levels up from the built file. */
@@ -17,7 +17,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 
 let assertions = 0;
-function assert(condition, message) {
+function assert(condition: unknown, message: string): asserts condition {
   assertions += 1;
   if (!condition) throw new Error("FALLO: " + message);
 }
@@ -47,7 +47,7 @@ for (const link of links) {
 }
 
 /** Classes of the first element that matches the opening tag pattern. */
-function classesOf(pattern) {
+function classesOf(pattern: RegExp): string[] {
   const match = html.match(pattern);
   return match ? match[1].split(/\s+/).filter(Boolean) : [];
 }
@@ -67,13 +67,13 @@ assert(
 /* The hero of each header row is the live hand score: five stones, then the
    quiet piedras count, then the hand points. The foot only carries the target,
    so the hand points are never duplicated below the rows. */
-function row(className) {
+function row(className: string): string {
   const match = html.match(
     new RegExp('<div class="score-row ' + className + '">([\\s\\S]*?)</div>'),
   );
   return match ? match[1] : "";
 }
-function ordered(source, ids) {
+function ordered(source: string, ids: string[]): boolean {
   const positions = ids.map((id) => source.indexOf('id="' + id + '"'));
   return positions.every(
     (position, index) => position >= 0 && (index === 0 || positions[index - 1] < position),

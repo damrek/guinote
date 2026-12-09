@@ -403,6 +403,8 @@ declare namespace Guinote {
 
   class AI {
     constructor(game: Game);
+    /** Seeded decision noise; the seeded tests replace it to pin the deal. */
+    rng: () => number;
     /** Chooses a legal card; the only entry point. */
     choose(player: Player): Card;
     /** Legal cards sorted by heuristic score, without noise or randomness. */

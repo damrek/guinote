@@ -3,20 +3,21 @@
    Usage: node tests/validation.js
    ========================================================================== */
 "use strict";
+import type {} from "http";
 
-const { loadEngine } = require("../tools/load-engine");
+const { loadEngine } = require("../tools/load-engine") as typeof import("../tools/load-engine");
 
 const G = loadEngine();
 const { Deck, Rules, Scoring, Game } = G;
 const Coach = G.Coach;
 
 let assertions = 0;
-function assert(condition, message) {
+function assert(condition: unknown, message: string): asserts condition {
   assertions += 1;
   if (!condition) throw new Error("FALLO: " + message);
 }
 
-function mulberry32(seed) {
+function mulberry32(seed: number): () => number {
   return function () {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
@@ -26,15 +27,16 @@ function mulberry32(seed) {
   };
 }
 
-const card = (suit, rank) => G.FULL_DECK.find((c) => c.suit === suit && c.rank === rank);
+const card = (suit: Guinote.Suit, rank: number): Guinote.Card =>
+  G.FULL_DECK.find((c) => c.suit === suit && c.rank === rank) as Guinote.Card;
 
 /** Classic game parked in the cante window with a controlled hand for seat 0. */
-function canteGame(trump, hand, team) {
+function canteGame(trump: Guinote.Suit, hand: string[], team?: number | null): Guinote.Game {
   const game = new Game({ seed: 1, variant: "clasico" });
   game.phase = "canteEnd";
   game.lastTrickTeam = team == null ? 0 : team;
   game.trumpSuit = trump;
-  game.players[0].hand = hand.map((id) => Deck.cardById(id));
+  game.players[0].hand = hand.map((id) => Deck.cardById(id)) as Guinote.Card[];
   return game;
 }
 
@@ -65,8 +67,8 @@ assert(
   "shuffle devuelve una baraja mezclada",
 );
 
-const values = {};
-const powers = {};
+const values: Record<number, number> = {};
+const powers: Record<number, number> = {};
 for (const c of deck) {
   values[c.rank] = c.value;
   powers[c.rank] = c.power;
@@ -251,7 +253,11 @@ function endgameGame() {
    -------------------------------------------------------------------------- */
 
 /* Properties derived from the rules, not from the implementation. */
-function assertLegalProperties(game, player, info) {
+function assertLegalProperties(
+  game: Guinote.Game,
+  player: Guinote.Player,
+  info: Guinote.LegalInfo,
+): void {
   const handIds = new Set(player.hand.map((c) => c.id));
   assert(
     info.cards.every((c) => handIds.has(c.id)),
@@ -270,9 +276,9 @@ function assertLegalProperties(game, player, info) {
   const ledSuit = game.trick[0].card.suit;
   const best = Rules.bestPlay(game.trick, game.trumpSuit);
   const suitCards = player.hand.filter((c) => c.suit === ledSuit);
-  const beats = (c) => Rules.beats(c, best.card, ledSuit, game.trumpSuit);
+  const beats = (c: Guinote.Card) => Rules.beats(c, best!.card, ledSuit, game.trumpSuit);
 
-  if (best.playerId === player.partnerId) {
+  if (best!.playerId === player.partnerId) {
     if (suitCards.length > 0) {
       assert(
         info.cards.every((c) => c.suit === ledSuit),
@@ -324,7 +330,7 @@ let probes = 0;
  * must still be the same. It is a canary test: it catches a real leak,
  * it does not prove the absence of all of them.
  */
-function assertPublicInfoOnly(game, player) {
+function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void {
   if (Rules.legalCards(game, player).length < 2) return;
   const others = game.players.filter((p) => p.id !== player.id && p.hand.length > 0);
   if (others.length < 2) return;
@@ -364,12 +370,12 @@ function assertPublicInfoOnly(game, player) {
    4c. Seed and hand replay
    -------------------------------------------------------------------------- */
 {
-  const layout = (g) =>
+  const layout = (g: Guinote.Game) =>
     g.players.map((p) => p.hand.map((c) => c.id).join("+")).join("|") +
     "#" +
     g.stock.map((c) => c.id).join("+") +
     "#" +
-    g.trumpCard.id;
+    g.trumpCard!.id;
 
   const a = new Game({ seed: 2024 });
   a.newMatch();
@@ -497,7 +503,10 @@ function assertPublicInfoOnly(game, player) {
   assert(result.ok, "la partida recuperada sigue jugando");
 
   assert(Game.fromState(null) === null, "un estado nulo se descarta");
-  assert(Game.fromState({ v: 2 }) === null, "una versión desconocida se descarta");
+  assert(
+    Game.fromState({ v: 2 } as unknown as Guinote.MatchState) === null,
+    "una versión desconocida se descarta",
+  );
   assert(Game.fromState({ ...state, players: [] }) === null, "sin jugadores se descarta");
   assert(
     Game.fromState({ ...state, stock: state.stock.concat("oros-1") }) === null,
@@ -566,12 +575,15 @@ function assertPublicInfoOnly(game, player) {
     "el guardado conserva la clave congelada del resumen",
   );
 
-  const restored = Game.fromState(state);
+  const restored = Game.fromState(state)!;
   assert(
-    restored.lastHand.declarationPoints[0] === game.lastHand.declarationPoints[0],
+    restored.lastHand!.declarationPoints[0] === game.lastHand.declarationPoints[0],
     "el resumen recuperado usa el nombre de dominio",
   );
-  assert(!("cantePoints" in restored.lastHand), "el resumen recuperado no deja la clave congelada");
+  assert(
+    !("cantePoints" in restored.lastHand!),
+    "el resumen recuperado no deja la clave congelada",
+  );
 
   assert(
     Object.keys(state).join(",") ===
@@ -645,7 +657,7 @@ function assertPublicInfoOnly(game, player) {
   game.newMatch({ seed: 7 });
   assert(game.matchTarget === 4, "una partida nueva conserva el objetivo de la mesa");
   game.newMatch({ seed: 7, matchTarget: 6 });
-  assert(game.matchTarget === 6, "una partida nueva puede cambiar el objetivo");
+  assert((game.matchTarget as number) === 6, "una partida nueva puede cambiar el objetivo");
 
   const saved = Game.fromState(JSON.parse(JSON.stringify(game.toState())));
   assert(saved && saved.matchTarget === 6, "las piedras se guardan y se recuperan");
@@ -742,7 +754,9 @@ function assertPublicInfoOnly(game, player) {
     ai.phase = "canteEnd";
     ai.lastTrickTeam = 1;
     ai.trumpSuit = "oros";
-    ai.players[1].hand = ["oros-12", "oros-10", "copas-12", "copas-10"].map(G.Deck.cardById);
+    ai.players[1].hand = ["oros-12", "oros-10", "copas-12", "copas-10"].map(
+      G.Deck.cardById,
+    ) as Guinote.Card[];
     const before = ai.handPoints[1];
     const declared = ai.autoDeclareTeam(1);
     assert(declared && declared.points === 40, "la IA canta el 40 antes que el 20");
@@ -755,7 +769,7 @@ function assertPublicInfoOnly(game, player) {
     ai.phase = "canteEnd";
     ai.lastTrickTeam = 1;
     ai.trumpSuit = "espadas";
-    ai.players[1].hand = ["oros-12", "oros-10"].map(G.Deck.cardById);
+    ai.players[1].hand = ["oros-12", "oros-10"].map(G.Deck.cardById) as Guinote.Card[];
     const before = ai.handPoints[1];
     const declared = ai.autoDeclareTeam(1);
     assert(
@@ -771,7 +785,7 @@ function assertPublicInfoOnly(game, player) {
     team.phase = "canteEnd";
     team.lastTrickTeam = 0;
     team.trumpSuit = "espadas";
-    team.players[0].hand = ["oros-12", "oros-10"].map(G.Deck.cardById);
+    team.players[0].hand = ["oros-12", "oros-10"].map(G.Deck.cardById) as Guinote.Card[];
     assert(team.autoDeclareTeam(0) === null, "la IA no canta por el humano");
     assert(team.availableDeclarations(0).length === 1, "el humano conserva su cante");
     assert(team.passCante(0).ok, "el humano puede pasar");
@@ -780,8 +794,8 @@ function assertPublicInfoOnly(game, player) {
 
   /* A sung cante travels in the save and is not repeated on reload. */
   {
-    let fresh = null;
-    let suit = null;
+    let fresh: Guinote.Game | null = null;
+    let suit: Guinote.Suit | null = null;
     for (let seed = 1; seed <= 1200 && !fresh; seed++) {
       const game = new Game({ seed, variant: "clasico" });
       game.newMatch({ seed });
@@ -797,7 +811,10 @@ function assertPublicInfoOnly(game, player) {
       fresh.phase = "canteEnd";
       fresh.lastTrickTeam = 0;
       const points = suit === fresh.trumpSuit ? 40 : 20;
-      assert(fresh.declarePair(0, points, suit).ok, "el cante se declara antes de guardar");
+      assert(
+        fresh.declarePair(0, points, suit as Guinote.Suit).ok,
+        "el cante se declara antes de guardar",
+      );
       const state = JSON.parse(JSON.stringify(fresh.toState()));
       assert(
         Array.isArray(state.sungCanteSuits[0]) && state.sungCanteSuits[0][0] === suit,
@@ -807,7 +824,10 @@ function assertPublicInfoOnly(game, player) {
       assert(saved, "la partida clásica se guarda");
       assert(saved.declarationPoints[0] === points, "el cante suma en el guardado");
       assert(saved.declaredCalls[0][0].suit === suit, "el recargado conserva el palo");
-      assert(!saved.declarePair(0, points, suit).ok, "al recargar no se repite el cante");
+      assert(
+        !saved.declarePair(0, points, suit as Guinote.Suit).ok,
+        "al recargar no se repite el cante",
+      );
       assert(
         saved.availableDeclarations(0).length === 0,
         "el cante cantado no se ofrece al recargar",
@@ -848,7 +868,7 @@ function assertPublicInfoOnly(game, player) {
   }
 
   /* The seven is not exchanged at the deal. */
-  let dealt = null;
+  let dealt: { game: Guinote.Game; holder: Guinote.Player } | null = null;
   for (let seed = 1; seed <= 1200 && !dealt; seed++) {
     const game = new Game({ seed, variant: "clasico" });
     game.newMatch({ seed });
@@ -863,7 +883,7 @@ function assertPublicInfoOnly(game, player) {
       "el siete sigue en la mano al repartir",
     );
     assert(
-      dealt.game.trumpCard.id !== dealt.game.trumpSuit + "-7",
+      dealt.game.trumpCard!.id !== dealt.game.trumpSuit + "-7",
       "el siete no se cambia automáticamente",
     );
   }
@@ -874,8 +894,8 @@ function assertPublicInfoOnly(game, player) {
     game.phase = "trickEnd";
     game.trumpSuit = "espadas";
     game.trumpCard = G.Deck.cardById("espadas-12");
-    game.players[0].hand = ["espadas-7", "oros-2"].map(G.Deck.cardById);
-    game.trickWinner = { playerId: 0 };
+    game.players[0].hand = ["espadas-7", "oros-2"].map(G.Deck.cardById) as Guinote.Card[];
+    game.trickWinner = { playerId: 0 } as Guinote.Play;
     assert(game.canExchangeSeven(0), "el siete se puede cambiar tras ganar la baza");
     const result = game.exchangeSeven(0);
     assert(result.ok, "el cambio del siete se ejecuta");
@@ -883,7 +903,7 @@ function assertPublicInfoOnly(game, player) {
       game.players[0].hand.some((c) => c.id === "espadas-12"),
       "recibe la carta descubierta",
     );
-    assert(game.trumpCard.id === "espadas-7", "el siete pasa a descubierta");
+    assert(game.trumpCard!.id === "espadas-7", "el siete pasa a descubierta");
     assert(!game.canExchangeSeven(0), "el cambio solo se hace una vez");
   }
 
@@ -892,8 +912,8 @@ function assertPublicInfoOnly(game, player) {
     game.phase = "trickEnd";
     game.trumpSuit = "espadas";
     game.trumpCard = G.Deck.cardById("espadas-2");
-    game.players[0].hand = ["espadas-7"].map(G.Deck.cardById);
-    game.trickWinner = { playerId: 0 };
+    game.players[0].hand = ["espadas-7"].map(G.Deck.cardById) as Guinote.Card[];
+    game.trickWinner = { playerId: 0 } as Guinote.Play;
     assert(!game.canExchangeSeven(0), "no se cambia el siete por una carta sin valor");
   }
 
@@ -902,8 +922,8 @@ function assertPublicInfoOnly(game, player) {
     game.phase = "trickEnd";
     game.trumpSuit = "espadas";
     game.trumpCard = G.Deck.cardById("espadas-12");
-    game.players[0].hand = ["espadas-7"].map(G.Deck.cardById);
-    game.trickWinner = { playerId: 1 };
+    game.players[0].hand = ["espadas-7"].map(G.Deck.cardById) as Guinote.Card[];
+    game.trickWinner = { playerId: 1 } as Guinote.Play;
     assert(!game.canExchangeSeven(0), "solo cambia el siete la pareja que gana la baza");
   }
 
@@ -912,10 +932,10 @@ function assertPublicInfoOnly(game, player) {
     ai.phase = "trickEnd";
     ai.trumpSuit = "espadas";
     ai.trumpCard = G.Deck.cardById("espadas-12");
-    ai.players[1].hand = ["espadas-7"].map(G.Deck.cardById);
-    ai.trickWinner = { playerId: 1 };
+    ai.players[1].hand = ["espadas-7"].map(G.Deck.cardById) as Guinote.Card[];
+    ai.trickWinner = { playerId: 1 } as Guinote.Play;
     assert(ai.autoExchangeSeven(1) !== null, "la IA cambia el siete cuando le conviene");
-    assert(ai.trumpCard.id === "espadas-7", "la IA deja el siete descubierto");
+    assert(ai.trumpCard!.id === "espadas-7", "la IA deja el siete descubierto");
   }
 }
 
@@ -974,7 +994,7 @@ function assertPublicInfoOnly(game, player) {
    4i. Manual cantes: limits, closed hand and old save
    -------------------------------------------------------------------------- */
 {
-  const findSeed = (need) => {
+  const findSeed = (need: (game: Guinote.Game) => boolean): Guinote.Game | null => {
     for (let seed = 1; seed <= 1200; seed++) {
       const game = new Game({ seed, variant: "clasico" });
       game.newMatch({ seed });
@@ -982,7 +1002,7 @@ function assertPublicInfoOnly(game, player) {
     }
     return null;
   };
-  const reySota = (game) => {
+  const reySota = (game: Guinote.Game): boolean => {
     const ids = game.players[0].hand.map((c) => c.id);
     return G.SUIT_ORDER.some((suit) => ids.includes(suit + "-12") && ids.includes(suit + "-10"));
   };
@@ -993,8 +1013,11 @@ function assertPublicInfoOnly(game, player) {
     [0, "oros"],
     [20, "copas"],
     [20, null],
-  ]) {
-    assert(!bad.declarePair(0, points, suit).ok, "declarePair rechaza " + points + "/" + suit);
+  ] as [number, Guinote.Suit | null][]) {
+    assert(
+      !bad.declarePair(0, points, suit as Guinote.Suit).ok,
+      "declarePair rechaza " + points + "/" + suit,
+    );
   }
   assert(bad.handPoints[0] === 0, "un cante inválido no suma puntos");
   bad.phase = "handEnd";
@@ -1010,7 +1033,7 @@ function assertPublicInfoOnly(game, player) {
   for (const [points, expected] of [
     [20, [20]],
     [60, [40, 20]],
-  ]) {
+  ] as [number, number[]][]) {
     const game = findSeed(reySota);
     if (!game) continue;
     const state = JSON.parse(JSON.stringify(game.toState()));
@@ -1060,8 +1083,8 @@ function assertPublicInfoOnly(game, player) {
   game.matchOver = false;
   game.lastTrickWinner = 2;
   assert(game.nextHand(), "la mano siguiente se reparte");
-  assert(game.dealer === 2, "reparte quien ganó la última baza");
-  assert(game.turn === 3, "sale el jugador a su derecha");
+  assert((game.dealer as number) === 2, "reparte quien ganó la última baza");
+  assert((game.turn as number) === 3, "sale el jugador a su derecha");
 }
 
 /* --------------------------------------------------------------------------
@@ -1132,7 +1155,7 @@ function assertPublicInfoOnly(game, player) {
 
   const worst = ranked[ranked.length - 1].card;
   if (worst.id !== best.id) {
-    const other = Coach.advise(game, player, worst);
+    const other = Coach.advise(game, player, worst)!;
     assert(other.same === false, "una carta distinta no se aprueba");
     assert(other.headline.includes(best.fullName), "el titular nombra la alternativa");
     assert(other.reasons.length >= 1, "una jugada distinta trae un motivo");
@@ -1147,7 +1170,7 @@ function assertPublicInfoOnly(game, player) {
     rngCalls += 1;
     return 0.5;
   };
-  const again = Coach.advise(game, player, best);
+  const again = Coach.advise(game, player, best)!;
   assert(rngCalls === 0, "el entrenador no consume azar");
   assert(again.best.id === best.id, "el entrenador es determinista");
   assert(
@@ -1178,7 +1201,7 @@ for (let seed = 1; seed <= 80; seed++) {
   assert(game.accountedCards() === 40, "40 cartas contabilizadas al repartir");
 
   let steps = 0;
-  let handPlayed = new Set();
+  let handPlayed = new Set<string>();
 
   while (!game.matchOver && steps++ < 20000) {
     if (game.phase === "playing") {
@@ -1296,7 +1319,7 @@ assert(named.players[0].name === "Ana", "el mapa guardado se puede volver a apli
 
 Names.apply(named, { 0: "   ", 2: "<>" });
 assert(
-  named.players[0].name === "Tú" && named.players[2].name === "Nuria",
+  (named.players[0].name as string) === "Tú" && (named.players[2].name as string) === "Nuria",
   "un nombre vacío o inválido devuelve el original",
 );
 

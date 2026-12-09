@@ -7,40 +7,45 @@
    the active-seat policy, the decider adapter and the stale-step guard.
    ========================================================================== */
 "use strict";
+import type {} from "http";
 
-const { loadEngine } = require("../tools/load-engine");
+const { loadEngine } = require("../tools/load-engine") as typeof import("../tools/load-engine");
 
 const G = loadEngine();
 const { Deck, Game, MatchRunner, Rules } = G;
 
 let assertions = 0;
-function assert(condition, message) {
+function assert(condition: unknown, message: string): asserts condition {
   assertions += 1;
   if (!condition) throw new Error("FALLO: " + message);
 }
 
 const SEED = 4242;
 
-function seeded(options = {}) {
+function seeded(options: Guinote.GameOptions = {}): Guinote.Game {
   const game = new Game(Object.assign({ seed: SEED }, options));
   game.newMatch({});
   return game;
 }
 
 /** Deterministic decider: the first legal card, never a random choice. */
-function firstLegal(game, player) {
+function firstLegal(game: Guinote.Game, player: Guinote.Player): Guinote.Card {
   return Rules.legalCards(game, player)[0];
 }
 
-function next(game, activeSeats) {
+function next(game: Guinote.Game, activeSeats: number[]): Guinote.RunnerStep {
   return MatchRunner.nextStep(game, { activeSeats });
 }
 
-function apply(game, step, options = {}) {
+function apply(
+  game: Guinote.Game,
+  step: Guinote.RunnerStep,
+  options: Guinote.RunnerOptions = {},
+): Guinote.RunnerApplyResult {
   return MatchRunner.applyStep(game, step, Object.assign({ decider: firstLegal }, options));
 }
 
-function emptyHands(game) {
+function emptyHands(game: Guinote.Game): void {
   for (const player of game.players) player.hand = [];
 }
 
@@ -81,7 +86,10 @@ function emptyHands(game) {
     "applyStep juega el paso automático",
   );
   assert(game.played.length === before + 1, "la carta entra en el juego");
-  assert(applied.result && applied.result.ok, "el resultado del motor viaja en el paso");
+  assert(
+    applied.result && (applied.result as { ok: boolean }).ok,
+    "el resultado del motor viaja en el paso",
+  );
 }
 
 {
@@ -116,17 +124,17 @@ function emptyHands(game) {
 /* --------------------------------------------------------------------------
    4. trickEnd: exchange wait, exchange auto, close trick
    -------------------------------------------------------------------------- */
-function exchangeGame(sevenSeat = 0) {
+function exchangeGame(sevenSeat: number = 0): Guinote.Game {
   const game = new Game({ seed: 7, variant: "clasico" });
   game.newMatch({});
   game.phase = "trickEnd";
-  game.trickWinner = { playerId: 0 };
+  game.trickWinner = { playerId: 0 } as Guinote.Play;
   game.trumpSuit = "oros";
   game.trumpCard = Deck.cardById("oros-3");
   game.trumpCardDrawn = false;
   game.exchangeDone = false;
   emptyHands(game);
-  game.players[sevenSeat].hand = [Deck.cardById("oros-7")];
+  game.players[sevenSeat].hand = [Deck.cardById("oros-7")!];
   return game;
 }
 
@@ -175,7 +183,7 @@ function exchangeGame(sevenSeat = 0) {
 /* --------------------------------------------------------------------------
    5. canteEnd: declaration wait, declaration auto, close trick
    -------------------------------------------------------------------------- */
-function canteGame(team = 0) {
+function canteGame(team: number = 0): Guinote.Game {
   const game = new Game({ seed: 7, variant: "clasico" });
   game.newMatch({});
   game.phase = "canteEnd";
@@ -184,7 +192,7 @@ function canteGame(team = 0) {
   game.trumpSuit = "oros";
   game.canteTaken = false;
   emptyHands(game);
-  game.players[0].hand = [Deck.cardById("oros-12"), Deck.cardById("oros-10")];
+  game.players[0].hand = [Deck.cardById("oros-12")!, Deck.cardById("oros-10")!];
   return game;
 }
 
@@ -204,7 +212,10 @@ function canteGame(team = 0) {
   );
   const applied = apply(autoGame, auto, { activeSeats: [] });
   assert(applied.ok && autoGame.canteTaken, "el cante automático se aplica");
-  assert(applied.result && applied.result.points === 40, "se canta el 40 de triunfo");
+  assert(
+    applied.result && (applied.result as { points: number }).points === 40,
+    "se canta el 40 de triunfo",
+  );
   const after = next(autoGame, []);
   assert(after.kind === "auto" && after.action === "closeTrick", "tras el cante la baza se cierra");
 }
@@ -243,7 +254,7 @@ function canteGame(team = 0) {
 {
   const game = seeded();
   game.phase = "handEnd";
-  game.lastHand = { handNumber: 1, points: [65, 65], matchOver: false };
+  game.lastHand = { handNumber: 1, points: [65, 65], matchOver: false } as Guinote.HandSummary;
   const end = next(game, [0]);
   assert(end.kind === "end" && end.summary === game.lastHand, "el fin de mano devuelve el resumen");
 
@@ -262,7 +273,11 @@ function canteGame(team = 0) {
   const wait = next(game, [0]);
   assert(apply(game, wait, { activeSeats: [0] }).ok === false, "un paso de espera no se aplica");
   assert(
-    MatchRunner.applyStep(game, { kind: "auto", action: "invented", seat: 0 }).ok === false,
+    MatchRunner.applyStep(game, {
+      kind: "auto",
+      action: "invented",
+      seat: 0,
+    } as unknown as Guinote.RunnerStep).ok === false,
     "un paso desconocido se rechaza",
   );
   assert(MatchRunner.applyStep(game, null).ok === false, "un paso nulo se rechaza sin lanzar");
@@ -271,7 +286,11 @@ function canteGame(team = 0) {
 /* --------------------------------------------------------------------------
    8. A seeded hand through the runner, for both variants
    -------------------------------------------------------------------------- */
-function playHands(seed, variant, handsToPlay) {
+function playHands(
+  seed: number,
+  variant: Guinote.Variant,
+  handsToPlay: number,
+): { game: Guinote.Game; hands: number } {
   const game = new Game({ seed, variant });
   game.newMatch({});
   const activeSeats = [0];
@@ -322,7 +341,7 @@ function playHands(seed, variant, handsToPlay) {
   return { game, hands };
 }
 
-for (const variant of ["mesa", "clasico"]) {
+for (const variant of ["mesa", "clasico"] as Guinote.Variant[]) {
   const run = playHands(777, variant, 3);
   assert(run.hands >= 1, variant + ": se juega al menos una mano completa");
   assert(

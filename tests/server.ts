@@ -4,30 +4,88 @@
    ========================================================================== */
 "use strict";
 
-const { loadEngine, ROOT } = require("../tools/load-engine");
-const { Room, RoomRegistry } = require("../server/rooms");
-const { buildView } = require("../server/view");
-const { createServer } = require("../server.js");
-const http = require("http");
-const fs = require("fs");
-const zlib = require("zlib");
+const { loadEngine, ROOT } =
+  require("../tools/load-engine") as typeof import("../tools/load-engine");
+const { Room, RoomRegistry } = require("../server/rooms") as typeof import("../server/rooms");
+const { buildView } = require("../server/view") as typeof import("../server/view");
+const { createServer } = require("../server.js") as typeof import("../server");
+import http = require("http");
+import fs = require("fs");
+import zlib = require("zlib");
 
 const G = loadEngine();
 
 let assertions = 0;
-function assert(condition, message) {
+function assert(condition: unknown, message: string): asserts condition {
   assertions += 1;
   if (!condition) throw new Error("FALLO: " + message);
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-function fakeSocket() {
+/** The view a room sends as a plain object (only the fields these checks read). */
+interface FakeView {
+  players: { hand: string[]; name: string }[];
+  phase: string;
+  lastHand: { points: number[] } | null;
+  afk: boolean[];
+  turnRemainingMs: number;
+  matchTarget: number;
+  played: string[];
+}
+
+/** One parsed frame in a fake socket's inbox. */
+interface FakeMessage {
+  t: string;
+  room?: Guinote.LobbyRoom;
+  view?: FakeView;
+  message?: unknown;
+  [key: string]: unknown;
+}
+
+/** A room whose match has started; the room itself types `game` as nullable. */
+type StartedRoom = InstanceType<typeof Room> & { game: Guinote.Game };
+
+/** A client socket returned by the ws double used in the transport checks. */
+type WsClient = InstanceType<typeof import("ws").WebSocket>;
+
+/** One structured log line captured by the transport checks. */
+interface LogRow {
+  level: string;
+  event: string;
+  [key: string]: unknown;
+}
+
+/** One parsed frame in a ws client's inbox. */
+interface InboxRow {
+  t: string;
+  code?: string;
+  token?: string;
+  seat?: number;
+  rejoined?: boolean;
+  room?: Guinote.LobbyRoom;
+  view?: FakeView;
+  message?: string;
+  [key: string]: unknown;
+}
+
+/** A socket double: the room only needs send() and close(). */
+interface FakeSocket {
+  messages: FakeMessage[];
+  closed: boolean;
+  send(message: unknown): void;
+  close(): void;
+  last(type: string): FakeMessage | null;
+  count(type: string): number;
+  reset(): void;
+}
+
+function fakeSocket(): FakeSocket {
   return {
     messages: [],
     closed: false,
     send(message) {
-      this.messages.push(message);
+      this.messages.push(message as FakeMessage);
     },
     close() {
       this.closed = true;
@@ -48,8 +106,8 @@ function fakeSocket() {
 }
 
 /** Every card that appears in a JSON (`oros-3`, `copas-10`...). */
-function cardsIn(value) {
-  const found = new Set();
+function cardsIn(value: unknown): Set<string> {
+  const found = new Set<string>();
   const text = JSON.stringify(value);
   const pattern = /"(oros|copas|espadas|bastos)-(\d+)"/g;
   let match = pattern.exec(text);
@@ -60,17 +118,17 @@ function cardsIn(value) {
   return found;
 }
 
-function makeRoom(options = {}) {
+function makeRoom(options: Record<string, unknown> = {}) {
   const room = new Room({
     code: "TEST1",
     G,
     delays: { ai: 5, trick: 5, hand: 30 },
     ...options,
   });
-  return room;
+  return room as StartedRoom;
 }
 
-function seedGame() {
+function seedGame(): Guinote.Game {
   const game = new G.Game({ seed: 4242 });
   game.newMatch({});
   return game;
@@ -134,7 +192,7 @@ function seedGame() {
     odd.players[2].team === 0 && odd.players[2].id === 2,
     "la pareja sigue siendo el asiento 2 y su equipo",
   );
-  const back = G.Game.fromView(odd);
+  const back = G.Game.fromView(odd as unknown as Guinote.ViewState);
   assert(back && back.stones[0] === 1, "la vista se puede reconstruir en el cliente");
 }
 
@@ -156,11 +214,11 @@ function seedGame() {
   assert(!room.setConfig(1, 4).ok, "solo el anfitrión cambia las piedras");
   assert(room.setConfig(0, 4).ok, "el anfitrión cambia las piedras");
   assert(
-    room.matchTarget === 4 && a.last("room").room.matchTarget === 4,
+    room.matchTarget === 4 && a.last("room")!.room!.matchTarget === 4,
     "el cambio llega a la sala",
   );
   room.setConfig(0, 1);
-  assert(room.matchTarget === 3, "el cambio no baja de 3");
+  assert((room.matchTarget as number) === 3, "el cambio no baja de 3");
   assert(room.start(0).ok, "la partida arranca con las piedras elegidas");
   assert(room.game.matchTarget === 3, "el motor juega a las piedras de la sala");
   assert(!room.setConfig(0, 5).ok, "con la partida en marcha no se cambian las piedras");
@@ -174,7 +232,7 @@ async function roomFlow() {
   const registry = new RoomRegistry({ G });
   const created = registry.create({ delays: { ai: 5, trick: 5, hand: 30 } });
   assert(created.ok, "se crea una sala");
-  const room = created.room;
+  const room = created.room as StartedRoom;
   assert(/^[A-Z2-9]{5}$/.test(room.code), "el código tiene cinco caracteres seguros");
 
   const a = fakeSocket();
@@ -186,34 +244,35 @@ async function roomFlow() {
   assert(room.hostSeat() === 0, "el anfitrión es el primero");
 
   room.broadcastRoom();
-  const lobby = a.last("room").room;
+  const lobby = a.last("room")!.room!;
   assert(
     lobby.seats[0].nick === "Ana" && lobby.seats[1].nick === "Beto",
     "la sala reparte nombres por asiento",
   );
   assert(lobby.seats[2].free && lobby.seats[3].free, "los asientos libres se anuncian");
-  assert(lobby.you === 0 && b.last("room").room.you === 1, "cada uno sabe qué asiento ocupa");
-  assert(!JSON.stringify(lobby).includes(joinA.token), "la sala nunca manda tokens");
+  assert(lobby.you === 0 && b.last("room")!.room!.you === 1, "cada uno sabe qué asiento ocupa");
+  assert(!JSON.stringify(lobby).includes(joinA.token as string), "la sala nunca manda tokens");
 
   assert(!room.start(1).ok, "solo el anfitrión puede empezar");
   assert(room.chatMessage(0, "  hola   mesa ").ok, "el chat acepta un mensaje");
-  const chat = b.last("chat").message;
+  const chat = b.last("chat")!.message as { text: string; nick: string };
   assert(chat.text === "hola mesa" && chat.nick === "Ana", "el chat se limpia y firma");
 
   assert(room.setReady(1, true).ok, "marcarse listo funciona");
-  assert(b.last("room").room.seats[1].ready === true, "la sala ve el listo");
+  assert(b.last("room")!.room!.seats[1].ready === true, "la sala ve el listo");
 
   assert(!room.sit(0, 1).ok, "no se puede ocupar un asiento lleno");
-  assert(room.sit(0, 3).ok && room.seats[3].nick === "Ana", "cambiar de asiento mueve al jugador");
+  assert(room.sit(0, 3).ok && room.seats[3]!.nick === "Ana", "cambiar de asiento mueve al jugador");
   room.sit(3, 0);
 
   assert(room.start(0).ok, "el anfitrión arranca la partida");
   assert(room.status === "playing", "la sala pasa a jugar");
-  const state = a.last("state").view;
+  const state = a.last("state")!.view!;
   assert(state && state.players[0].hand.length === 6, "al arrancar llega la mano propia");
   assert(state.players[1].name === "Beto", "los nombres de la sala llegan al motor");
   assert(
-    room.game.players[1].nick === undefined && room.game.players[1].name === "Beto",
+    (room.game.players[1] as { nick?: string }).nick === undefined &&
+      room.game.players[1].name === "Beto",
     "el motor conoce el nombre del asiento",
   );
   assert(
@@ -230,7 +289,7 @@ async function roomFlow() {
   const played = room.play(seat, "oros-99");
   assert(!played.ok, "una carta que no está en la mano se rechaza");
   assert(room.play(seat, cardId).ok, "la carta legal se acepta");
-  assert(a.last("state").view.players[0].hand.length === 5, "la mano se actualiza");
+  assert(a.last("state")!.view!.players[0].hand.length === 5, "la mano se actualiza");
 
   // The other human also has to play before the AI acts.
   const second = room.game.turn;
@@ -275,14 +334,14 @@ async function fullHandFlow() {
   assert(room.game.phase === "handEnd" || room.game.phase === "matchEnd", "la mano llega al final");
   assert(room.game.handPoints[0] + room.game.handPoints[1] === 130, "la mano reparte 130 puntos");
   assert(room.game.history.length === 10, "la mano tiene diez bazas");
-  const state = socket.last("state").view;
+  const state = socket.last("state")!.view!;
   assert(state.phase === "handEnd" || state.phase === "matchEnd", "el cliente ve el cierre");
   assert(state.lastHand && state.lastHand.points.length === 2, "llega el resumen de la mano");
 
   const before = room.game.handNumber;
   assert(room.nextHand(0).ok, "el humano pide la mano siguiente");
   assert(room.game.handNumber === before + 1, "la mano avanza");
-  assert(room.game.phase === "playing", "se vuelve a jugar");
+  assert((room.game.phase as string) === "playing", "se vuelve a jugar");
   room.cancelTimer();
 }
 
@@ -298,24 +357,24 @@ async function fullHandFlow() {
 
   first.close();
   room.leave(0, first);
-  assert(room.seats[0].connected === false, "la caída marca el asiento sin conexión");
+  assert(room.seats[0]!.connected === false, "la caída marca el asiento sin conexión");
 
   const second = fakeSocket();
-  const back = room.join({ token: joined.token, socket: second });
+  const back = room.join({ token: (joined as { token: string }).token, socket: second });
   assert(back.ok && back.seat === 0 && back.rejoined, "el token devuelve al mismo asiento");
   assert(
     room.game.players[0].hand.map((card) => card.id).join(",") === handBefore,
     "al volver se conserva la mano",
   );
   assert(
-    room.seats[0].socket === second && room.seats[0].connected,
+    room.seats[0]!.socket === second && room.seats[0]!.connected,
     "el asiento vuelve a estar conectado",
   );
 
   // Closing the old socket must not release the new one.
   room.leave(0, first);
   assert(
-    room.seats[0].socket === second && room.seats[0].connected,
+    room.seats[0]!.socket === second && room.seats[0]!.connected,
     "un cierre atrasado no desconecta la reconexión",
   );
 
@@ -330,7 +389,10 @@ async function staticFlow() {
   const app = createServer({ engine: G, logger: () => {} });
   const address = await app.listen(0, "127.0.0.1");
 
-  const request = (pathname, options = {}) =>
+  const request = (
+    pathname: string,
+    options: { method?: string; headers?: Record<string, string> } = {},
+  ): Promise<{ status: number | undefined; headers: http.IncomingHttpHeaders; body: Buffer }> =>
     new Promise((resolve, reject) => {
       const req = http.request(
         {
@@ -341,8 +403,8 @@ async function staticFlow() {
           headers: options.headers || {},
         },
         (res) => {
-          const chunks = [];
-          res.on("data", (chunk) => chunks.push(chunk));
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk: Buffer) => chunks.push(chunk));
           res.on("end", () =>
             resolve({
               status: res.statusCode,
@@ -358,7 +420,10 @@ async function staticFlow() {
 
   const plain = await request("/");
   assert(plain.status === 200, "index.html se sirve con 200");
-  assert(plain.headers["content-type"].startsWith("text/html"), "index.html lleva su tipo");
+  assert(
+    (plain.headers["content-type"] as string).startsWith("text/html"),
+    "index.html lleva su tipo",
+  );
   const indexStat = fs.statSync(ROOT + "/index.html");
   const expectedEtag =
     '"' + indexStat.size.toString(16) + "-" + Math.floor(indexStat.mtimeMs).toString(16) + '"';
@@ -367,17 +432,17 @@ async function staticFlow() {
   assert(plain.headers["cache-control"] === "no-cache", "el HTML se revalida siempre");
   assert(plain.headers["x-content-type-options"] === "nosniff", "el HTML conserva nosniff");
   assert(
-    /default-src 'self'/.test(plain.headers["content-security-policy"] || ""),
+    /default-src 'self'/.test((plain.headers["content-security-policy"] as string) || ""),
     "el HTML lleva una CSP estricta",
   );
   assert(
-    !/unsafe-inline|unsafe-eval/.test(plain.headers["content-security-policy"] || ""),
+    !/unsafe-inline|unsafe-eval/.test((plain.headers["content-security-policy"] as string) || ""),
     "la CSP no permite código ni estilos inline",
   );
   assert(plain.headers["x-frame-options"] === "DENY", "el HTML no se puede enmarcar");
   assert(plain.headers["referrer-policy"] === "no-referrer", "el HTML no filtra el referente");
   assert(
-    /camera=\(\)/.test(plain.headers["permissions-policy"] || ""),
+    /camera=\(\)/.test((plain.headers["permissions-policy"] || "") as string),
     "el HTML apaga permisos que no usa",
   );
   assert(
@@ -402,7 +467,7 @@ async function staticFlow() {
   assert(zipped.status === 200, "el HTML comprimido se sirve con 200");
   assert(zipped.headers["content-encoding"] === "gzip", "con gzip el HTML viene comprimido");
   assert(
-    /accept-encoding/i.test(zipped.headers.vary || ""),
+    /accept-encoding/i.test((zipped.headers.vary || "") as string),
     "la respuesta varía por Accept-Encoding",
   );
   assert(zipped.body.length < plain.body.length, "el HTML comprimido pesa menos");
@@ -432,7 +497,10 @@ async function staticFlow() {
     revalidated.headers["content-security-policy"] === plain.headers["content-security-policy"],
     "el 304 también lleva la CSP",
   );
-  assert(/accept-encoding/i.test(revalidated.headers.vary || ""), "el 304 conserva el Vary");
+  assert(
+    /accept-encoding/i.test((revalidated.headers.vary || "") as string),
+    "el 304 conserva el Vary",
+  );
 
   const listed = await request("/", {
     headers: { "If-None-Match": '"ajena", ' + plain.headers.etag + ', "otra"' },
@@ -503,7 +571,7 @@ async function staticFlow() {
     "el naipe llega entero",
   );
   const artAgain = await request("/assets/cards/oros-1.png", {
-    headers: { "If-None-Match": art.headers.etag },
+    headers: { "If-None-Match": art.headers.etag as string },
   });
   assert(artAgain.status === 304 && artAgain.body.length === 0, "el naipe también responde 304");
   assert(
@@ -538,7 +606,7 @@ async function staticFlow() {
   const absent = await request("/assets/cards/no-existe.png");
   assert(absent.status === 404, "un naipe ausente da 404");
   assert(
-    /default-src 'self'/.test(absent.headers["content-security-policy"] || ""),
+    /default-src 'self'/.test((absent.headers["content-security-policy"] as string) || ""),
     "el 404 también lleva la CSP",
   );
 
@@ -549,7 +617,7 @@ async function staticFlow() {
    7. Real HTTP server + WebSocket
    -------------------------------------------------------------------------- */
 async function websocketFlow() {
-  const logs = [];
+  const logs: LogRow[] = [];
   const app = createServer({
     engine: G,
     logger: (level, event, fields) => logs.push({ level, event, ...fields }),
@@ -557,9 +625,9 @@ async function websocketFlow() {
   const address = await app.listen(0, "127.0.0.1");
   const httpBase = "http://127.0.0.1:" + address.port;
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
+  const WebSocket = require("ws") as typeof import("ws");
 
-  const status = async (path) => (await fetch(httpBase + path)).status;
+  const status = async (path: string): Promise<number> => (await fetch(httpBase + path)).status;
   assert((await status("/")) === 200, "el servidor publica index.html");
   assert((await status("/dist/src/ui/ui.js")) === 200, "el servidor publica los módulos de dist/");
   assert((await status("/css/base.css")) === 200, "el servidor publica las hojas de css/");
@@ -582,15 +650,15 @@ async function websocketFlow() {
   );
   assert((await status("/")) === 200, "el servidor sigue en pie tras la petición nula");
 
-  const open = (url) =>
-    new Promise((resolve, reject) => {
+  const open = (url: string): Promise<WsClient> =>
+    new Promise<WsClient>((resolve, reject) => {
       const socket = new WebSocket(url);
       socket.once("open", () => resolve(socket));
       socket.once("error", reject);
     });
 
   const clientA = await open(base);
-  const inboxA = [];
+  const inboxA: InboxRow[] = [];
   clientA.on("message", (raw) => inboxA.push(JSON.parse(String(raw))));
 
   clientA.send(JSON.stringify({ t: "create", nick: "Ana", matchTarget: 3 }));
@@ -598,18 +666,18 @@ async function websocketFlow() {
   const joined = inboxA.find((message) => message.t === "joined");
   assert(joined && joined.code && joined.token, "crear sala devuelve código y token");
   const lobby = inboxA.find((message) => message.t === "room");
-  assert(lobby && lobby.room.seats[0].nick === "Ana", "el creador recibe la sala");
-  assert(lobby && lobby.room.matchTarget === 3, "la sala anuncia las piedras pedidas");
+  assert(lobby && lobby.room!.seats[0]!.nick === "Ana", "el creador recibe la sala");
+  assert(lobby && lobby.room!.matchTarget === 3, "la sala anuncia las piedras pedidas");
 
   const clientB = await open(base);
-  const inboxB = [];
+  const inboxB: InboxRow[] = [];
   clientB.on("message", (raw) => inboxB.push(JSON.parse(String(raw))));
   clientB.send(JSON.stringify({ t: "hello", code: joined.code, nick: "Beto" }));
   await wait(120);
   const joinedB = inboxB.find((message) => message.t === "joined");
   assert(joinedB && joinedB.seat === 1, "el invitado entra en el asiento libre");
   assert(
-    inboxA.some((message) => message.t === "room" && message.room.seats[1].nick === "Beto"),
+    inboxA.some((message) => message.t === "room" && message.room!.seats[1]!.nick === "Beto"),
     "el anfitrión ve entrar al invitado",
   );
   assert(
@@ -622,7 +690,7 @@ async function websocketFlow() {
   );
 
   /* A room that throws must be answered and logged without killing the socket. */
-  const room = app.registry.get(joined.code);
+  const room = app.registry.get(joined.code) as StartedRoom;
   const originalChat = room.chatMessage;
   room.chatMessage = () => {
     throw new Error("fallo de prueba");
@@ -631,13 +699,16 @@ async function websocketFlow() {
   clientA.send(JSON.stringify({ t: "chat", text: "hola" }));
   await wait(120);
   const failure = inboxA.find((message) => message.t === "error");
-  assert(failure && /Error interno/.test(failure.message), "un fallo interno responde con error");
+  assert(
+    failure && /Error interno/.test(failure.message as string),
+    "un fallo interno responde con error",
+  );
   assert(
     logs.some(
       (entry) =>
         entry.event === "message.failed" &&
         entry.level === "error" &&
-        /fallo de prueba/.test(entry.message),
+        /fallo de prueba/.test(entry.message as string),
     ),
     "el fallo interno se registra con contexto",
   );
@@ -646,7 +717,10 @@ async function websocketFlow() {
   clientA.send(JSON.stringify({ t: "chat", text: "sigo" }));
   await wait(120);
   assert(
-    inboxA.some((message) => message.t === "chat" && message.message.text === "sigo"),
+    inboxA.some(
+      (message) =>
+        message.t === "chat" && (message.message as unknown as { text: string }).text === "sigo",
+    ),
     "el chat funciona después del fallo",
   );
 
@@ -662,7 +736,9 @@ async function websocketFlow() {
     "un registro que falla responde error",
   );
   assert(
-    logs.some((entry) => entry.event === "message.failed" && /registro roto/.test(entry.message)),
+    logs.some(
+      (entry) => entry.event === "message.failed" && /registro roto/.test(entry.message as string),
+    ),
     "el fallo del registro también se registra",
   );
   app.registry.create = originalCreate;
@@ -672,16 +748,16 @@ async function websocketFlow() {
   const stateA = inboxA.filter((message) => message.t === "state").pop();
   const stateB = inboxB.filter((message) => message.t === "state").pop();
   assert(stateA && stateB, "los dos reciben el estado de la partida");
-  assert(stateA.view.matchTarget === 3, "el estado viaja con las piedras de la sala");
+  assert(stateA.view!.matchTarget === 3, "el estado viaja con las piedras de la sala");
   assert(
-    stateA.view.players[0].hand.length === 6 && stateB.view.players[0].hand.length === 6,
+    stateA.view!.players[0].hand.length === 6 && stateB.view!.players[0].hand.length === 6,
     "cada uno recibe su mano",
   );
-  const cardsA = cardsIn(stateA.view);
-  const mineA = new Set(stateA.view.players[0].hand);
+  const cardsA = cardsIn(stateA.view!);
+  const mineA = new Set(stateA.view!.players[0].hand);
   for (const id of cardsA) {
-    const inB = stateB.view.players[0].hand.includes(id);
-    if (inB) assert(mineA.has(id) || stateB.view.played.includes(id), "A no ve la mano de B");
+    const inB = stateB.view!.players[0].hand.includes(id);
+    if (inB) assert(mineA.has(id) || stateB.view!.played.includes(id), "A no ve la mano de B");
   }
 
   clientA.close();
@@ -693,7 +769,7 @@ async function websocketFlow() {
    8. Origin check on the WebSocket upgrade
    -------------------------------------------------------------------------- */
 async function originFlow() {
-  const logs = [];
+  const logs: LogRow[] = [];
   const app = createServer({
     engine: G,
     allowedOrigins: ["http://mesa.example"],
@@ -701,10 +777,12 @@ async function originFlow() {
   });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
+  const WebSocket = require("ws") as typeof import("ws");
 
-  const attempt = (origin) =>
-    new Promise((resolve) => {
+  const attempt = (
+    origin: string | string[] | undefined,
+  ): Promise<{ open: boolean; status?: number }> =>
+    new Promise<{ open: boolean; status?: number }>((resolve) => {
       const socket = new WebSocket(
         base,
         origin === undefined ? {} : { headers: { Origin: origin } },
@@ -755,7 +833,7 @@ async function originFlow() {
    9. Rate limits: chat per socket and rooms per address
    -------------------------------------------------------------------------- */
 async function rateFlow() {
-  const logs = [];
+  const logs: LogRow[] = [];
   const app = createServer({
     engine: G,
     logger: (level, event, fields) => logs.push({ level, event, ...fields }),
@@ -767,9 +845,9 @@ async function rateFlow() {
   });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
-  const inbox = [];
-  const socket = await new Promise((resolve, reject) => {
+  const WebSocket = require("ws") as typeof import("ws");
+  const inbox: InboxRow[] = [];
+  const socket = await new Promise<WsClient>((resolve, reject) => {
     const client = new WebSocket(base);
     client.once("open", () => resolve(client));
     client.once("error", reject);
@@ -792,7 +870,10 @@ async function rateFlow() {
   socket.send(JSON.stringify({ t: "chat", text: "una más" }));
   await wait(120);
   const chatLimit = inbox.find((message) => message.t === "error");
-  assert(chatLimit && /demasiado rápido/i.test(chatLimit.message), "el chat corta al pasarse");
+  assert(
+    chatLimit && /demasiado rápido/i.test(chatLimit.message as string),
+    "el chat corta al pasarse",
+  );
   assert(
     logs.some((entry) => entry.event === "rate.limited" && entry.limit === "chat"),
     "el límite de chat se registra",
@@ -809,7 +890,7 @@ async function rateFlow() {
   await wait(120);
   const createLimit = inbox.find((message) => message.t === "error");
   assert(
-    createLimit && /Demasiadas salas/.test(createLimit.message),
+    createLimit && /Demasiadas salas/.test(createLimit.message as string),
     "crear salas también se corta",
   );
   assert(
@@ -823,7 +904,9 @@ async function rateFlow() {
   }
   await wait(150);
   assert(
-    inbox.some((message) => message.t === "error" && /intentos de entrada/i.test(message.message)),
+    inbox.some(
+      (message) => message.t === "error" && /intentos de entrada/i.test(message.message as string),
+    ),
     "entrar en salas también se corta",
   );
   assert(
@@ -842,9 +925,9 @@ async function defaultLimitsFlow() {
   const app = createServer({ engine: G, logger: () => {} });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
-  const inbox = [];
-  const socket = await new Promise((resolve, reject) => {
+  const WebSocket = require("ws") as typeof import("ws");
+  const inbox: InboxRow[] = [];
+  const socket = await new Promise<WsClient>((resolve, reject) => {
     const client = new WebSocket(base);
     client.once("open", () => resolve(client));
     client.once("error", reject);
@@ -899,14 +982,17 @@ async function defaultLimitsFlow() {
    -------------------------------------------------------------------------- */
 {
   const registry = new RoomRegistry({ G });
-  const room = registry.create({}).room;
+  const room = (registry.create({}) as { room: StartedRoom }).room;
   assert(room.join({ nick: "A", socket: fakeSocket() }).ok, "entra el primero");
   assert(room.join({ nick: "B", socket: fakeSocket() }).ok, "entra el segundo");
   assert(room.join({ nick: "C", socket: fakeSocket() }).ok, "entra el tercero");
   assert(room.join({ nick: "D", socket: fakeSocket() }).ok, "entra el cuarto");
   const fifth = room.join({ nick: "E", socket: fakeSocket() });
   assert(!fifth.ok && /llena/.test(fifth.error), "la quinta persona no entra");
-  assert(!registry.join({ code: "NOPEX" }).ok, "un código inexistente se rechaza");
+  assert(
+    !registry.join({ code: "NOPEX" } as unknown as { code: string; socket: FakeSocket }).ok,
+    "un código inexistente se rechaza",
+  );
   assert(
     registry.get(room.code) === room,
     "la sala se encuentra por código en minúsculas o mayúsculas",
@@ -936,7 +1022,7 @@ async function classicFlow() {
     "bastos-5",
     "espadas-2",
     "espadas-4",
-  ].map((id) => G.Deck.cardById(id));
+  ].map((id) => G.Deck.cardById(id) as Guinote.Card);
   assert(room.declare(0, 20, "oros").ok, "el humano canta online");
   room.cancelTimer();
   const canteView = buildView(game, 0);
@@ -945,7 +1031,7 @@ async function classicFlow() {
 
   game.phase = "trickEnd";
   game.lastTrickTeam = 0;
-  game.trickWinner = { playerId: 0 };
+  game.trickWinner = { playerId: 0 } as Guinote.Play;
   game.trumpCard = G.Deck.cardById("espadas-12");
   game.trumpCardDrawn = false;
   game.exchangeDone = false;
@@ -956,10 +1042,10 @@ async function classicFlow() {
     "bastos-5",
     "espadas-2",
     "espadas-4",
-  ].map((id) => G.Deck.cardById(id));
+  ].map((id) => G.Deck.cardById(id) as Guinote.Card);
   assert(room.exchange(0).ok, "el humano cambia el siete online");
   room.cancelTimer();
-  assert(game.trumpCard.id === "espadas-7", "el siete queda descubierto");
+  assert(game.trumpCard!.id === "espadas-7", "el siete queda descubierto");
   const exchangeView = buildView(game, 0);
   assert(exchangeView.trumpCard === "espadas-7", "la vista lleva el siete descubierto");
   assert(exchangeView.exchangeDone, "la vista cierra el cambio");
@@ -975,7 +1061,7 @@ async function classicFlow() {
     "bastos-5",
     "espadas-2",
     "espadas-4",
-  ].map((id) => G.Deck.cardById(id));
+  ].map((id) => G.Deck.cardById(id) as Guinote.Card);
   assert(room.passCante(0).ok, "el humano pasa el cante online");
   room.cancelTimer();
   assert(game.canteTaken === false, "pasar cierra la ventana online");
@@ -986,18 +1072,19 @@ async function classicFlow() {
    13. AFK: the table warns, waits and then the AI plays for the absent seat
    -------------------------------------------------------------------------- */
 async function afkFlow() {
-  const logs = [];
+  const logs: LogRow[] = [];
   const room = makeRoom({
     afkMs: 40,
     delays: { ai: 4, trick: 4, hand: 60000 },
-    log: (level, event, fields) => logs.push({ level, event, ...fields }),
+    log: (level: string, event: string, fields: Record<string, unknown>) =>
+      logs.push({ level, event, ...fields }),
   });
   const socket = fakeSocket();
   room.join({ nick: "Ana", socket });
   room.start(0);
   await wait(20);
 
-  const waiting = socket.last("state").view;
+  const waiting = socket.last("state")!.view!;
   assert(room.pending && room.pending.seat === 0, "la mesa espera al humano");
   assert(
     typeof waiting.turnRemainingMs === "number" && waiting.turnRemainingMs <= 40,
@@ -1005,8 +1092,8 @@ async function afkFlow() {
   );
 
   await wait(250);
-  assert(room.seats[0].afk === true, "el asiento que no responde queda ausente");
-  assert(socket.last("state").view.afk[0] === true, "la vista marca el asiento ausente");
+  assert(room.seats[0]!.afk === true, "el asiento que no responde queda ausente");
+  assert(socket.last("state")!.view!.afk[0] === true, "la vista marca el asiento ausente");
   assert(room.game.players[0].hand.length < 6, "la IA juega por el asiento ausente");
   assert(
     logs.some((entry) => entry.event === "room.afk" && entry.seat === 0),
@@ -1014,9 +1101,9 @@ async function afkFlow() {
   );
 
   const back = fakeSocket();
-  const rejoin = room.join({ token: room.seats[0].token, socket: back });
+  const rejoin = room.join({ token: room.seats[0]!.token, socket: back });
   assert(rejoin.ok && rejoin.rejoined, "el token devuelve al asiento ausente");
-  assert(room.seats[0].afk === false, "volver quita la ausencia");
+  assert((room.seats[0]!.afk as boolean) === false, "volver quita la ausencia");
 
   /* A late human takes the free seat with their own name, not the AI's. */
   const late = room.join({ nick: "Beto", socket: fakeSocket() });
@@ -1036,10 +1123,11 @@ async function afkFlow() {
    14. A throwing timer halts the room instead of killing the process
    -------------------------------------------------------------------------- */
 async function crashFlow() {
-  const logs = [];
+  const logs: LogRow[] = [];
   const room = makeRoom({
     delays: { ai: 4, trick: 4, hand: 60000 },
-    log: (level, event, fields) => logs.push({ level, event, ...fields }),
+    log: (level: string, event: string, fields: Record<string, unknown>) =>
+      logs.push({ level, event, ...fields }),
   });
   const first = fakeSocket();
   const second = fakeSocket();
@@ -1053,13 +1141,15 @@ async function crashFlow() {
 
   await wait(40);
   assert(room.halted === true, "la sala se detiene en vez de tumbar el proceso");
-  const warning = second.last("error");
+  const warning = second.last("error")!;
   assert(
-    warning && /error interno/i.test(warning.message),
+    warning && /error interno/i.test(warning.message as string),
     "los clientes conectados reciben el aviso",
   );
   assert(
-    logs.some((entry) => entry.event === "room.halted" && /motor roto/.test(entry.message)),
+    logs.some(
+      (entry) => entry.event === "room.halted" && /motor roto/.test(entry.message as string),
+    ),
     "el fallo del timer se registra con su causa",
   );
   room.cancelTimer();
@@ -1073,9 +1163,9 @@ async function heartbeatFlow() {
   const app = createServer({ engine: G, logger: () => {}, heartbeatMs: 40 });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
+  const WebSocket = require("ws") as typeof import("ws");
 
-  const silent = await new Promise((resolve, reject) => {
+  const silent = await new Promise<WsClient>((resolve, reject) => {
     const client = new WebSocket(base, { autoPong: false });
     client.once("open", () => resolve(client));
     client.once("error", reject);
@@ -1084,7 +1174,7 @@ async function heartbeatFlow() {
   const outcome = await Promise.race([closed, wait(700).then(() => "timeout")]);
   assert(outcome !== "timeout", "un socket que no contesta al ping se cierra solo");
 
-  const alive = await new Promise((resolve, reject) => {
+  const alive = await new Promise<WsClient>((resolve, reject) => {
     const client = new WebSocket(base);
     client.once("open", () => resolve(client));
     client.once("error", reject);
@@ -1101,7 +1191,7 @@ async function heartbeatFlow() {
    16. Per-IP connection cap
    -------------------------------------------------------------------------- */
 async function connectionCapFlow() {
-  const logs = [];
+  const logs: LogRow[] = [];
   const app = createServer({
     engine: G,
     logger: (level, event, fields) => logs.push({ level, event, ...fields }),
@@ -1109,10 +1199,10 @@ async function connectionCapFlow() {
   });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
+  const WebSocket = require("ws") as typeof import("ws");
 
-  const open = () =>
-    new Promise((resolve, reject) => {
+  const open = (): Promise<WsClient> =>
+    new Promise<WsClient>((resolve, reject) => {
       const client = new WebSocket(base);
       client.once("open", () => resolve(client));
       client.once("error", reject);
@@ -1147,23 +1237,23 @@ async function rejoinCountdownFlow() {
   const app = createServer({ engine: G, registry, logger: () => {} });
   const address = await app.listen(0, "127.0.0.1");
   const base = "ws://127.0.0.1:" + address.port + "/ws";
-  const WebSocket = require("ws");
+  const WebSocket = require("ws") as typeof import("ws");
 
-  const open = () =>
-    new Promise((resolve, reject) => {
+  const open = (): Promise<WsClient> =>
+    new Promise<WsClient>((resolve, reject) => {
       const client = new WebSocket(base);
       client.once("open", () => resolve(client));
       client.once("error", reject);
     });
 
   const first = await open();
-  const inboxA = [];
+  const inboxA: InboxRow[] = [];
   first.on("message", (raw) => inboxA.push(JSON.parse(String(raw))));
   first.send(JSON.stringify({ t: "create", nick: "Ana" }));
   await wait(120);
   const joined = inboxA.find((message) => message.t === "joined");
   assert(joined && joined.token, "la sala entrega un token al crear");
-  const room = registry.get(joined.code);
+  const room = registry.get(joined.code) as StartedRoom;
   room.delays.ai = 4;
   room.delays.trick = 4;
 
@@ -1173,7 +1263,7 @@ async function rejoinCountdownFlow() {
 
   /* A reload or a second tab takes the seat while the countdown is active. */
   const second = await open();
-  const inboxB = [];
+  const inboxB: InboxRow[] = [];
   second.on("message", (raw) => inboxB.push(JSON.parse(String(raw))));
   second.send(JSON.stringify({ t: "hello", code: joined.code, token: joined.token, nick: "Ana" }));
   await wait(40);
@@ -1186,7 +1276,7 @@ async function rejoinCountdownFlow() {
 
   /* If the returning client never acts, the AI still takes over. */
   await wait(400);
-  assert(room.seats[0].afk === true, "el asiento que no responde queda ausente");
+  assert(room.seats[0]!.afk === true, "el asiento que no responde queda ausente");
   assert(room.game.players[0].hand.length < 6, "la IA juega por el asiento ausente");
 
   first.close();
