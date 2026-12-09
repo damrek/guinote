@@ -1,5 +1,5 @@
 /* ==========================================================================
-   rules.js · Guiñote rules: phases, following suit, overtaking and trumping
+   rules.ts · Guiñote rules: phases, following suit, overtaking and trumping
    ==========================================================================
    Implemented variant (also documented in the rules screen):
 
@@ -12,22 +12,25 @@
          no obligation to overtake or to trump.
        - If you cannot meet any obligation, you may play any card.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
-  function legalResult(cards, mode, must) {
+  function legalResult(
+    cards: Guinote.Card[],
+    mode: Guinote.LegalMode,
+    must: string | null,
+  ): Guinote.LegalInfo {
     return { cards, mode, must };
   }
 
   class Rules {
-    /**
-     * Does card `a` beat card `b` in the trick?
-     * @param {Card} a
-     * @param {Card} b
-     * @param {string} ledSuit led suit
-     * @param {string} trumpSuit trump suit
-     */
-    static beats(a, b, ledSuit, trumpSuit) {
+    /** Does card `a` beat card `b` in the trick? */
+    static beats(
+      a: Guinote.Card,
+      b: Guinote.Card | null,
+      ledSuit: Guinote.Suit,
+      trumpSuit: Guinote.Suit | null,
+    ): boolean {
       if (!b) return true;
 
       const aTrump = a.suit === trumpSuit;
@@ -49,7 +52,10 @@
     }
 
     /** Returns the play currently winning the trick (partial or complete). */
-    static bestPlay(trick, trumpSuit) {
+    static bestPlay(
+      trick: Guinote.Play[] | null,
+      trumpSuit: Guinote.Suit | null,
+    ): Guinote.Play | null {
       if (!trick || trick.length === 0) return null;
       const ledSuit = trick[0].card.suit;
       let best = trick[0];
@@ -61,15 +67,17 @@
       return best;
     }
 
-    static trickWinner(trick, trumpSuit) {
+    static trickWinner(
+      trick: Guinote.Play[] | null,
+      trumpSuit: Guinote.Suit | null,
+    ): Guinote.Play | null {
       return Rules.bestPlay(trick, trumpSuit);
     }
 
     /**
      * Complete information about the legal cards for a player.
-     * @returns {{cards:Card[], mode:string, must:string|null}}
      */
-    static legalInfo(game, player) {
+    static legalInfo(game: Guinote.RulesGame, player: Guinote.RulesPlayer): Guinote.LegalInfo {
       const hand = player.hand;
       const trick = game.trick || [];
 
@@ -105,7 +113,7 @@
       /* The rival team is winning the trick. */
       if (suitCards.length > 0) {
         const beating = suitCards.filter((card) =>
-          Rules.beats(card, best.card, ledSuit, game.trumpSuit),
+          Rules.beats(card, best!.card, ledSuit, game.trumpSuit),
         );
 
         return beating.length > 0
@@ -116,7 +124,7 @@
       /* No card of the led suit: trumping is required when you can beat the trick. */
       const trumps = hand.filter((card) => card.suit === game.trumpSuit);
       const beatingTrumps = trumps.filter((card) =>
-        Rules.beats(card, best.card, ledSuit, game.trumpSuit),
+        Rules.beats(card, best!.card, ledSuit, game.trumpSuit),
       );
 
       if (beatingTrumps.length > 0) {
@@ -134,15 +142,23 @@
       );
     }
 
-    static legalCards(game, player) {
+    static legalCards(game: Guinote.RulesGame, player: Guinote.RulesPlayer): Guinote.Card[] {
       return Rules.legalInfo(game, player).cards;
     }
 
-    static isLegal(game, player, card) {
+    static isLegal(
+      game: Guinote.RulesGame,
+      player: Guinote.RulesPlayer,
+      card: Guinote.Card,
+    ): boolean {
       return Rules.legalCards(game, player).some((c) => c.id === card.id);
     }
 
-    static legalReason(game, player, card) {
+    static legalReason(
+      game: Guinote.RulesGame,
+      player: Guinote.RulesPlayer,
+      card: Guinote.Card,
+    ): string | null {
       const info = Rules.legalInfo(game, player);
       const isLegal = info.cards.some((c) => c.id === card.id);
       return isLegal ? null : info.must;
@@ -150,4 +166,4 @@
   }
 
   G.Rules = Rules;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

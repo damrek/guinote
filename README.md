@@ -77,9 +77,9 @@ css/table.css         Mesa, asientos, baza, mazo, mano y naipes
 css/panels.css        Panel lateral: triunfo, marcador, historial y registro
 css/overlays.css      Entrenador flotante, diálogos, resultado y sala
 css/responsive.css    Puntos de ruptura (se carga al final)
-src/engine/cards.js   Baraja, cartas y jugadores
-src/engine/scoring.js Valores, puntos de baza y resolución de la mano
-src/engine/rules.js   Legalidad: fase libre, asistir, montar y fallar
+src/engine/cards.ts   Baraja, cartas y jugadores
+src/engine/scoring.ts Valores, puntos de baza y resolución de la mano
+src/engine/rules.ts   Legalidad: fase libre, asistir, montar y fallar
 src/engine/ai.js      Decisión de los tres jugadores automáticos
 src/engine/game.js    Estado de la partida, reparto, robos y tanteo
 src/engine/match-runner.js  Fase actual compartida: paso humano o automático

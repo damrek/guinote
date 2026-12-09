@@ -38,8 +38,8 @@ S6. Docs updated alongside behavior: AGENTS.md (identity + commands), README.md,
 
 T1 | S5,S6 | inline | oxfmt: .oxfmtrc.json + devDep + fmt scripts + pure reformat | done · 3336255 (fmt:check + lint + npm test green)
 T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | done · c4d80fa (probe-proven: document and process flagged in src/engine)
-T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | done (hash lands in the next unit's doc update) — build+test+test:server+test:ui+lint+fmt:check+bench all green from dist
-T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | pending
+T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | done · 4920ea2 — build+test+test:server+test:ui+lint+fmt:check+bench all green from dist
+T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | done (hash lands in the next unit's doc update) — emit diff vs shipped dist: 3 header + superseded-JSDoc comment lines only; test 166/247774/714, server 298, bench 24·23–1·119–43 identical; DOM-free guard re-proven on .ts
 T5 | S1,S2,S4 | inline | engine to .ts: ai, game | pending
 T6 | S1,S2,S4 | inline | engine to .ts: match-runner, coach + bench diff vs baseline | pending
 T7 | S1,S2,S4 | inline | src/shared + src/ui to .ts | pending
@@ -92,3 +92,26 @@ L10. T3 rewiring: index.html 22 tags → dist/src; load-engine and tests/layout.
      /dist/src/shared/dom.js); Dockerfile two-stage (bookworm-slim build for the native
      tsc binary, alpine runtime) — image build NOT run here (no Docker daemon);
      CI adds fmt:check and an explicit build step.
+L11. T4 (types): `src/types/guinote.d.ts` declares the ambient `Guinote` namespace
+     (domain types + registry members + `Window.Guinote: typeof Guinote`); each IIFE
+     types its param `(function (G: typeof Guinote)` and bootstraps with the erased
+     cast `{} as typeof Guinote` (a bare `{}` is not assignable to the full registry
+     type). tsc7 traps, live: constructor `this.x =` never declares a property in .ts,
+     so every ctor-assigned prop needs a `declare` field (a plain field would emit
+     defineProperty boilerplate under the ES2022 default); ambient `const` members are
+     read-only (TS2540), so the registry declares `let`; `declare static X: T` is valid
+     and keeps `Scoring.LAST_TRICK_BONUS` (assigned right after registration) required
+     and emit-free.
+L12. T4 (emit discipline): tsc7 reprints everything in its own canonical style (4-space
+     indent, hoisted file-level "use strict" prologue), so the zero-behavior comparison
+     is `tsc(.ts)` vs the shipped `tsc(.js)` in dist/, never vs the source bytes. The
+     T4 emit diff is exactly the renamed headers plus the @param/@returns JSDoc lines
+     the real signatures superseded — zero executable deltas; bench confirms.
+L13. T4 (oxlint): bare `Guinote` in `typeof Guinote` positions needs a root-level
+     `globals: { "Guinote": "readonly" }` (oxlint resolves globals from config, not
+     from .d.ts declarations). .oxlintrc.json touched → DOM-free guard re-proven on
+     the renamed sources: document + process both flagged in src/engine, zero false
+     positives elsewhere.
+L14. T4 evidence: gates from dist all green — test 166/247774/714, test:server 298,
+     bench 24 partidas · experto 23–1 (95.8%) · piedras 119–43, identical to the
+     baseline; fmt:check + lint clean; README file map now names the .ts sources.

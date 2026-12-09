@@ -1,7 +1,7 @@
 /* ==========================================================================
-   cards.js · Spanish 40-card deck, cards and players
+   cards.ts · Spanish 40-card deck, cards and players
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   /* The four suits. The color is used both on the table and on the cards. */
@@ -13,7 +13,7 @@
   };
 
   /* Visual order of the suits in the hand. */
-  const SUIT_ORDER = ["oros", "copas", "espadas", "bastos"];
+  const SUIT_ORDER: Guinote.Suit[] = ["oros", "copas", "espadas", "bastos"];
 
   /* Ten cards per suit. Strength runs from 9 (Ace) to 0 (Two). */
   const RANKS = [
@@ -30,7 +30,7 @@
   ];
 
   /* Index by card number (1, 2, 3 … 12) to rebuild cards from an id. */
-  const RANK_BY_NUMBER = RANKS.reduce((acc, rank) => {
+  const RANK_BY_NUMBER = RANKS.reduce<Record<number, Guinote.RankData>>((acc, rank) => {
     acc[rank.rank] = rank;
     return acc;
   }, {});
@@ -40,7 +40,16 @@
   const PLAYER_COUNT = 4;
 
   class Card {
-    constructor(suit, rankData) {
+    /* Identity is fixed at construction. Declared, so nothing is emitted. */
+    declare suit: Guinote.Suit;
+    declare rank: number;
+    declare label: string;
+    declare name: string;
+    declare value: number;
+    declare power: number;
+    declare id: string;
+
+    constructor(suit: Guinote.Suit, rankData: Guinote.RankData) {
       this.suit = suit;
       this.rank = rankData.rank;
       this.label = rankData.label;
@@ -50,25 +59,25 @@
       this.id = suit + "-" + rankData.rank;
     }
 
-    get suitName() {
+    get suitName(): string {
       return SUITS[this.suit].name;
     }
 
-    get fullName() {
+    get fullName(): string {
       return this.name + " de " + this.suit;
     }
 
-    get isFigure() {
+    get isFigure(): boolean {
       return this.rank >= 10;
     }
 
-    toString() {
+    toString(): string {
       return this.fullName;
     }
   }
 
   /* Deterministic generator (mulberry32): the same seed gives the same sequence. */
-  function mulberry32(seed) {
+  function mulberry32(seed: number): () => number {
     let state = seed >>> 0;
     return function () {
       state = (state + 0x6d2b79f5) >>> 0;
@@ -79,14 +88,14 @@
   }
 
   /* Mixes a seed with the hand number: every hand gets its own deal. */
-  function mixSeed(seed, handNumber) {
+  function mixSeed(seed: number, handNumber: number): number {
     return (seed ^ Math.imul(handNumber, 0x9e3779b1)) >>> 0;
   }
 
   /* Full deck. Every call creates fresh instances (40 unique cards). */
   class Deck {
-    static create() {
-      const cards = [];
+    static create(): Guinote.Card[] {
+      const cards: Guinote.Card[] = [];
       for (const suit of SUIT_ORDER) {
         for (const rank of RANKS) {
           cards.push(new Card(suit, rank));
@@ -95,7 +104,7 @@
       return cards;
     }
 
-    static shuffle(cards, rng = Math.random) {
+    static shuffle(cards: Guinote.Card[] | null, rng: () => number = Math.random) {
       const deck = (cards || Deck.create()).slice();
       for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
@@ -104,11 +113,11 @@
       return deck;
     }
 
-    static cardById(id) {
+    static cardById(id: string): Guinote.Card | null {
       const [suit, rawRank] = String(id).split("-");
       const rank = RANK_BY_NUMBER[Number(rawRank)];
-      if (!suit || !rank || !SUITS[suit]) return null;
-      return new Card(suit, rank);
+      if (!suit || !rank || !SUITS[suit as Guinote.Suit]) return null;
+      return new Card(suit as Guinote.Suit, rank);
     }
   }
 
@@ -116,7 +125,20 @@
   const FULL_DECK = Deck.create();
 
   class Player {
-    constructor(config) {
+    /* Identity plus the play state (hand and voids fill during play).
+       Declared, so nothing is emitted for any of them. */
+    declare id: number;
+    declare name: string;
+    declare seat: Guinote.Seat;
+    declare team: number;
+    declare isHuman: boolean;
+    declare initial: string;
+    declare aiLevel: Guinote.AiLevel;
+    declare partnerId: number;
+    declare hand: Guinote.Card[];
+    declare voids: Set<Guinote.Suit>;
+
+    constructor(config: Guinote.PlayerConfig) {
       this.id = config.id;
       this.name = config.name;
       this.seat = config.seat; // bottom | left | top | right
@@ -130,7 +152,7 @@
       this.voids = new Set(); // suits the player is known to be out of
     }
 
-    get teamName() {
+    get teamName(): string {
       return TEAM_NAMES[this.team];
     }
   }
@@ -147,4 +169,4 @@
   G.mixSeed = mixSeed;
   G.FULL_DECK = FULL_DECK;
   G.Player = Player;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));
