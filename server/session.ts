@@ -1,12 +1,78 @@
 /* ==========================================================================
-   server/session.js · One WebSocket session: join, actions, close
+   server/session.ts · One WebSocket session: join, actions, close
    ==========================================================================
-   server.js owns the HTTP server, the heartbeat and the per-IP cap; this file
+   server.ts owns the HTTP server, the heartbeat and the per-IP cap; this file
    turns each accepted socket into a session that talks to a room.
    ========================================================================== */
 "use strict";
 
-function sendJson(socket, message) {
+import type { IncomingMessage } from "http";
+import type * as Ws from "ws";
+
+/** The room and registry a session talks to, as server/rooms.ts builds them. */
+type Rooms = typeof import("./rooms");
+type Room = InstanceType<Rooms["Room"]>;
+type RoomRegistry = InstanceType<Rooms["RoomRegistry"]>;
+
+/** What the room needs from a socket: the JSON link built below. */
+interface RoomLink {
+  send(message: unknown): void;
+  close(): void;
+}
+
+/** The heartbeat flag the ping loop keeps on every client socket. */
+interface ClientSocket extends Ws.WebSocket {
+  isAlive?: boolean;
+}
+
+/** Sliding-window counters, as server.ts builds them. */
+interface RateGuard {
+  allow(name: string, key: string, now?: number): boolean;
+  prune(now?: number): void;
+}
+
+/** One accepted socket: its id, its room and the seat it holds. */
+interface SessionState {
+  id: number;
+  room: Room | null;
+  seat: number | null;
+  ip: string;
+  link?: RoomLink;
+}
+
+/** What a client may ask for: `t` picks the action, the room validates. */
+type ClientMessage =
+  | { t: "create"; nick?: unknown; matchTarget?: unknown; variant?: unknown }
+  | { t: "hello"; code?: unknown; token?: unknown; nick?: unknown }
+  | { t: "sit"; seat?: unknown }
+  | { t: "ready"; value?: unknown }
+  | { t: "nick"; name?: unknown }
+  | { t: "chat"; text?: unknown }
+  | { t: "start" }
+  | { t: "kick"; seat?: unknown }
+  | { t: "play"; card?: unknown }
+  | { t: "declare"; points?: unknown; suit: Guinote.Suit }
+  | { t: "exchange" }
+  | { t: "passExchange" }
+  | { t: "passCante" }
+  | { t: "nextHand" }
+  | { t: "newMatch" }
+  | { t: "config"; matchTarget?: unknown }
+  | { t: "ping" };
+
+/** What `attachSession` wires into a room. */
+interface AttachOptions {
+  ws: ClientSocket;
+  req: IncomingMessage;
+  registry: RoomRegistry;
+  rate: RateGuard;
+  log: (name: string, event: string, fields?: Record<string, unknown>) => void;
+  perIp: Map<string, number>;
+  maxPerIp: number;
+  nextId: () => number;
+}
+
+function sendJson(socket: Ws.WebSocket | null, message: unknown) {
   if (!socket || socket.readyState !== 1) return;
   try {
     socket.send(JSON.stringify(message));
@@ -19,7 +85,7 @@ function sendJson(socket, message) {
  * Wires one accepted WebSocket to a room. `nextId` hands out the session id
  * and `perIp`/`maxPerIp` enforce the per-address connection cap.
  */
-function attachSession(options) {
+function attachSession(options: AttachOptions) {
   const { ws, req, registry, rate, log, perIp, maxPerIp, nextId } = options;
   const ip = (req && req.socket && req.socket.remoteAddress) || "desconocida";
   const opened = (perIp.get(ip) || 0) + 1;
@@ -47,14 +113,14 @@ function attachSession(options) {
     return;
   }
 
-  const session = {
+  const session: SessionState = {
     id: nextId(),
     room: null,
     seat: null,
     ip,
   };
   /* Adapter: rooms speak in objects and here they are serialized to JSON. */
-  const link = {
+  const link: RoomLink = {
     send: (message) => sendJson(ws, message),
     close: () => {
       try {
@@ -66,9 +132,9 @@ function attachSession(options) {
   };
   session.link = link;
 
-  const fail = (message) => sendJson(ws, { t: "error", message });
+  const fail = (message: string) => sendJson(ws, { t: "error", message });
 
-  const enter = (room, seat, token, rejoined) => {
+  const enter = (room: Room, seat: number, token: unknown, rejoined: boolean) => {
     session.room = room;
     session.seat = seat;
     sendJson(ws, {
@@ -87,7 +153,7 @@ function attachSession(options) {
     room.pump();
   };
 
-  const handle = (msg) => {
+  const handle = (msg: ClientMessage) => {
     if (msg.t === "create") {
       if (!rate.allow("create", "ip:" + session.ip)) {
         log("warn", "rate.limited", { limit: "create" });
@@ -217,7 +283,7 @@ function attachSession(options) {
         type: msg.t,
         room: session.room ? session.room.code : null,
         seat: session.seat,
-        message: error && error.message,
+        message: error && (error as { message?: string }).message,
       });
       fail("Error interno.");
     }
@@ -232,7 +298,7 @@ function attachSession(options) {
       log("error", "room.leave_failed", {
         room: session.room.code,
         seat: session.seat,
-        message: error && error.message,
+        message: error && (error as { message?: string }).message,
       });
     }
   });
@@ -241,4 +307,4 @@ function attachSession(options) {
   });
 }
 
-module.exports = { attachSession, sendJson };
+export = { attachSession, sendJson };

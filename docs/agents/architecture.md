@@ -24,11 +24,11 @@ Every browser file is an IIFE extending `window.Guinote`:
 (function (G) { ... })(window.Guinote = window.Guinote || {});
 ```
 
-`server.js` and `server/*.js` are CommonJS for Node. `tools/load-engine.js` is the single
+`server.ts` and `server/*.ts` are CommonJS for Node. `tools/load-engine.ts` is the single
 list of engine files and evaluates them in a `vm` context, so the server and both test
 suites reuse the exact rules, deal and AI. A new engine module is registered in
-`tools/load-engine.js` and `index.html` and nowhere else; never duplicate the list.
-`tests/validation.js` loads the engine through `tools/load-engine.js`, so
+`tools/load-engine.ts` and `index.html` and nowhere else; never duplicate the list.
+`tests/validation.js` loads the engine through `tools/load-engine.ts`, so
 `require("src/engine/game.js")` fails; focused Node checks call `loadEngine()` from the
 compiled loader — `require("./dist/tools/load-engine.js")` after `npm run build` (it
 reads `dist/src/engine/*.js`; the sources are never evaluated directly).

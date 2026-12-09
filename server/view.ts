@@ -1,5 +1,5 @@
 /* ==========================================================================
-   server/view.js · View of a match for a specific seat
+   server/view.ts · View of a match for a specific seat
    ==========================================================================
    The server is the only authority and holds the four hands. Each client
    receives the state rotated to its seat: its own becomes 0 (bottom),
@@ -12,7 +12,7 @@
 const SEATS = ["bottom", "left", "top", "right"];
 
 /** Swaps "Nosotros" and "Rivales" in the log texts. */
-function swapTeamsInText(text, swap) {
+function swapTeamsInText(text: string, swap: boolean) {
   if (!swap || typeof text !== "string") return text;
   return text.replace(/Nosotros|Rivales/g, (word) =>
     word === "Nosotros" ? "Rivales" : "Nosotros",
@@ -23,16 +23,16 @@ function swapTeamsInText(text, swap) {
  * Builds the view of seat `viewerId` (0..3) from the real match.
  * Returns a plain object, ready for `Game.fromView` in the browser.
  */
-function buildView(game, viewerId) {
-  const map = (id) => (id == null ? null : (id - viewerId + 4) % 4);
+function buildView(game: Guinote.Game, viewerId: number) {
+  const map = (id: number | null): number | null => (id == null ? null : (id - viewerId + 4) % 4);
   const swap = viewerId % 2 === 1;
-  const team = (value) => (value == null ? null : swap ? 1 - value : value);
-  const pair = (values) => {
+  const team = (value: number | null) => (value == null ? null : swap ? 1 - value : value);
+  const pair = (values: number[]): number[] => {
     const left = Array.isArray(values) ? values.slice() : [0, 0];
     return swap ? [left[1] || 0, left[0] || 0] : left;
   };
-  const card = (value) => (value ? value.id : null);
-  const tone = (value) => {
+  const card = (value: Guinote.Card | null): string | null => (value ? value.id : null);
+  const tone = (value: string): string => {
     if (!swap) return value;
     if (value === "us") return "them";
     if (value === "them") return "us";
@@ -41,7 +41,7 @@ function buildView(game, viewerId) {
 
   const players = game.players
     .map((player) => {
-      const id = map(player.id);
+      const id = map(player.id) as number;
       const isViewer = id === 0;
       return {
         id,
@@ -147,4 +147,4 @@ function buildView(game, viewerId) {
   };
 }
 
-module.exports = { buildView, swapTeamsInText, SEATS };
+export = { buildView, swapTeamsInText, SEATS };

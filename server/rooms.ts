@@ -1,15 +1,15 @@
 /* ==========================================================================
-   server/rooms.js · Rooms, seats, reconnection and authoritative match
+   server/rooms.ts · Rooms, seats, reconnection and authoritative match
    ==========================================================================
    Without transport dependencies: a "socket" is any object with
    send(msg) and close(), so the real server and the tests share the
    same logic. The server deals, validates and decides; each client only
-   receives the view of its seat (server/view.js).
+   receives the view of its seat (server/view.ts).
    ========================================================================== */
 "use strict";
 
-const { randomInt, randomBytes } = require("crypto");
-const { buildView } = require("./view");
+const { randomInt, randomBytes } = require("crypto") as typeof import("crypto");
+const { buildView } = require("./view") as typeof import("./view");
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 5;
@@ -21,6 +21,72 @@ const NICKS = ["Bruno", "Nuria", "Carla", "Anfitrión"];
 
 const SEAT_LABELS = ["Abajo", "Izquierda", "Arriba", "Derecha"];
 
+/** Anything the room can talk through: the server link or a test double. */
+interface RoomSocket {
+  send(message: unknown): void;
+  close(): void;
+}
+
+/** One occupied seat: its token, its name and its live socket. */
+interface Seat {
+  token: string;
+  nick: string;
+  ready: boolean;
+  socket: RoomSocket | null;
+  connected: boolean;
+  afk: boolean;
+}
+
+/** One line of the room chat, broadcast to every seat. */
+interface ChatEntry {
+  seat: number;
+  nick: string;
+  text: string;
+  at: number;
+}
+
+/** Structured one-line log: level, event and optional extra fields. */
+type LogFn = (name: string, event: string, fields?: Record<string, unknown>) => void;
+
+/** Automatic step the pump can schedule (`cante` is the AFK window's kind). */
+type RunnerKind = Guinote.RunnerAction | "cante";
+
+/** The countdown the room keeps while it waits for a human. */
+interface PendingTurn {
+  seat: number;
+  kind: RunnerKind;
+  deadline: number;
+  timer: NodeJS.Timeout;
+}
+
+/** Only the performable steps: `delayFor` and `runsNow` read their action. */
+type AutoStep = Extract<Guinote.RunnerStep, { kind: "auto" }>;
+
+/** The engine view of a seat, plus the AFK and clock state the room adds. */
+type SeatView = ReturnType<typeof buildView> & { afk?: boolean[]; turnRemainingMs?: number | null };
+
+/** Delays of the room's own timers, in ms. */
+interface RoomDelays {
+  ai: number;
+  trick: number;
+  hand: number;
+}
+
+/** What `join` accepts: a reconnection token or a fresh nickname. */
+interface JoinOptions {
+  token?: unknown;
+  socket: RoomSocket;
+  nick?: unknown;
+}
+
+/** What `join` answers: the seat and token on success, why not otherwise. */
+type JoinResult =
+  | { ok: false; error: string }
+  | { ok: true; seat: number; token: unknown; rejoined: boolean };
+
+/** Every seat action answers a frozen error or plain success. */
+type ActionResult = { ok: false; error: string } | { ok: true };
+
 function randomCode() {
   let code = "";
   for (let i = 0; i < CODE_LENGTH; i++) {
@@ -29,7 +95,7 @@ function randomCode() {
   return code;
 }
 
-function cleanNick(raw, fallback) {
+function cleanNick(raw: unknown, fallback: string) {
   const value = String(raw == null ? "" : raw)
     .replace(/[<>&]/g, " ")
     .replace(/\s+/g, " ")
@@ -39,7 +105,31 @@ function cleanNick(raw, fallback) {
 }
 
 class Room {
-  constructor(options) {
+  declare code: string;
+  declare G: typeof Guinote;
+  declare variant: Guinote.Variant;
+  declare matchTarget: number;
+  declare delays: RoomDelays;
+  declare afkMs: number;
+  declare log: LogFn;
+  declare seats: (Seat | null)[];
+  declare status: "waiting" | "playing" | "finished";
+  declare game: Guinote.Game | null;
+  declare chat: ChatEntry[];
+  declare timer: NodeJS.Timeout | null;
+  declare pending: PendingTurn | null;
+  declare halted: boolean;
+  declare emptySince: number | null;
+
+  constructor(options: {
+    code: string;
+    G: typeof Guinote;
+    variant?: unknown;
+    matchTarget?: unknown;
+    delays?: Partial<RoomDelays> | null;
+    afkMs?: number | null;
+    log?: LogFn;
+  }) {
     this.code = options.code;
     this.G = options.G;
     this.variant = options.variant === "clasico" ? "clasico" : "mesa";
@@ -76,12 +166,12 @@ class Room {
     return any >= 0 ? any : null;
   }
 
-  isHost(seat) {
+  isHost(seat: number) {
     return this.hostSeat() === seat;
   }
 
   /** Public view of the room, without tokens. */
-  snapshot(viewerSeat) {
+  snapshot(viewerSeat: number | null): Guinote.LobbyRoom {
     const host = this.hostSeat();
     return {
       code: this.code,
@@ -110,7 +200,7 @@ class Room {
 
   /* ------------------------------ sending -------------------------------- */
 
-  send(seatIndex, message) {
+  send(seatIndex: number, message: unknown) {
     const seat = this.seats[seatIndex];
     if (!seat || !seat.socket) return;
     try {
@@ -120,7 +210,7 @@ class Room {
     }
   }
 
-  sendError(seatIndex, message) {
+  sendError(seatIndex: number, message: string) {
     this.send(seatIndex, { t: "error", message });
   }
 
@@ -128,8 +218,8 @@ class Room {
    * View of the match for one seat plus the room-only status the engine cannot
    * know: which seats are AFK and how long the current human has left.
    */
-  viewFor(viewerSeat) {
-    const view = buildView(this.game, viewerSeat);
+  viewFor(viewerSeat: number) {
+    const view: SeatView = buildView(this.game!, viewerSeat);
     view.afk = [0, 1, 2, 3].map((id) => {
       const seat = this.seats[(id + viewerSeat) % 4];
       return !!(seat && seat.afk);
@@ -152,15 +242,15 @@ class Room {
 
   broadcastRoom() {
     for (let index = 0; index < this.seats.length; index++) {
-      if (this.seats[index] && this.seats[index].socket) {
+      if (this.seats[index] && this.seats[index]!.socket) {
         this.send(index, { t: "room", room: this.snapshot(index) });
       }
     }
   }
 
-  broadcastChat(entry) {
+  broadcastChat(entry: ChatEntry) {
     for (let index = 0; index < this.seats.length; index++) {
-      if (this.seats[index] && this.seats[index].socket) {
+      if (this.seats[index] && this.seats[index]!.socket) {
         this.send(index, { t: "chat", message: entry });
       }
     }
@@ -169,7 +259,7 @@ class Room {
   /* ------------------------------ seats ---------------------------------- */
 
   /** Keeps the engine player in sync with the seat that occupies it. */
-  syncPlayer(seatIndex) {
+  syncPlayer(seatIndex: number) {
     const seat = this.seats[seatIndex];
     const player = this.game && this.game.players[seatIndex];
     if (!seat || !player) return;
@@ -178,14 +268,14 @@ class Room {
     player.isHuman = true;
   }
 
-  join(options) {
+  join(options: JoinOptions): JoinResult {
     const token = options.token;
     const socket = options.socket;
 
     if (token) {
       const index = this.seats.findIndex((seat) => seat && seat.token === token);
       if (index >= 0) {
-        const seat = this.seats[index];
+        const seat = this.seats[index]!;
         seat.socket = socket;
         seat.connected = true;
         seat.afk = false;
@@ -214,7 +304,7 @@ class Room {
     return { ok: true, seat: free, token: newToken, rejoined: false };
   }
 
-  leave(seatIndex, socket) {
+  leave(seatIndex: number, socket: RoomSocket | null) {
     const seat = this.seats[seatIndex];
     if (!seat) return;
     // A reconnection may already have placed another socket: the old close does not win.
@@ -231,7 +321,7 @@ class Room {
 
   /* ------------------------------ actions -------------------------------- */
 
-  setNick(seatIndex, raw) {
+  setNick(seatIndex: number, raw: unknown): ActionResult {
     const seat = this.seats[seatIndex];
     if (!seat) return { ok: false, error: "Ese asiento no es tuyo." };
     seat.nick = cleanNick(raw, seat.nick);
@@ -240,7 +330,7 @@ class Room {
     return { ok: true };
   }
 
-  sit(seatIndex, target) {
+  sit(seatIndex: number, target: number): ActionResult | { ok: true; seat: number } {
     const seat = this.seats[seatIndex];
     if (!seat) return { ok: false, error: "Ese asiento no es tuyo." };
     if (this.status !== "waiting") return { ok: false, error: "La partida ya ha empezado." };
@@ -256,7 +346,7 @@ class Room {
     return { ok: true, seat: target };
   }
 
-  setReady(seatIndex, value) {
+  setReady(seatIndex: number, value: unknown): ActionResult {
     const seat = this.seats[seatIndex];
     if (!seat) return { ok: false, error: "Ese asiento no es tuyo." };
     seat.ready = !!value;
@@ -265,13 +355,13 @@ class Room {
   }
 
   /** Any human sign of life cancels the AFK state and its countdown. */
-  touch(seatIndex) {
+  touch(seatIndex: number) {
     const seat = this.seats[seatIndex];
     if (seat) seat.afk = false;
     if (this.pending && this.pending.seat === seatIndex) this.clearPending();
   }
 
-  chatMessage(seatIndex, raw) {
+  chatMessage(seatIndex: number, raw: unknown): ActionResult {
     const seat = this.seats[seatIndex];
     const text = String(raw == null ? "" : raw)
       .replace(/\s+/g, " ")
@@ -286,7 +376,7 @@ class Room {
     return { ok: true };
   }
 
-  kick(seatIndex, target) {
+  kick(seatIndex: number, target: number): ActionResult {
     if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede expulsar." };
     if (target === seatIndex) return { ok: false, error: "No puedes expulsarte a ti mismo." };
     const seat = this.seats[target];
@@ -305,7 +395,7 @@ class Room {
     return { ok: true };
   }
 
-  start(seatIndex) {
+  start(seatIndex: number): ActionResult {
     if (this.status !== "waiting") return { ok: false, error: "La partida ya ha empezado." };
     if (!this.isHost(seatIndex)) return { ok: false, error: "Solo el anfitrión puede empezar." };
     if (this.countHumans() === 0) return { ok: false, error: "No hay nadie en la mesa." };
@@ -334,7 +424,7 @@ class Room {
     return { ok: true };
   }
 
-  play(seatIndex, cardId) {
+  play(seatIndex: number, cardId: unknown): ActionResult | Guinote.PlayResult {
     if (!this.game || this.status !== "playing")
       return { ok: false, error: "La partida no está en marcha." };
     if (this.game.turn !== seatIndex) return { ok: false, error: "No es tu turno." };
@@ -348,7 +438,11 @@ class Room {
     return { ok: true };
   }
 
-  declare(seatIndex, points, suit) {
+  declare(
+    seatIndex: number,
+    points: unknown,
+    suit: Guinote.Suit,
+  ): ActionResult | Guinote.DeclareResult {
     if (!this.game || this.status !== "playing")
       return { ok: false, error: "La partida no está en marcha." };
     const result = this.game.declarePair(seatIndex, Number(points), suit);
@@ -359,7 +453,7 @@ class Room {
     return { ok: true };
   }
 
-  exchange(seatIndex) {
+  exchange(seatIndex: number): ActionResult | Guinote.ExchangeResult {
     if (!this.game || this.status !== "playing")
       return { ok: false, error: "La partida no está en marcha." };
     const result = this.game.exchangeSeven(seatIndex);
@@ -370,7 +464,7 @@ class Room {
     return { ok: true };
   }
 
-  passExchange(seatIndex) {
+  passExchange(seatIndex: number): Guinote.PassResult {
     if (!this.game || this.status !== "playing")
       return { ok: false, error: "La partida no está en marcha." };
     const player = this.game.players[seatIndex];
@@ -383,7 +477,7 @@ class Room {
     return result;
   }
 
-  passCante(seatIndex) {
+  passCante(seatIndex: number): Guinote.PassResult {
     if (!this.game || this.status !== "playing")
       return { ok: false, error: "La partida no está en marcha." };
     const player = this.game.players[seatIndex];
@@ -397,12 +491,12 @@ class Room {
   }
 
   /** Seats of a team currently held by a connected human. */
-  connectedHumans(team) {
+  connectedHumans(team: number) {
     if (!this.game) return [];
     return this.game.players
       .filter(
         (player) =>
-          player.team === team && this.seats[player.id] && this.seats[player.id].connected,
+          player.team === team && this.seats[player.id] && this.seats[player.id]!.connected,
       )
       .map((player) => player.id);
   }
@@ -414,7 +508,7 @@ class Room {
       .filter((index) => index >= 0);
   }
 
-  nextHand(seatIndex) {
+  nextHand(seatIndex: number): ActionResult {
     if (!this.game || this.status !== "playing")
       return { ok: false, error: "La partida no está en marcha." };
     if (!this.seats[seatIndex] || !this.seats[seatIndex].connected) {
@@ -431,7 +525,7 @@ class Room {
     return { ok: true };
   }
 
-  newMatch(seatIndex) {
+  newMatch(seatIndex: number): ActionResult {
     if (!this.isHost(seatIndex))
       return { ok: false, error: "Solo el anfitrión puede empezar otra partida." };
     if (!this.game) return { ok: false, error: "La partida no está en marcha." };
@@ -447,7 +541,7 @@ class Room {
   }
 
   /** Host only, while the room waits: stones needed to win the match. */
-  setConfig(seatIndex, matchTarget) {
+  setConfig(seatIndex: number, matchTarget: unknown): ActionResult {
     if (this.status !== "waiting") return { ok: false, error: "La partida ya ha empezado." };
     if (!this.isHost(seatIndex))
       return { ok: false, error: "Solo el anfitrión puede cambiar la partida." };
@@ -476,7 +570,7 @@ class Room {
    * A connected human's turn: the table waits for them, but only for `afkMs`.
    * When the deadline passes the seat is marked AFK and the AI takes over.
    */
-  awaitHuman(seatIndex, kind) {
+  awaitHuman(seatIndex: number, kind: RunnerKind) {
     if (this.pending && this.pending.seat === seatIndex && this.pending.kind === kind) return;
     this.clearPending();
     const deadline = Date.now() + this.afkMs;
@@ -486,7 +580,7 @@ class Room {
     this.broadcast();
   }
 
-  afkTimeout(seatIndex, kind) {
+  afkTimeout(seatIndex: number, kind: RunnerKind) {
     if (!this.pending || this.pending.seat !== seatIndex || this.pending.kind !== kind) return;
     this.pending = null;
     const seat = this.seats[seatIndex];
@@ -494,7 +588,7 @@ class Room {
     if (seat && seat.connected && player) {
       seat.afk = true;
       this.log("warn", "room.afk", { room: this.code, seat: seatIndex, kind });
-      this.game.addLog(
+      this.game!.addLog(
         "<b>" + player.name + "</b> no responde: juega la IA.",
         player.team === 0 ? "us" : "them",
       );
@@ -504,14 +598,14 @@ class Room {
   }
 
   /** Stops the room instead of letting a bad timer kill the process. */
-  halt(error) {
+  halt(error: unknown) {
     if (this.halted) return;
     this.halted = true;
     this.cancelTimer();
     this.clearPending();
     this.log("error", "room.halted", {
       room: this.code,
-      message: error && error.message,
+      message: error && (error as { message?: string }).message,
     });
     for (let index = 0; index < this.seats.length; index++) {
       this.send(index, {
@@ -521,7 +615,7 @@ class Room {
     }
   }
 
-  schedule(ms, action) {
+  schedule(ms: number, action: () => void) {
     this.cancelTimer();
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -547,18 +641,18 @@ class Room {
   }
 
   /** Delay before a scheduled step; the exchange and the cante run at once. */
-  delayFor(step) {
+  delayFor(step: AutoStep) {
     return step.action === "play" ? this.delays.ai : this.delays.trick;
   }
 
   /** Steps the old pump applied inside the same tick, before re-pumping. */
-  runsNow(step, phase) {
+  runsNow(step: AutoStep, phase: Guinote.Phase) {
     if (step.action === "exchange" || step.action === "declare") return true;
     return step.action === "closeTrick" && phase === "canteEnd";
   }
 
   /** Applies one automatic step and broadcasts; returns false when it went stale. */
-  applyAuto(step) {
+  applyAuto(step: AutoStep) {
     const applied = this.G.MatchRunner.applyStep(this.game, step, {
       activeSeats: this.activeSeats(),
     });
@@ -587,8 +681,8 @@ class Room {
         return;
       }
       this.schedule(this.delays.hand, () => {
-        if (this.game.phase !== "handEnd") return;
-        this.game.nextHand();
+        if (this.game!.phase !== "handEnd") return;
+        this.game!.nextHand();
         this.broadcast();
       });
       return;
@@ -618,7 +712,20 @@ class Room {
 }
 
 class RoomRegistry {
-  constructor(options) {
+  declare G: typeof Guinote;
+  declare rooms: Map<string, Room>;
+  declare maxRooms: number;
+  declare idleMs: number;
+  declare afkMs: number | undefined;
+  declare log: LogFn | undefined;
+
+  constructor(options: {
+    G: typeof Guinote;
+    maxRooms?: number;
+    idleMs?: number | null;
+    afkMs?: number;
+    log?: LogFn;
+  }) {
     this.G = options.G;
     this.rooms = new Map();
     this.maxRooms = options.maxRooms || 200;
@@ -627,7 +734,9 @@ class RoomRegistry {
     this.log = options.log;
   }
 
-  create(options = {}) {
+  create(
+    options: { variant?: unknown; matchTarget?: unknown; delays?: Partial<RoomDelays> } = {},
+  ): { ok: false; error: string } | { ok: true; room: Room } {
     if (this.rooms.size >= this.maxRooms)
       return { ok: false, error: "Hay demasiadas salas abiertas." };
     let code = randomCode();
@@ -645,14 +754,18 @@ class RoomRegistry {
     return { ok: true, room };
   }
 
-  get(code) {
+  get(code: unknown) {
     const key = String(code || "")
       .trim()
       .toUpperCase();
     return this.rooms.get(key) || null;
   }
 
-  join(options) {
+  join(
+    options: JoinOptions & { code?: unknown },
+  ):
+    | { ok: false; error: string }
+    | { ok: true; room: Room; seat: number; token: unknown; rejoined: boolean } {
     const room = this.get(options.code);
     if (!room) return { ok: false, error: "Esa sala no existe." };
     const result = room.join(options);
@@ -677,4 +790,4 @@ class RoomRegistry {
   }
 }
 
-module.exports = { Room, RoomRegistry, SEAT_LABELS, cleanNick, randomCode, CODE_LENGTH };
+export = { Room, RoomRegistry, SEAT_LABELS, cleanNick, randomCode, CODE_LENGTH };

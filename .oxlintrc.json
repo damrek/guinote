@@ -25,7 +25,7 @@
       "env": { "builtin": true, "browser": true }
     },
     {
-      "files": ["server.js", "server/**/*", "tools/**/*", "tests/**/*"],
+      "files": ["server.js", "server.ts", "server/**/*", "tools/**/*", "tests/**/*"],
       "env": { "builtin": true, "node": true }
     }
   ]

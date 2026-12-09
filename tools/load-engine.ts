@@ -1,5 +1,5 @@
 /* ==========================================================================
-   tools/load-engine.js · Loads the browser engine inside Node
+   tools/load-engine.ts · Loads the browser engine inside Node
    ==========================================================================
    Every engine module is an IIFE hanging off window.Guinote. The server and
    the tests evaluate them in a `vm` context, so all three run exactly the same
@@ -8,9 +8,9 @@
    ========================================================================== */
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
+import fs = require("fs");
+import path = require("path");
+import vm = require("vm");
 
 /* Compiled into dist/tools: the repo root (index.html, css, assets) is two
    levels up, and the compiled engine sits in the sibling dist/src/engine. */
@@ -28,18 +28,30 @@ const ENGINE_FILES = [
   "coach.js",
 ];
 
-let cached = null;
+/*
+ * The sandbox the engine scripts are evaluated in: it plays the browser's
+ * `window` (each IIFE boots `window.Guinote`), so it stays an open bag of
+ * globals exactly like the vm module expects.
+ */
+interface EngineContext {
+  [key: string]: unknown;
+  console: typeof console;
+  window?: EngineContext;
+  Guinote?: typeof Guinote;
+}
+
+let cached: typeof Guinote | null = null;
 
 /** Fresh `window` context, for a caller that needs to load extra files. */
-function createContext() {
-  const context = { console };
+function createContext(): EngineContext {
+  const context: EngineContext = { console };
   context.window = context;
   vm.createContext(context);
   return context;
 }
 
 /** Returns `Guinote` ready to be used on the server or in a test. */
-function loadEngine() {
+function loadEngine(): typeof Guinote {
   if (cached) return cached;
   const context = createContext();
   for (const file of ENGINE_FILES) {
@@ -47,8 +59,8 @@ function loadEngine() {
       filename: file,
     });
   }
-  cached = context.Guinote;
+  cached = context.Guinote as typeof Guinote;
   return cached;
 }
 
-module.exports = { ROOT, ENGINE_DIR, ENGINE_FILES, createContext, loadEngine };
+export = { ROOT, ENGINE_DIR, ENGINE_FILES, createContext, loadEngine };

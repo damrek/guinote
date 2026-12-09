@@ -44,7 +44,7 @@ T5 | S1,S2,S4 | delegated (context backstop) | engine to .ts: ai, game | done (h
 T6 | S1,S2,S4 | delegated (backstop) | engine to .ts: match-runner, coach + bench diff vs baseline | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint + fmt:check clean; engine 7/7 .ts
 T7 | S1,S2,S4 | delegated (backstop) | src/shared + src/ui to .ts | done (hash lands in the next unit's doc update) — 13 files, emit diffs comment-only; tests/layout.js source filter → .ts; test:ui milestone 40 green; bench identical; lint/fmt/test/server green; guinote.d.ts +~500 lines (interface-layer ambients + Lobby forward-declared for T8)
 T8 | S1,S2,S4 | delegated (backstop) | src/net to .ts | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench identical; Net ambient added (NetHandlers as METHOD declarations → bivariance), Lobby forward refined (LobbyRoom.you/hostSeat nullable, source-proven); test/server/lint/fmt green
-T9 | S1,S2,S4 | inline | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | pending
+T9 | S1,S2,S4 | delegated → inline (Go usage limit) | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | done (hash lands in the next unit's doc update) — 5 files, emit diffs comment-only; oxlint server.ts glob added (DOM-free guard re-proven); test 166/247774/714, server 298, lint+fmt clean, bench identical
 T10 | S1,S4 | inline | tests to .ts | pending
 T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
 
@@ -170,3 +170,13 @@ L19. T8 (delegated): net.ts + lobby.ts typed; the whole of src/ is now TypeScrip
      well-formed store). ServerMessage models only the six t's the lobby acts on; "pong"
      stays typed-out with the runtime default-break. @types/node + @types/ws already in
      devDependencies (T9 needs no install). Bench identical; all gates green.
+L20. T9 (delegated worker hit an infrastructure limit — OpenCode Go 5-hour cap — after
+     staging the five renames and typing them; the parent finished the unit INLINE from
+     that state: build was already clean, scratch root copies removed, full gates run).
+     Trap: the oxlint node override named `server.js` literally, so the renamed `server.ts`
+     lost the node env and no-undef flagged `console` at two sites — added `"server.ts"`
+     to that files array; touched .oxlintrc.json → DOM-free guard re-proven (document and
+     process flagged in src/engine, zero false positives). No ambient refinements needed;
+     zero `any`/`@ts-ignore` escapes in the five files. Emit diffs: renamed headers plus
+     two renamed file-mention comments only; test 166/247774/714, server 298, bench 24 ·
+     23–1 (95.8%) · 119–43 identical; lint zero warnings.

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   server.js · Authoritative and static guiñote server
+   server.ts · Authoritative and static guiñote server
    ==========================================================================
    Usage:  npm start            (http://localhost:8787)
            PORT=3000 npm start
@@ -12,22 +12,25 @@
    ========================================================================== */
 "use strict";
 
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-const zlib = require("zlib");
-const { WebSocketServer } = require("ws");
-const { loadEngine, ROOT } = require("./tools/load-engine");
-const { RoomRegistry } = require("./server/rooms");
-const { attachSession } = require("./server/session");
+import http = require("http");
+import fs = require("fs");
+import path = require("path");
+import zlib = require("zlib");
+import type { AddressInfo } from "net";
+import type * as Ws from "ws";
+
+const { WebSocketServer } = require("ws") as typeof import("ws");
+const { loadEngine, ROOT } = require("./tools/load-engine") as typeof import("./tools/load-engine");
+const { RoomRegistry } = require("./server/rooms") as typeof import("./server/rooms");
+const { attachSession } = require("./server/session") as typeof import("./server/session");
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const MAX_PAYLOAD = 8 * 1024;
-const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+const LOG_LEVELS: Record<string, number> = { debug: 10, info: 20, warn: 30, error: 40 };
 /* Basic abuse limits: one socket cannot flood chat, one address cannot create
    or join rooms without bound. */
-const RATE_LIMITS = {
+const RATE_LIMITS: Record<string, { windowMs: number; max: number }> = {
   chat: { windowMs: 10 * 1000, max: 10 },
   create: { windowMs: 60 * 1000, max: 5 },
   join: { windowMs: 60 * 1000, max: 30 },
@@ -36,7 +39,7 @@ const MAX_RATE_KEYS = 4096;
 const HEARTBEAT_MS = 30 * 1000;
 const MAX_PER_IP = 12;
 
-const MIME = {
+const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -77,6 +80,30 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/** Structured one-line log: level, event and optional extra fields. */
+type LogFn = (name: string, event: string, fields?: Record<string, unknown>) => void;
+
+/** The registry createServer wires into every session. */
+type Registry = InstanceType<typeof RoomRegistry>;
+
+/** The heartbeat flag attachSession keeps on every client socket. */
+interface HeartbeatClient extends Ws.WebSocket {
+  isAlive?: boolean;
+}
+
+/** Every knob `createServer` accepts; the shipped defaults cover the rest. */
+interface ServerOptions {
+  engine?: typeof Guinote;
+  logger?: LogFn;
+  registry?: Registry;
+  allowedOrigins?: unknown;
+  limits?: Record<string, { windowMs?: number; max?: number }>;
+  afkMs?: number;
+  maxRooms?: number;
+  heartbeatMs?: number;
+  maxConnectionsPerIp?: number;
+}
+
 /* Applied to every static response, including 304 and errors. */
 function securityHeaders() {
   return {
@@ -90,7 +117,7 @@ function securityHeaders() {
   };
 }
 
-function resolvePublic(pathname) {
+function resolvePublic(pathname: string) {
   const rel = pathname.replace(/^\/+/, "");
   if (!rel) return path.join(ROOT, "index.html");
   const top = rel.split("/")[0];
@@ -104,16 +131,16 @@ function resolvePublic(pathname) {
   return null;
 }
 
-function notFound(res) {
+function notFound(res: http.ServerResponse) {
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("No encontrado");
 }
 
 /* Size and mtime identify the bytes: any edit changes at least one of them. */
-function etagOf(stat) {
+function etagOf(stat: fs.Stats) {
   return '"' + stat.size.toString(16) + "-" + Math.floor(stat.mtimeMs).toString(16) + '"';
 }
 
-function acceptsGzip(req) {
+function acceptsGzip(req: http.IncomingMessage) {
   const header = req.headers["accept-encoding"];
   if (!header) return false;
   return header.split(",").some((part) => {
@@ -124,7 +151,7 @@ function acceptsGzip(req) {
 }
 
 /* If-None-Match wins over If-Modified-Since, as the RFC orders them. */
-function notModified(req, etag, mtimeMs) {
+function notModified(req: http.IncomingMessage, etag: string, mtimeMs: number) {
   const noneMatch = req.headers["if-none-match"];
   if (noneMatch) {
     const tags = noneMatch.split(",").map((tag) => tag.trim());
@@ -134,13 +161,13 @@ function notModified(req, etag, mtimeMs) {
   return !Number.isNaN(since) && Math.floor(mtimeMs / 1000) * 1000 <= since;
 }
 
-function serveStatic(req, res) {
+function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
   for (const [name, value] of Object.entries(securityHeaders())) {
     res.setHeader(name, value);
   }
   let pathname;
   try {
-    pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    pathname = decodeURIComponent(new URL(req.url!, "http://localhost").pathname);
   } catch (error) {
     res.writeHead(400).end("Petición no válida");
     return;
@@ -164,7 +191,7 @@ function serveStatic(req, res) {
     const ext = path.extname(full).toLowerCase();
     const compressible = COMPRESSIBLE.has(ext);
     const etag = etagOf(stat);
-    const headers = {
+    const headers: Record<string, string | number> = {
       "Content-Type": MIME[ext] || "application/octet-stream",
       "Cache-Control": pathname.startsWith("/assets/") ? ASSET_CACHE : TEXT_CACHE,
       ETag: etag,
@@ -180,7 +207,7 @@ function serveStatic(req, res) {
         notFound(res);
         return;
       }
-      const send = (body) => {
+      const send = (body: Buffer) => {
         headers["Content-Length"] = body.length;
         res.writeHead(200, headers).end(body);
       };
@@ -203,7 +230,7 @@ function serveStatic(req, res) {
 /* One JSON line per event: stdout for info/debug, stderr for warn/error. */
 function createLogger(level = process.env.LOG_LEVEL) {
   const threshold = LOG_LEVELS[String(level || "").toLowerCase()] || LOG_LEVELS.info;
-  return (name, event, fields) => {
+  return (name: string, event: string, fields?: Record<string, unknown>) => {
     const weight = LOG_LEVELS[name] || LOG_LEVELS.info;
     if (weight < threshold) return;
     const line = JSON.stringify(
@@ -215,14 +242,17 @@ function createLogger(level = process.env.LOG_LEVEL) {
 
 /* Sliding-window counters; the map prunes itself and is capped so a flood of
    distinct keys cannot grow it without bound. */
-function createRateGuard(limits = {}, maxKeys = MAX_RATE_KEYS) {
-  const config = {};
+function createRateGuard(
+  limits: Record<string, { windowMs?: number; max?: number }> = {},
+  maxKeys = MAX_RATE_KEYS,
+) {
+  const config: Record<string, { windowMs: number; max: number }> = {};
   for (const name of Object.keys(RATE_LIMITS)) {
     config[name] = Object.assign({}, RATE_LIMITS[name], limits[name]);
   }
-  const hits = new Map();
+  const hits = new Map<string, { name: string; times: number[] }>();
   const guard = {
-    allow(name, key, now = Date.now()) {
+    allow(name: string, key: string, now = Date.now()) {
       if (hits.size > maxKeys) {
         guard.prune(now);
         for (const stale of hits.keys()) {
@@ -254,7 +284,7 @@ function createRateGuard(limits = {}, maxKeys = MAX_RATE_KEYS) {
 }
 
 /* Origins arrive as `scheme://host[:port]`; compare them in that shape. */
-function normalizeOrigin(value) {
+function normalizeOrigin(value: unknown) {
   try {
     return new URL(String(value).trim()).origin.toLowerCase();
   } catch (error) {
@@ -262,7 +292,7 @@ function normalizeOrigin(value) {
   }
 }
 
-function allowedOriginsOf(options) {
+function allowedOriginsOf(options: ServerOptions) {
   const extra = options.allowedOrigins;
   const list = Array.isArray(extra)
     ? extra
@@ -271,7 +301,7 @@ function allowedOriginsOf(options) {
 }
 
 /* No Origin (CLI, tests), the same host, or an explicitly allowed origin. */
-function originAllowed(req, allowed) {
+function originAllowed(req: http.IncomingMessage, allowed: string[]) {
   const origin = req.headers.origin;
   /* No header at all is a native client; an empty or invalid one is not. */
   if (origin === undefined) return true;
@@ -285,7 +315,7 @@ function originAllowed(req, allowed) {
   }
 }
 
-function createServer(options = {}) {
+function createServer(options: ServerOptions = {}) {
   const G = options.engine || loadEngine();
   const log = options.logger || createLogger();
   const registry =
@@ -300,14 +330,14 @@ function createServer(options = {}) {
   const rate = createRateGuard(options.limits);
   const heartbeatMs = options.heartbeatMs || HEARTBEAT_MS;
   const maxPerIp = options.maxConnectionsPerIp || MAX_PER_IP;
-  const perIp = new Map();
+  const perIp = new Map<string, number>();
   let connections = 0;
   const server = http.createServer(serveStatic);
   const wss = new WebSocketServer({
     server,
     path: "/ws",
     maxPayload: MAX_PAYLOAD,
-    verifyClient: (info) => {
+    verifyClient: (info: { origin: string; secure: boolean; req: http.IncomingMessage }) => {
       if (originAllowed(info.req, allowedOrigins)) return true;
       log("warn", "ws.origin_rejected", {
         origin: info.req.headers.origin,
@@ -323,7 +353,7 @@ function createServer(options = {}) {
   /* A half-open socket (asleep phone, NAT) never sends FIN: ping it and drop
      the ones that stop answering so the room can hand the seat to the AI. */
   const heartbeat = setInterval(() => {
-    for (const client of wss.clients) {
+    for (const client of wss.clients as Set<HeartbeatClient>) {
       if (client.isAlive === false) {
         client.terminate();
         continue;
@@ -356,10 +386,10 @@ function createServer(options = {}) {
     wss,
     registry,
     listen(port = PORT, host = HOST) {
-      return new Promise((resolve, reject) => {
+      return new Promise<AddressInfo>((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, host, () => {
-          const address = server.address();
+          const address = server.address() as AddressInfo;
           log("info", "server.listen", { address: address.address, port: address.port });
           resolve(address);
         });
@@ -372,7 +402,7 @@ function createServer(options = {}) {
         room.cancelTimer();
         room.clearPending();
       }
-      return new Promise((resolve) => {
+      return new Promise<void>((resolve) => {
         wss.close(() => server.close(() => resolve()));
         for (const client of wss.clients) {
           try {
@@ -395,4 +425,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer };
+export = { createServer };

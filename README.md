@@ -96,10 +96,10 @@ src/ui/sound.ts       Sonidos sintetizados con WebAudio
 src/ui/ui.ts          Eventos, turnos, pausas y flujo de partida
 src/net/net.ts        Transporte WebSocket del modo online
 src/net/lobby.ts      Sala de espera: asientos, listo, chat y enlaces
-server.js             Servidor HTTP estático y WebSocket de las salas
-server/rooms.js       Salas, asientos, reconexión y partida autoritativa
-server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
-tools/load-engine.js  Carga el motor compilado dentro de Node (dist/src/engine)
+server.ts             Servidor HTTP estático y WebSocket de las salas
+server/rooms.ts       Salas, asientos, reconexión y partida autoritativa
+server/view.ts        Vista de la partida girada a un asiento (sin manos ajenas)
+tools/load-engine.ts  Carga el motor compilado dentro de Node (dist/src/engine)
 tsconfig.json          Opciones del compilador: estricto, emit a dist/
 .oxlintrc.json         Reglas del linter y globals permitidos en cada capa
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
