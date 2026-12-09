@@ -1,10 +1,10 @@
 /* ==========================================================================
-   ui/renderer-overlays.js · Overlays of Renderer: dialogs, result screen and toasts
+   ui/renderer-overlays.ts · Overlays of Renderer: dialogs, result screen and toasts
    ==========================================================================
    Each prototype part keeps one drawing concern in its own file. The class lives in
-   ui/renderer.js, which loads first; the parts only add methods to it.
+   ui/renderer.ts, which loads first; the parts only add methods to it.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const TIMING = G.Renderer.TIMING;
@@ -14,7 +14,7 @@
   const defaultSheetPane = G.SheetUI.default;
 
   Object.assign(G.Renderer.prototype, {
-    showToast(main, sub, tone, duration) {
+    showToast(this: Guinote.Renderer, main: string, sub: string, tone?: string, duration?: number) {
       if (this.toastTimer) clearTimeout(this.toastTimer);
       this.el.toast.innerHTML = main + (sub ? "<small>" + sub + "</small>" : "");
       this.el.toast.dataset.tone = tone || "";
@@ -23,7 +23,7 @@
         this.el.toast.classList.remove("show");
       }, duration || TIMING.toast);
     },
-    toastTrick(info) {
+    toastTrick(this: Guinote.Renderer, info: Guinote.TrickResult) {
       const winner = info.winner.player;
       const team = winner.team;
       const label = team === 0 ? "¡Baza para nosotros!" : "Baza para los rivales";
@@ -34,24 +34,24 @@
         TIMING.trickToast,
       );
     },
-    hideToast() {
+    hideToast(this: Guinote.Renderer) {
       if (this.toastTimer) clearTimeout(this.toastTimer);
       this.el.toast.classList.remove("show");
     },
-    openOverlay(overlay, focusTarget) {
-      this.lastFocus = document.activeElement;
+    openOverlay(this: Guinote.Renderer, overlay: HTMLElement, focusTarget?: HTMLElement | null) {
+      this.lastFocus = document.activeElement as HTMLElement | null;
       overlay.classList.add("open");
       overlay.setAttribute("aria-hidden", "false");
       if (focusTarget) {
         setTimeout(() => focusTarget.focus({ preventScroll: true }), TIMING.modalFocus);
       }
     },
-    closeOverlay(overlay) {
+    closeOverlay(this: Guinote.Renderer, overlay: HTMLElement) {
       overlay.classList.remove("open");
       overlay.setAttribute("aria-hidden", "true");
       if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
     },
-    openConfirm(options) {
+    openConfirm(this: Guinote.Renderer, options: Guinote.ConfirmOptions) {
       this.confirmCallback = options.onOk || null;
       this.el.confirmTitle.textContent = options.title || "¿Continuar?";
       this.el.confirmText.textContent = options.text || "";
@@ -59,11 +59,11 @@
       this.el.confirmOk.className = "btn " + (options.danger ? "danger" : "primary");
       this.openOverlay(this.el.overlayConfirm, this.el.confirmOk);
     },
-    closeConfirm() {
+    closeConfirm(this: Guinote.Renderer) {
       this.closeOverlay(this.el.overlayConfirm);
       this.confirmCallback = null;
     },
-    openRules() {
+    openRules(this: Guinote.Renderer) {
       const modal = this.el.rulesModal;
       if (modal) {
         selectSheetPane(modal, currentSheetPane(modal) || defaultSheetPane(modal));
@@ -72,10 +72,10 @@
       }
       this.openOverlay(this.el.overlayRules, modal);
     },
-    closeRules() {
+    closeRules(this: Guinote.Renderer) {
       this.closeOverlay(this.el.overlayRules);
     },
-    openOptions() {
+    openOptions(this: Guinote.Renderer) {
       const modal = this.el.optionsModal;
       if (modal) {
         selectSheetPane(modal, currentSheetPane(modal) || defaultSheetPane(modal));
@@ -84,10 +84,15 @@
       }
       this.openOverlay(this.el.overlayOptions, modal);
     },
-    closeOptions() {
+    closeOptions(this: Guinote.Renderer) {
       this.closeOverlay(this.el.overlayOptions);
     },
-    showResult(summary, isMatch, handlers) {
+    showResult(
+      this: Guinote.Renderer,
+      summary: Guinote.HandSummary,
+      isMatch: boolean,
+      handlers?: Guinote.ResultHandlers | null,
+    ) {
       this.resultHandlers = handlers || {};
       this.resultIsMatch = !!isMatch;
       const us = summary.points[0];
@@ -152,7 +157,7 @@
           '<button class="btn primary" type="button" data-action="next">Siguiente mano</button>';
         this.el.autoNext.classList.remove("hidden");
         this.el.autoNextText.textContent = "Siguiente mano en 5 s";
-        const bar = this.el.autoNext.querySelector(".auto-bar");
+        const bar = this.el.autoNext.querySelector<HTMLElement>(".auto-bar");
         if (bar) {
           bar.style.animation = "none";
           void bar.offsetWidth;
@@ -170,7 +175,7 @@
         if (first) first.focus();
       }, TIMING.resultFocus);
     },
-    hideResult() {
+    hideResult(this: Guinote.Renderer) {
       this.el.overlayResult.classList.remove("open");
       this.el.overlayResult.setAttribute("aria-hidden", "true");
       this.el.confetti.innerHTML = "";
@@ -178,7 +183,7 @@
       this.resultIsMatch = false;
     },
     /** Builds the confetti with CSSOM: the page allows no inline style attribute. */
-    makeConfetti() {
+    makeConfetti(this: Guinote.Renderer) {
       const colors = ["#e8c56a", "#6fdec0", "#f6efdc", "#c79a3f", "#ff9c96"];
       const fragment = document.createDocumentFragment();
       for (let i = 0; i < 34; i++) {
@@ -194,4 +199,4 @@
       return fragment;
     },
   });
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

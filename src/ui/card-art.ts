@@ -1,13 +1,13 @@
 /* ==========================================================================
-   ui/card-art.js · HTML for cards, suit symbols and stone counters
+   ui/card-art.ts · HTML for cards, suit symbols and stone counters
    ==========================================================================
    Pure string builders: no game state, no DOM reads. The renderer and any
    other interface module paint the same markup through them.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
-  function suitIcon(suit, extraClass) {
+  function suitIcon(suit: Guinote.Suit | null, extraClass?: string): string {
     return (
       '<svg class="' +
       (extraClass || "") +
@@ -19,7 +19,7 @@
   }
 
   /* Real deck: every card is a crop of assets/cards/<suit>-<rank>.png. */
-  function cardFaceHTML(card) {
+  function cardFaceHTML(card: Guinote.Card): string {
     return (
       '<div class="card-skin">' +
       '<img class="card-img" src="assets/cards/' +
@@ -30,7 +30,7 @@
     );
   }
 
-  function cardHTML(card, options) {
+  function cardHTML(card: Guinote.Card, options?: Guinote.CardArtOptions): string {
     const opts = options || {};
     const classes = ["card", "suit-" + card.suit];
     if (opts.mini) classes.push("mini");
@@ -48,7 +48,7 @@
     );
   }
 
-  function cardBackHTML(extraClass) {
+  function cardBackHTML(extraClass?: string): string {
     return (
       '<div class="card card-back' +
       (extraClass ? " " + extraClass : "") +
@@ -59,7 +59,7 @@
     );
   }
 
-  function chipHTML(card) {
+  function chipHTML(card: Guinote.Card): string {
     return (
       '<span class="chip suit-' +
       card.suit +
@@ -72,7 +72,7 @@
     );
   }
 
-  function stonesHTML(count, total) {
+  function stonesHTML(count: number, total?: number): string {
     const n = total || 5;
     let html = "";
     for (let i = 0; i < n; i++) {
@@ -82,7 +82,7 @@
   }
 
   /** Paints the stones and announces them: color alone does not convey the score. */
-  function setStones(el, count, total) {
+  function setStones(el: HTMLElement | null, count: number, total?: number): void {
     if (!el) return;
     const n = total || 5;
     el.innerHTML = stonesHTML(count, n);
@@ -99,4 +99,4 @@
     stonesHTML,
     setStones,
   };
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

@@ -2,7 +2,7 @@
 
 ## Renderer
 
-- `renderer.js` builds HTML strings with delegated `data-card-id` / `data-action`
+- `renderer.ts` builds HTML strings with delegated `data-card-id` / `data-action`
   listeners; follow that pattern.
 
 ## CSP
@@ -20,10 +20,10 @@
 
 ## Sound
 
-- `G.Sound` (`src/ui/sound.js`) owns every cue; new cues go there, not into the
+- `G.Sound` (`src/ui/sound.ts`) owns every cue; new cues go there, not into the
   renderers. All cues route through a master gain scaled by the persisted
   `soundVolume` (0–100) and stay wrapped in `try/catch`; the Sonido pane slider and
-  the topbar `#soundPop` popover are the same option (`ui.js#setSoundVolume`), and
+  the topbar `#soundPop` popover are the same option (`ui.ts#setSoundVolume`), and
   the popover's mute button is the same `sound` toggle as the pane's.
 
 ## Checks

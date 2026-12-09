@@ -1,36 +1,36 @@
 /* ==========================================================================
-   ui/ui-online.js · Online bridge: state from the server, AFK clock, reconnection
+   ui/ui-online.ts · Online bridge: state from the server, AFK clock, reconnection
    ==========================================================================
-   The UI class lives in ui/ui.js; this part adds the online mode to its
+   The UI class lives in ui/ui.ts; this part adds the online mode to its
    prototype. The server is the only authority: every state rebuilds the match.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   Object.assign(G.UI.prototype, {
-    defaultNick() {
+    defaultNick(this: Guinote.UI) {
       const own = this.names && this.names["0"];
       return own && own !== "Tú" ? own : "Jugador";
     },
 
-    notify(title, text, tone, ms) {
+    notify(this: Guinote.UI, title: string, text: string, tone?: string, ms?: number) {
       this.renderer.showToast(title, text, tone || "us", ms || 2400);
     },
 
-    lobbyStatus(text) {
+    lobbyStatus(this: Guinote.UI, text: string) {
       const button = document.getElementById("btnOnline");
       if (button) button.dataset.status = text || "";
     },
 
     /** Socket state from the lobby: the table warns instead of freezing silently. */
-    setOnlineConnection(connected) {
+    setOnlineConnection(this: Guinote.UI, connected: boolean) {
       if (this.mode !== "online") return;
       this.onlineOffline = !connected;
       this.renderer.setOnlineStatus(this.onlineAfk, null, this.onlineOffline);
     },
 
     /** Ticks the AFK countdown the server sends with every state. */
-    syncOnlineClock(remainingMs) {
+    syncOnlineClock(this: Guinote.UI, remainingMs: number | null | undefined) {
       this.turnDeadline = typeof remainingMs === "number" ? Date.now() + remainingMs : null;
       if (this.turnClock) {
         clearInterval(this.turnClock);
@@ -38,12 +38,12 @@
       }
       if (this.turnDeadline == null) return;
       this.turnClock = setInterval(() => {
-        const seconds = Math.max(0, Math.ceil((this.turnDeadline - Date.now()) / 1000));
+        const seconds = Math.max(0, Math.ceil(((this.turnDeadline as number) - Date.now()) / 1000));
         this.renderer.setOnlineStatus(this.onlineAfk, seconds * 1000, this.onlineOffline);
       }, 500);
     },
 
-    stopOnlineClock() {
+    stopOnlineClock(this: Guinote.UI) {
       if (this.turnClock) {
         clearInterval(this.turnClock);
         this.turnClock = null;
@@ -52,7 +52,7 @@
     },
 
     /** The server sends my seat's view; here the match is rebuilt from it. */
-    onOnlineState(view) {
+    onOnlineState(this: Guinote.UI, view: Guinote.OnlineView) {
       const next = G.Game.fromView(view);
       if (!next) return;
       const first = this.mode !== "online";
@@ -84,7 +84,7 @@
       this.syncButtons();
     },
 
-    leaveOnline() {
+    leaveOnline(this: Guinote.UI) {
       this.mode = "local";
       this.runToken += 1;
       this.busy = false;
@@ -107,4 +107,4 @@
       }
     },
   });
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

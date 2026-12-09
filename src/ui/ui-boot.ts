@@ -1,11 +1,11 @@
 /* ==========================================================================
-   ui/ui-boot.js · Boots the interface once every UI part has loaded
+   ui/ui-boot.ts · Boots the interface once every UI part has loaded
    ==========================================================================
-   Loaded last: the class lives in ui/ui.js and its parts add the turn loop and
+   Loaded last: the class lives in ui/ui.ts and its parts add the turn loop and
    the online bridge to the prototype. Booting after them keeps that order true
    even when the document already finished parsing.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   function boot() {
@@ -19,4 +19,4 @@
   } else {
     boot();
   }
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

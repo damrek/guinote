@@ -42,7 +42,7 @@ T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html,
 T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | done · be7a4a5 — emit diff vs shipped dist: 3 header + superseded-JSDoc comment lines only; test 166/247774/714, server 298, bench 24·23–1·119–43 identical; DOM-free guard re-proven on .ts
 T5 | S1,S2,S4 | delegated (context backstop) | engine to .ts: ai, game | done (hash lands in the next unit's doc update) — emit diff vs shipped dist: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint clean, fmt:check clean
 T6 | S1,S2,S4 | delegated (backstop) | engine to .ts: match-runner, coach + bench diff vs baseline | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench 24·23–1 (95.8%) · 119–43 identical; test 247774+714, server 298, lint + fmt:check clean; engine 7/7 .ts
-T7 | S1,S2,S4 | inline | src/shared + src/ui to .ts | pending
+T7 | S1,S2,S4 | delegated (backstop) | src/shared + src/ui to .ts | done (hash lands in the next unit's doc update) — 13 files, emit diffs comment-only; tests/layout.js source filter → .ts; test:ui milestone 40 green; bench identical; lint/fmt/test/server green; guinote.d.ts +~500 lines (interface-layer ambients + Lobby forward-declared for T8)
 T8 | S1,S2,S4 | inline | src/net to .ts | pending
 T9 | S1,S2,S4 | inline | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | pending
 T10 | S1,S4 | inline | tests to .ts | pending
@@ -145,3 +145,16 @@ L17. T6 (delegated, same backstop route): match-runner.ts + coach.ts typed; the 
      local flat `ApplyStep` interface so the exported object stays assignable via
      contravariance; coach.ts keeps its projection local. Emit diff: renamed headers only;
      bench identical; test 247774+714, server 298, lint zero warnings, fmt byte-level no-op.
+L18. T7 (delegated): shared/dom + the 12 ui modules typed; the S4 "after UI migration"
+     milestone passed (test:ui 40, full gates, bench 24 · 23–1 (95.8%) · 119–43 identical).
+     tests/layout.js reads the .ts sources it audits (extension-only filter fix, L17). Emit
+     rules discovered live: tsc7 PRESERVES source wraps on member chains and if-conditions
+     but COLLAPSES wrapped arrow bodies, call-argument lists and parameter lists — oxfmt's
+     rewraps are emit-safe only on the collapsible shapes, so chains/conditions stay
+     hand-wrapped (this drove receiver-casts like ui-turns' `as Applied`, which keeps the
+     97-char closeTrick condition byte-identical). Timer fields type as NodeJS.Timeout
+     under types:["node"]+DOM (bare setTimeout resolves to the Node overload). Lobby is
+     forward-declared in guinote.d.ts from src/net/lobby.js source (grep-proven: only
+     lobby.js touches G.Net; ui.js consumes G.Lobby) — T8 refines it like T6 did
+     MatchRunner. guinote.d.ts first 639 lines byte-identical to HEAD (additive section
+     only).

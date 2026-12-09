@@ -1,7 +1,7 @@
 /* ==========================================================================
-   ui.js · Controls, turns, pauses and user experience
+   ui.ts · Controls, turns, pauses and user experience
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const Options = G.Options;
@@ -13,7 +13,7 @@
   /* ---------------------------------------------------------------------
      Pacing of the automatic turns
      --------------------------------------------------------------------- */
-  const TIMING = {
+  const TIMING: Guinote.UiTiming = {
     overlayPoll: 180,
     aiDelayMin: 680,
     aiDelaySpread: 430,
@@ -25,7 +25,7 @@
 
   /* Below this width the coach is docked over the felt, so it starts folded.
      On short windows it would cover the trick, so it starts folded there too. */
-  function coachStartsCollapsed() {
+  function coachStartsCollapsed(): boolean {
     try {
       return (
         window.matchMedia("(max-width: 1100px)").matches ||
@@ -37,7 +37,7 @@
   }
 
   /** Saved table names: { "0": "Ana", ... }. They are never trusted. */
-  function readSavedNames() {
+  function readSavedNames(): Record<string, string> {
     try {
       const raw = window.localStorage.getItem(NAMES_KEY);
       if (!raw) return {};
@@ -48,7 +48,7 @@
     }
   }
 
-  function readSavedMatch() {
+  function readSavedMatch(): Guinote.Game | null {
     try {
       const raw = window.localStorage.getItem(MATCH_KEY);
       if (!raw) return null;
@@ -59,6 +59,53 @@
   }
 
   class UI {
+    declare names: Record<string, string>;
+    declare game: Guinote.Game;
+    declare renderer: Guinote.Renderer;
+    declare mode: "local" | "online";
+    declare lobby: Guinote.Lobby;
+    declare runToken: number;
+    declare busy: boolean;
+    declare countdownTimer: NodeJS.Timeout | null;
+    declare countdownValue: number;
+    declare resultShown: boolean;
+    declare onlineAfk: boolean[] | null;
+    declare onlineOffline: boolean;
+    declare turnDeadline: number | null;
+    declare turnClock: NodeJS.Timeout | null;
+    declare options: Guinote.OptionsData;
+    declare coachCollapsed: boolean;
+    declare sound: Guinote.Sound;
+    declare stockSeen: number;
+    declare awaitingHuman: boolean;
+    /* Drawer handles, bound once. */
+    declare drawer: HTMLElement | null;
+    declare drawerScrim: HTMLElement | null;
+    declare panelButton: HTMLElement;
+    declare panelClose: HTMLElement | null;
+    /* Match loop, added by ui-turns.ts when it loads. */
+    declare advance: () => Promise<void>;
+    declare paceFor: (
+      step: Extract<Guinote.RunnerStep, { kind: "auto" }>,
+      phase: Guinote.Phase,
+    ) => number;
+    declare sleep: (ms: number) => Promise<void>;
+    declare showHandResult: (summary: Guinote.HandSummary) => void;
+    declare startCountdown: () => void;
+    declare stopCountdown: () => void;
+    /* Online bridge, added by ui-online.ts when it loads. */
+    declare defaultNick: () => string;
+    declare notify: (title: string, text: string, tone?: string, ms?: number) => void;
+    declare lobbyStatus: (text: string) => void;
+    declare setOnlineConnection: (connected: boolean) => void;
+    declare syncOnlineClock: (remainingMs: number | null | undefined) => void;
+    declare stopOnlineClock: () => void;
+    declare onOnlineState: (view: Guinote.OnlineView) => void;
+    declare leaveOnline: () => void;
+
+    /* Filled right after registration (G.UI.TIMING below). */
+    declare static TIMING: Guinote.UiTiming;
+
     constructor() {
       this.names = readSavedNames();
       this.game = new G.Game();
@@ -131,94 +178,99 @@
 
     bindControls() {
       document
-        .getElementById("btnNewMatch")
+        .getElementById("btnNewMatch")!
         .addEventListener("click", () => this.requestNewMatch());
-      document.getElementById("btnNewHand").addEventListener("click", () => this.requestNewHand());
-      document.getElementById("btnReset").addEventListener("click", () => this.requestReset());
+      document.getElementById("btnNewHand")!.addEventListener("click", () => this.requestNewHand());
+      document.getElementById("btnReset")!.addEventListener("click", () => this.requestReset());
       document
-        .getElementById("btnRules")
+        .getElementById("btnRules")!
         .addEventListener("click", () => this.renderer.openRules());
-      document.getElementById("btnOnline").addEventListener("click", () => this.lobby.show());
-      document.getElementById("btnOptions").addEventListener("click", () => {
+      document.getElementById("btnOnline")!.addEventListener("click", () => this.lobby.show());
+      document.getElementById("btnOptions")!.addEventListener("click", () => {
         this.syncOptions();
         this.renderer.openOptions();
       });
-      document.getElementById("fontSizeOptions").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-size]");
+      document.getElementById("fontSizeOptions")!.addEventListener("click", (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-size]");
         if (button) this.setFontSize(button.dataset.size);
       });
-      document.getElementById("cardSizeOptions").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-size]");
+      document.getElementById("cardSizeOptions")!.addEventListener("click", (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-size]");
         if (button) this.setCardSize(button.dataset.size);
       });
-      document.getElementById("animationSpeedOptions").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-speed]");
+      document.getElementById("animationSpeedOptions")!.addEventListener("click", (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-speed]");
         if (button && !button.disabled) this.setAnimationSpeed(button.dataset.speed);
       });
-      document.getElementById("btnOptionsAnimations").addEventListener("click", () => {
+      document.getElementById("btnOptionsAnimations")!.addEventListener("click", () => {
         this.setAnimations(!this.options.animations);
       });
-      document.getElementById("optionsReset").addEventListener("click", () => this.resetOptions());
-      document.getElementById("namesReset").addEventListener("click", () => this.resetNames());
-      document.getElementById("btnClearLog").addEventListener("click", () => {
+      document.getElementById("optionsReset")!.addEventListener("click", () => this.resetOptions());
+      document.getElementById("namesReset")!.addEventListener("click", () => this.resetNames());
+      document.getElementById("btnClearLog")!.addEventListener("click", () => {
         this.game.log = [];
         this.renderer.invalidateLog();
         this.renderer.renderLog(this.game);
       });
       document
-        .getElementById("btnReplayHand")
+        .getElementById("btnReplayHand")!
         .addEventListener("click", () => this.requestReplayHand());
-      document.getElementById("seedInput").addEventListener("change", (event) => {
-        this.setSeed(event.target.value);
+      document.getElementById("seedInput")!.addEventListener("change", (event) => {
+        this.setSeed((event.target as HTMLInputElement).value);
       });
-      document.getElementById("seedRandom").addEventListener("click", () => this.setSeed(""));
-      document.getElementById("aiLevelOptions").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-level]");
+      document.getElementById("seedRandom")!.addEventListener("click", () => this.setSeed(""));
+      document.getElementById("aiLevelOptions")!.addEventListener("click", (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-level]");
         if (button) this.setAiLevel(button.dataset.level);
       });
-      document.getElementById("variantOptions").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-variant]");
+      document.getElementById("variantOptions")!.addEventListener("click", (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-variant]");
         if (button) this.setVariant(button.dataset.variant);
       });
-      document.getElementById("matchTargetInput").addEventListener("change", (event) => {
-        this.setMatchTarget(event.target.value);
+      document.getElementById("matchTargetInput")!.addEventListener("change", (event) => {
+        this.setMatchTarget((event.target as HTMLInputElement).value);
       });
-      document.getElementById("btnOptionsSound").addEventListener("click", () => {
+      document.getElementById("btnOptionsSound")!.addEventListener("click", () => {
         this.setSound(!this.options.sound);
       });
-      const optVolume = document.getElementById("optVolume");
-      optVolume.addEventListener("input", (event) => this.setSoundVolume(event.target.value));
+      const optVolume = document.getElementById("optVolume")!;
+      optVolume.addEventListener("input", (event) =>
+        this.setSoundVolume((event.target as HTMLInputElement).value),
+      );
       optVolume.addEventListener("change", () => this.saveOptions());
-      document.getElementById("btnOptionsProbar").addEventListener("click", () => {
+      document.getElementById("btnOptionsProbar")!.addEventListener("click", () => {
         this.sound.playTest();
       });
 
       /* Quick sound control on the top bar: one click, no dialogs. */
-      document.getElementById("btnTopSound").addEventListener("click", () => {
+      document.getElementById("btnTopSound")!.addEventListener("click", () => {
         this.toggleSoundPop();
       });
-      const popVolume = document.getElementById("popVolume");
-      popVolume.addEventListener("input", (event) => this.setSoundVolume(event.target.value));
+      const popVolume = document.getElementById("popVolume")!;
+      popVolume.addEventListener("input", (event) =>
+        this.setSoundVolume((event.target as HTMLInputElement).value),
+      );
       popVolume.addEventListener("change", () => this.saveOptions());
-      document.getElementById("popMute").addEventListener("click", () => {
+      document.getElementById("popMute")!.addEventListener("click", () => {
         this.setSound(!this.options.sound);
       });
       document.addEventListener("click", (event) => {
         if (!this.soundPopOpen()) return;
-        if (event.target.closest && event.target.closest(".sound-wrap")) return;
+        if ((event.target as Element).closest && (event.target as Element).closest(".sound-wrap"))
+          return;
         this.setSoundPop(false);
       });
       document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || !this.soundPopOpen()) return;
         this.setSoundPop(false);
       });
-      document.getElementById("btnOptionsCoach").addEventListener("click", () => {
+      document.getElementById("btnOptionsCoach")!.addEventListener("click", () => {
         this.setCoach(!this.options.coach);
       });
       const coachToggle = document.getElementById("coachToggle");
       if (coachToggle) coachToggle.addEventListener("click", () => this.toggleCoach());
-      document.getElementById("handTools").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-action]");
+      document.getElementById("handTools")!.addEventListener("click", (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-action]");
         if (!button) return;
         if (button.dataset.action === "hand-order") {
           this.setHandOrder(this.options.handOrder === "left" ? "right" : "left");
@@ -240,7 +292,7 @@
     bindDrawer() {
       this.drawer = document.getElementById("sidebar");
       this.drawerScrim = document.getElementById("drawerScrim");
-      this.panelButton = document.getElementById("btnPanel");
+      this.panelButton = document.getElementById("btnPanel")!;
       this.panelClose = document.getElementById("panelClose");
       if (!this.drawer || !this.panelButton) return;
 
@@ -262,7 +314,9 @@
       this.drawer.addEventListener(
         "click",
         (event) => {
-          const action = event.target.closest("#btnNewHand, #btnReset, #btnReplayHand");
+          const action = (event.target as Element).closest(
+            "#btnNewHand, #btnReset, #btnReplayHand",
+          );
           if (action) this.setDrawer(false);
         },
         true,
@@ -277,7 +331,7 @@
      * Opens or closes the panel. On close it returns focus to the button that opened it
      * and removes it from the accessibility tree and the tab order.
      */
-    setDrawer(open) {
+    setDrawer(open: boolean) {
       if (!this.drawer) return;
       const next = !!open;
       const focusInside = this.drawer.contains(document.activeElement);
@@ -519,7 +573,7 @@
     /* ---------------------------------------------------------------------
        Online mode
        --------------------------------------------------------------------- */
-    onRename(playerId, name) {
+    onRename(playerId: number, name: string) {
       if (this.mode !== "online") {
         this.renameSeat(playerId, name);
         return;
@@ -553,52 +607,52 @@
       Options.save(this.options);
     }
 
-    setFontSize(value) {
+    setFontSize(value: string | undefined) {
       if (!Options.accepts("fontSize", value) || value === this.options.fontSize) return;
-      this.options.fontSize = value;
+      this.options.fontSize = value as string;
       this.applyOptions();
       this.saveOptions();
     }
 
-    setCardSize(value) {
+    setCardSize(value: string | undefined) {
       if (!Options.accepts("cardSize", value) || value === this.options.cardSize) return;
-      this.options.cardSize = value;
+      this.options.cardSize = value as string;
       this.applyOptions();
       this.saveOptions();
     }
 
-    setAnimations(value) {
+    setAnimations(value: boolean) {
       this.options.animations = !!value;
       this.applyOptions();
       this.saveOptions();
     }
 
-    setAnimationSpeed(value) {
+    setAnimationSpeed(value: string | undefined) {
       if (!Options.accepts("animationSpeed", value) || value === this.options.animationSpeed)
         return;
       if (!this.options.animations) return;
-      this.options.animationSpeed = value;
+      this.options.animationSpeed = value as string;
       this.applyOptions();
       this.saveOptions();
     }
 
-    setAiLevel(value) {
+    setAiLevel(value: string | undefined) {
       if (!Options.accepts("aiLevel", value) || value === this.options.aiLevel) return;
-      this.options.aiLevel = value;
+      this.options.aiLevel = value as Guinote.AiLevel;
       this.applyOptions();
       this.saveOptions();
     }
 
     /** The variant applies when a new match starts, not mid-hand. */
-    setVariant(value) {
+    setVariant(value: string | undefined) {
       if (!Options.accepts("variant", value) || value === this.options.variant) return;
-      this.options.variant = value;
+      this.options.variant = value as Guinote.Variant;
       this.syncOptions();
       this.saveOptions();
     }
 
     /** Stones to win: applies when a new match starts, never mid-match. */
-    setMatchTarget(value) {
+    setMatchTarget(value: string) {
       const text = String(value == null ? "" : value).trim();
       if (!text) {
         this.syncOptions();
@@ -609,14 +663,14 @@
       this.saveOptions();
     }
 
-    setSound(value) {
+    setSound(value: boolean) {
       this.options.sound = !!value;
       this.applyOptions();
       this.saveOptions();
     }
 
     /** Live volume, 0-100: the pane slider and the topbar popover share it. */
-    setSoundVolume(value) {
+    setSoundVolume(value: number | string) {
       const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
       this.options.soundVolume = next;
       this.sound.setVolume(next);
@@ -643,7 +697,7 @@
       return !!pop && pop.classList.contains("open");
     }
 
-    setSoundPop(open) {
+    setSoundPop(open: boolean) {
       const pop = document.getElementById("soundPop");
       const button = document.getElementById("btnTopSound");
       if (!pop || !button) return;
@@ -663,7 +717,7 @@
       this.setSoundPop(!this.soundPopOpen());
     }
 
-    setCoach(value) {
+    setCoach(value: boolean) {
       this.options.coach = !!value;
       this.applyOptions();
       this.saveOptions();
@@ -676,7 +730,7 @@
     }
 
     /** Flips the hand's trumps, immediately and permanently. */
-    setHandOrder(value) {
+    setHandOrder(value: string) {
       const next = value === "right" ? "right" : "left";
       if (next === this.options.handOrder) return;
       this.options.handOrder = next;
@@ -686,12 +740,12 @@
     }
 
     /** Manual cante from the human: 40 or 20 while holding the pair. */
-    declarePair(points, suit) {
+    declarePair(points: number, suit: string | undefined) {
       if (this.mode === "online") {
         if (this.lobby) this.lobby.send({ t: "declare", points, suit });
         return;
       }
-      const result = this.game.declarePair(0, points, suit);
+      const result = this.game.declarePair(0, points, suit as Guinote.Suit);
       if (!result.ok) {
         this.renderer.showToast("No puedes cantar", result.error || "", "warn");
         return;
@@ -760,7 +814,7 @@
     /* ---------------------------------------------------------------------
        Table names
        --------------------------------------------------------------------- */
-    renameSeat(playerId, name) {
+    renameSeat(playerId: number, name: string) {
       const player = this.game.players[playerId];
       const clean = G.Names.clean(name);
       if (!player || !clean) return;
@@ -780,7 +834,7 @@
     renderRuleNames() {
       const players = this.game && this.game.players;
       if (!Array.isArray(players)) return;
-      document.querySelectorAll("[data-rule-seat]").forEach((node) => {
+      document.querySelectorAll<HTMLElement>("[data-rule-seat]").forEach((node) => {
         const player = players[Number(node.dataset.ruleSeat)];
         if (player && player.name) node.textContent = player.name;
       });
@@ -810,7 +864,7 @@
     }
 
     /** The seed accepts digits; empty or with no numbers means random. */
-    setSeed(value) {
+    setSeed(value: string) {
       const digits = String(value == null ? "" : value)
         .replace(/\D/g, "")
         .slice(0, 10);
@@ -825,10 +879,10 @@
     }
 
     syncOptions() {
-      document.querySelectorAll("#fontSizeOptions .option-chip").forEach((button) => {
+      document.querySelectorAll<HTMLElement>("#fontSizeOptions .option-chip").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.size === this.options.fontSize));
       });
-      document.querySelectorAll("#cardSizeOptions .option-chip").forEach((button) => {
+      document.querySelectorAll<HTMLElement>("#cardSizeOptions .option-chip").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.size === this.options.cardSize));
       });
 
@@ -844,26 +898,26 @@
       document.querySelectorAll("#animationSpeedOptions .option-chip").forEach((chip) => {
         chip.setAttribute(
           "aria-pressed",
-          String(chip.dataset.speed === this.options.animationSpeed),
+          String((chip as HTMLElement).dataset.speed === this.options.animationSpeed),
         );
-        chip.disabled = !this.options.animations;
+        (chip as HTMLButtonElement).disabled = !this.options.animations;
       });
       const speedHint = document.getElementById("animationSpeedHint");
       if (speedHint) speedHint.hidden = this.options.animations;
 
-      const seedInput = document.getElementById("seedInput");
+      const seedInput = document.getElementById("seedInput") as HTMLInputElement | null;
       if (seedInput && document.activeElement !== seedInput) {
         seedInput.value = this.options.seed == null ? "" : String(this.options.seed);
       }
-      document.querySelectorAll("#aiLevelOptions .option-chip").forEach((chip) => {
+      document.querySelectorAll<HTMLElement>("#aiLevelOptions .option-chip").forEach((chip) => {
         chip.setAttribute("aria-pressed", String(chip.dataset.level === this.options.aiLevel));
       });
 
-      document.querySelectorAll("#variantOptions .option-chip").forEach((chip) => {
+      document.querySelectorAll<HTMLElement>("#variantOptions .option-chip").forEach((chip) => {
         chip.setAttribute("aria-pressed", String(chip.dataset.variant === this.options.variant));
       });
 
-      const targetInput = document.getElementById("matchTargetInput");
+      const targetInput = document.getElementById("matchTargetInput") as HTMLInputElement | null;
       if (targetInput && document.activeElement !== targetInput) {
         targetInput.value = String(this.options.matchTarget);
       }
@@ -877,7 +931,7 @@
       const soundLabel = document.getElementById("soundLabel");
       if (soundLabel) soundLabel.textContent = this.options.sound ? "Activado" : "Desactivado";
 
-      const optVolume = document.getElementById("optVolume");
+      const optVolume = document.getElementById("optVolume") as HTMLInputElement | null;
       if (optVolume && document.activeElement !== optVolume) {
         optVolume.value = String(this.options.soundVolume);
       }
@@ -886,7 +940,7 @@
       const volumeRow = document.getElementById("volumeRow");
       if (volumeRow) volumeRow.classList.toggle("dim", !this.options.sound);
 
-      const popVolume = document.getElementById("popVolume");
+      const popVolume = document.getElementById("popVolume") as HTMLInputElement | null;
       if (popVolume && document.activeElement !== popVolume) {
         popVolume.value = String(this.options.soundVolume);
       }
@@ -918,12 +972,12 @@
     }
 
     syncButtons() {
-      const newHand = document.getElementById("btnNewHand");
-      const reset = document.getElementById("btnReset");
+      const newHand = document.getElementById("btnNewHand") as HTMLButtonElement | null;
+      const reset = document.getElementById("btnReset") as HTMLButtonElement | null;
       if (this.mode === "online") {
         if (newHand) newHand.disabled = this.game.phase !== "handEnd";
         if (reset) reset.disabled = true;
-        const onlineReset = document.getElementById("btnReplayHand");
+        const onlineReset = document.getElementById("btnReplayHand") as HTMLButtonElement | null;
         if (onlineReset) onlineReset.disabled = true;
         return;
       }
@@ -933,7 +987,7 @@
       if (reset) {
         reset.disabled = this.game.handNumber === 0 && this.game.phase === "idle";
       }
-      const replay = document.getElementById("btnReplayHand");
+      const replay = document.getElementById("btnReplayHand") as HTMLButtonElement | null;
       if (replay) {
         replay.disabled =
           this.game.phase === "idle" ||
@@ -946,7 +1000,7 @@
     /* ---------------------------------------------------------------------
        Playing a card of the human
        --------------------------------------------------------------------- */
-    onCardClick(cardId, button) {
+    onCardClick(cardId: string, button: HTMLElement | null) {
       if (this.renderer.overlayOpen()) return;
       if (this.busy) return;
       if (this.game.phase !== "playing") return;
@@ -1001,4 +1055,4 @@
 
   G.UI = UI;
   G.UI.TIMING = TIMING;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

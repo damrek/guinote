@@ -103,7 +103,7 @@ assert(
 assert(!/\bstyle\s*=\s*["']/i.test(html), "index.html no usa atributos style inline");
 for (const name of fs
   .readdirSync(path.join(ROOT, "src/ui"))
-  .filter((file) => file.endsWith(".js"))) {
+  .filter((file) => file.endsWith(".ts"))) {
   const source = fs.readFileSync(path.join(ROOT, "src/ui", name), "utf8");
   assert(!/\bstyle\s*=\s*["']/i.test(source), "sin atributos style inline en src/ui/" + name);
 }

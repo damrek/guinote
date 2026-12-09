@@ -637,6 +637,508 @@ declare namespace Guinote {
   function mulberry32(seed: number): () => number;
   /** Mixes a seed with the hand number: every hand gets its own deal. */
   function mixSeed(seed: number, handNumber: number): number;
+
+  /* ======================= interface layer (T7) ========================= */
+
+  /* ------------------------------ shared --------------------------------- */
+
+  /** Cached id lookup; null when the element is absent. */
+  function byId(id: string): HTMLElement | null;
+  /** Names are typed by the user: they reach innerHTML only through this. */
+  function escapeHtml(value: unknown): string;
+
+  /* ----------------------------- card art -------------------------------- */
+
+  /** Classes and attributes cardHTML accepts beyond the card itself. */
+  interface CardArtOptions {
+    mini?: boolean;
+    extraClass?: string;
+    attrs?: string;
+  }
+
+  interface CardArtApi {
+    /** Suit symbol; a null trump never reaches the paint. */
+    suitIcon(suit: Suit | null, extraClass?: string): string;
+    cardFaceHTML(card: Card): string;
+    cardHTML(card: Card, options?: CardArtOptions): string;
+    cardBackHTML(extraClass?: string): string;
+    chipHTML(card: Card): string;
+    stonesHTML(count: number, total?: number): string;
+    /** Paints the stones and announces them: color alone conveys nothing. */
+    setStones(el: HTMLElement | null, count: number, total?: number): void;
+  }
+
+  /** Pure string builders: cards, suit symbols, stone counters. */
+  let CardArt: CardArtApi;
+
+  /* ------------------------------- sheet --------------------------------- */
+
+  interface SheetUIApi {
+    /** Wires pane switching and the mobile accordion. */
+    init(root: HTMLElement | null): void;
+    /** Opens one pane by name, the default pane when the name is empty. */
+    select(root: HTMLElement | null, name: string | null | undefined): string | null | undefined;
+    current(root: HTMLElement): string | null | undefined;
+    default(root: HTMLElement): string | null | undefined;
+  }
+
+  /** The one-open-pane state of the rules, options and room windows. */
+  let SheetUI: SheetUIApi;
+
+  /* ------------------------------ options -------------------------------- */
+
+  /** Fields validated against their frozen string sets. */
+  type OptionsField = "fontSize" | "cardSize" | "animationSpeed" | "aiLevel" | "variant";
+
+  /** Persisted preferences; every stored string is frozen. */
+  interface OptionsData {
+    fontSize: string;
+    cardSize: string;
+    animations: boolean;
+    animationSpeed: string;
+    aiLevel: AiLevel;
+    variant: Variant;
+    matchTarget: number;
+    handOrder: "left" | "right";
+    sound: boolean;
+    soundVolume: number;
+    coach: boolean;
+    seed: number | null;
+  }
+
+  interface OptionsApi {
+    /** Is `value` one of the frozen strings accepted for that option? */
+    accepts(field: OptionsField, value: unknown): boolean;
+    defaults(): OptionsData;
+    /** Saved preferences merged over the defaults; anything invalid is ignored. */
+    read(): OptionsData;
+    save(options: OptionsData): void;
+    /** Mirrors the preferences into the attributes the stylesheet reads. */
+    applyDocument(options: OptionsData): void;
+    animationTime(options: OptionsData): number;
+  }
+
+  /** Defaults, reading, saving and applying of `guinote.options`. */
+  let Options: OptionsApi;
+
+  /* ------------------------------- sound --------------------------------- */
+
+  /** One WebAudio tone: frequency, duration and envelope controls. */
+  interface ToneOptions {
+    freq: number;
+    dur: number;
+    type?: OscillatorType;
+    /** Peak scale relative to the palette level. */
+    rel?: number;
+    delay?: number;
+    glideTo?: number;
+    glideTime?: number;
+  }
+
+  /** One filtered noise burst. */
+  interface BurstOptions {
+    dur: number;
+    rel?: number;
+    band?: number;
+    q?: number;
+    delay?: number;
+    attack?: number;
+  }
+
+  /** Every cue is synthesized: no files, no dependencies. */
+  class Sound {
+    constructor();
+    /** Only a user gesture may create the AudioContext. */
+    setEnabled(on: boolean): void;
+    /** User volume 0-100, as stored in the options. */
+    setVolume(value: number): void;
+    ensure(): AudioContext | null;
+    tone(options: ToneOptions): void;
+    burst(options: BurstOptions): void;
+    play(name: string): void;
+    /** Auditions a card, a won trick and a cante at the current volume. */
+    playTest(): void;
+  }
+
+  /* ------------------------------ renderer ------------------------------- */
+
+  /** Pacing of the renderer's own timeouts (Renderer.TIMING). */
+  interface RendererTiming {
+    modalFocus: number;
+    resultFocus: number;
+    playedFlash: number;
+    cardShake: number;
+    toast: number;
+    trickToast: number;
+  }
+
+  /** The confirm dialog: labels and the only callback it keeps. */
+  interface ConfirmOptions {
+    title?: string;
+    text?: string;
+    okLabel?: string;
+    danger?: boolean;
+    onOk?: () => void;
+  }
+
+  /** Buttons the result screen can show, each with its own handler. */
+  interface ResultHandlers {
+    newMatch?: () => void;
+    close?: () => void;
+    next?: () => void;
+    /* The screen dispatches on data-action strings it has not enumerated. */
+    [action: string]: (() => void) | undefined;
+  }
+
+  /*
+   * Cached DOM handles. Non-null entries are dereferenced without a guard
+   * and exist in index.html (the layout suite pins every one); nullable
+   * entries are null-checked at each use, filled after buildBase paints
+   * them, or handed to helpers that accept null.
+   */
+  interface RendererElements {
+    humanBar: HTMLElement;
+    humanHand: HTMLElement;
+    handTools: HTMLElement;
+    humanHint: HTMLElement | null;
+    humanCountNum: HTMLElement | null;
+    stockArea: HTMLElement;
+    statusBanner: HTMLElement;
+    statusMain: HTMLElement;
+    statusSub: HTMLElement;
+    statusSr: HTMLElement | null;
+    trickArea: HTMLElement;
+    toast: HTMLElement;
+    stonesUs: HTMLElement | null;
+    stonesThem: HTMLElement | null;
+    stonesTarget: HTMLElement | null;
+    matchUs: HTMLElement;
+    matchThem: HTMLElement;
+    handUs: HTMLElement;
+    handThem: HTMLElement;
+    sidebarTrump: HTMLElement;
+    trumpName: HTMLElement;
+    phaseText: HTMLElement;
+    phaseChip: HTMLElement;
+    tableMeta: HTMLElement;
+    handNoChip: HTMLElement;
+    trickCountChip: HTMLElement;
+    scoreboard: HTMLElement;
+    history: HTMLElement;
+    log: HTMLElement;
+    seedValue: HTMLElement | null;
+    coachPanel: HTMLElement | null;
+    felt: HTMLElement | null;
+    coachToggle: HTMLElement | null;
+    coachHeadline: HTMLElement;
+    coachReasons: HTMLElement;
+    overlayConfirm: HTMLElement;
+    confirmTitle: HTMLElement;
+    confirmText: HTMLElement;
+    confirmOk: HTMLElement;
+    confirmCancel: HTMLElement;
+    overlayResult: HTMLElement;
+    resultEyebrow: HTMLElement;
+    resultTitle: HTMLElement;
+    resultSub: HTMLElement;
+    resultScore: HTMLElement;
+    resultScoreLabel: HTMLElement;
+    resultStones: HTMLElement;
+    resultActions: HTMLElement;
+    autoNext: HTMLElement;
+    autoNextText: HTMLElement;
+    confetti: HTMLElement;
+    overlayRules: HTMLElement;
+    rulesModal: HTMLElement | null;
+    rulesCloseTop: HTMLElement;
+    overlayOptions: HTMLElement;
+    optionsModal: HTMLElement | null;
+    optionsCloseTop: HTMLElement;
+    /* Filled by buildBase from the markup it paints itself. */
+    scoreboardStonesUs: HTMLElement | null;
+    scoreboardStonesThem: HTMLElement | null;
+    scoreboardPointsUs: HTMLElement;
+    scoreboardPointsThem: HTMLElement;
+    totalUs: HTMLElement;
+    totalThem: HTMLElement;
+    scoreboardTarget: HTMLElement | null;
+  }
+
+  /**
+   * Draws the table. The class lives in ui/renderer.ts; ui/renderer-*.ts
+   * add the part methods to this prototype when those files load.
+   */
+  class Renderer {
+    constructor(game: Game);
+    game: Game;
+    animations: boolean;
+    animTime: number;
+    onCardClick: ((cardId: string, button: HTMLElement) => void) | null;
+    onRename: ((playerId: number, name: string) => void) | null;
+    trickEls: Map<number, HTMLElement>;
+    handSig: string;
+    toolsSig: string;
+    handOrder: "left" | "right";
+    prevHandIds: Set<string>;
+    historySig: string;
+    logSig: string;
+    stockSig: string;
+    trumpPanelSig: string;
+    resultHandlers: Partial<Record<string, () => void>> | null;
+    resultIsMatch: boolean;
+    confirmCallback: (() => void) | null;
+    lastFocus: HTMLElement | null;
+    toastTimer: NodeJS.Timeout | null;
+    onlineAfk: boolean[] | null;
+    onlineOffline: boolean;
+    onlineTurnSeconds: number | null;
+    /** Every index.html id the renderer paints through. */
+    el: RendererElements;
+    trickCenter: HTMLElement | null;
+
+    render(game: Game): void;
+    setAnimations(on: boolean, animTime?: number): void;
+    reset(): void;
+    /** Forces the log to repaint on the next call to renderLog. */
+    invalidateLog(): void;
+    overlayOpen(): boolean;
+    activeOverlay(): HTMLElement | null;
+    /** Keeps Tab and Shift+Tab inside the open dialog. */
+    trapFocus(event: KeyboardEvent): void;
+
+    /* Table part (ui/renderer-table.ts). */
+    /** Repaints names and initials without touching the rest of the table. */
+    renderNames(): void;
+    /** Turns the clicked name into a text field; saves on confirm. */
+    editName(playerId: number): void;
+    isActive(player: Player): boolean;
+    renderSeats(game: Game): void;
+    updateSeatCount(player: Player, pod: HTMLElement): void;
+    renderOpponentStatus(player: Player, game: Game, active: boolean): void;
+    opponentStatusText(player: Player, game: Game, active: boolean): string;
+    renderHumanHint(player: Player, game: Game, active: boolean): void;
+    humanHintHTML(player: Player, game: Game, active: boolean): string;
+    updateFan(player: Player): void;
+    renderHand(game: Game): void;
+    renderHandTools(game: Game): void;
+    /** Human preference: trumps on the left or on the right. */
+    setHandOrder(order: string): void;
+    /** Returns focus to the hand after repainting it, without scroll jumps. */
+    restoreHandFocus(cardId: string): void;
+    clearTrickEls(): void;
+    renderTrick(game: Game): void;
+    renderStock(game: Game): void;
+    renderScore(game: Game): void;
+    /** Room-only status: a lost socket and the AFK seat the AI will cover. */
+    setOnlineStatus(afk: boolean[] | null, remainingMs?: number | null, offline?: boolean): void;
+    onlineCountdown(): string;
+    renderStatus(game: Game): void;
+    flashSeat(playerId: number | undefined): void;
+    shakeCard(cardId: string): void;
+
+    /* Panels part (ui/renderer-panels.ts). */
+    renderSidebar(game: Game): void;
+    renderHistory(game: Game): void;
+    renderLog(game: Game): void;
+    setCoachVisible(on: boolean): void;
+    setCoachCollapsed(collapsed: boolean): void;
+    showCoach(advice: CoachAdvice | null): void;
+    clearCoach(): void;
+
+    /* Overlays part (ui/renderer-overlays.ts). */
+    showToast(main: string, sub: string, tone?: string, duration?: number): void;
+    toastTrick(info: TrickResult): void;
+    hideToast(): void;
+    openOverlay(overlay: HTMLElement, focusTarget?: HTMLElement | null): void;
+    closeOverlay(overlay: HTMLElement): void;
+    openConfirm(options: ConfirmOptions): void;
+    closeConfirm(): void;
+    openRules(): void;
+    closeRules(): void;
+    openOptions(): void;
+    closeOptions(): void;
+    showResult(summary: HandSummary, isMatch: boolean, handlers?: ResultHandlers | null): void;
+    hideResult(): void;
+    /** Builds the confetti with CSSOM: the page allows no inline style. */
+    makeConfetti(): DocumentFragment;
+
+    static TIMING: RendererTiming;
+  }
+
+  /* --------------------------------- ui ---------------------------------- */
+
+  /** Pacing of the automatic turns (UI.TIMING). */
+  interface UiTiming {
+    overlayPoll: number;
+    aiDelayMin: number;
+    aiDelaySpread: number;
+    aiDelayFloor: number;
+    trickPause: number;
+    trickPauseFloor: number;
+    countdownSeconds: number;
+  }
+
+  /** The server view as ui-online receives it: AFK seats and the clock. */
+  interface OnlineView extends ViewState {
+    afk?: boolean[] | null;
+    turnRemainingMs?: number | null;
+  }
+
+  /**
+   * The table controller. The class lives in ui/ui.ts; ui-turns.ts adds the
+   * match loop and ui-online.ts the server bridge to its prototype.
+   */
+  class UI {
+    constructor();
+    /* Table state. */
+    names: Record<string, string>;
+    game: Game;
+    renderer: Renderer;
+    mode: "local" | "online";
+    lobby: Lobby;
+    options: OptionsData;
+    sound: Sound;
+    /** Session-only fold state of the coach bar. */
+    coachCollapsed: boolean;
+    /** Stock level already seen, so its fall to zero can be heard once. */
+    stockSeen: number;
+    /* Turn loop bookkeeping. */
+    runToken: number;
+    busy: boolean;
+    countdownTimer: NodeJS.Timeout | null;
+    countdownValue: number;
+    resultShown: boolean;
+    awaitingHuman: boolean;
+    /* Online bridge state. */
+    onlineAfk: boolean[] | null;
+    onlineOffline: boolean;
+    turnDeadline: number | null;
+    turnClock: NodeJS.Timeout | null;
+    /* Drawer handles, bound once. */
+    drawer: HTMLElement | null;
+    drawerScrim: HTMLElement | null;
+    panelButton: HTMLElement;
+    panelClose: HTMLElement | null;
+
+    boot(): void;
+    /** Saves the match so it can be restored on reload. */
+    persist(): void;
+    bindControls(): void;
+    bindDrawer(): void;
+    drawerOpen(): boolean;
+    /** Opens or closes the panel, moving focus with it. */
+    setDrawer(open: boolean): void;
+    toggleDrawer(): void;
+
+    /* Match flow. */
+    startMatch(): void;
+    startNextHand(): void;
+    abandonAndDeal(): void;
+    /** Deals the same hand again, without touching the score. */
+    replayHand(): void;
+    /** Cancels the running loop and leaves the interface ready. */
+    beginRound(): void;
+    requestNewMatch(): void;
+    requestNewHand(): void;
+    requestReplayHand(): void;
+    requestReset(): void;
+    onRename(playerId: number, name: string): void;
+
+    /* Options and accessibility. */
+    applyOptions(): void;
+    animationTime(): number;
+    saveOptions(): void;
+    setFontSize(value: string | undefined): void;
+    setCardSize(value: string | undefined): void;
+    setAnimations(value: boolean): void;
+    setAnimationSpeed(value: string | undefined): void;
+    setAiLevel(value: string | undefined): void;
+    /** The variant applies when a new match starts, not mid-hand. */
+    setVariant(value: string | undefined): void;
+    /** Stones to win: applies when a new match starts, never mid-match. */
+    setMatchTarget(value: string): void;
+    setSound(value: boolean): void;
+    /** Live volume 0-100: the pane slider and the topbar popover share it. */
+    setSoundVolume(value: number | string): void;
+    /** Remembers the stock level after a deal or a restore, without a cue. */
+    syncStockSeen(): void;
+    /** The arrastre begins when the stock empties; announce it once. */
+    cueArrastre(): void;
+    soundPopOpen(): boolean;
+    setSoundPop(open: boolean): void;
+    toggleSoundPop(): void;
+    setCoach(value: boolean): void;
+    /** Folds or unfolds the coach bar; only lives as long as the session. */
+    toggleCoach(): void;
+    /** Flips the hand's trumps, immediately and permanently. */
+    setHandOrder(value: string): void;
+
+    /* Classic variant actions from the hand tools. */
+    /** Manual cante from the human: 40 or 20 while holding the pair. */
+    declarePair(points: number, suit: string | undefined): void;
+    /** Optional seven of trump: swap it for the face-up card. */
+    exchangeSeven(): void;
+    passExchange(): void;
+    passCante(): void;
+    resetOptions(): void;
+
+    /* Table names. */
+    renameSeat(playerId: number, name: string): void;
+    /** The rules text quotes the names that are actually on the table. */
+    renderRuleNames(): void;
+    resetNames(): void;
+    /** The seed accepts digits; empty or with no numbers means random. */
+    setSeed(value: string): void;
+    syncOptions(): void;
+    syncButtons(): void;
+    /** The human's card click; `button` is the painted card. */
+    onCardClick(cardId: string, button: HTMLElement | null): void;
+
+    /* Match loop, added by ui-turns.ts when it loads. */
+    /** Plays the automatic turns until a human must act or the hand closes. */
+    advance(): Promise<void>;
+    /** Delay before an automatic step; the exchange and the cante are instant. */
+    paceFor(step: Extract<RunnerStep, { kind: "auto" }>, phase: Phase): number;
+    sleep(ms: number): Promise<void>;
+    showHandResult(summary: HandSummary): void;
+    startCountdown(): void;
+    stopCountdown(): void;
+
+    /* Online bridge, added by ui-online.js when it loads. */
+    defaultNick(): string;
+    notify(title: string, text: string, tone?: string, ms?: number): void;
+    lobbyStatus(text: string): void;
+    /** Socket state from the lobby: the table warns instead of freezing. */
+    setOnlineConnection(connected: boolean): void;
+    /** Ticks the AFK countdown the server sends with every state. */
+    syncOnlineClock(remainingMs: number | null | undefined): void;
+    stopOnlineClock(): void;
+    /** The server sends my seat's view; here the match is rebuilt from it. */
+    onOnlineState(view: OnlineView): void;
+    leaveOnline(): void;
+
+    static TIMING: UiTiming;
+  }
+
+  /** The live interface instance, created once at boot. */
+  let app: UI;
+
+  /* --------------------------- net (forward) ----------------------------- */
+
+  /*
+   * Forward declaration: the waiting-room class lives in src/net/lobby.js,
+   * which migrates in the next unit (T8); the table only steers it. The
+   * full room model is typed when that file becomes TypeScript.
+   */
+  class Lobby {
+    constructor(app: UI);
+    /** Seats of this connection and of the host, as the server reports. */
+    room: { you: number; hostSeat: number } | null;
+    show(): void;
+    connect(code: string, auto?: boolean): void;
+    /** Sends a message; false when the room is not reachable. */
+    send(message: unknown): boolean;
+  }
 }
 
 /* The IIFE registry bootstrap: window.Guinote fills up one IIFE at a time. */

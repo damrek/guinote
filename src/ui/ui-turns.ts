@@ -1,10 +1,10 @@
 /* ==========================================================================
-   ui/ui-turns.js · Match loop: AI turns, pauses, trick closing and countdown
+   ui/ui-turns.ts · Match loop: AI turns, pauses, trick closing and countdown
    ==========================================================================
-   The UI class lives in ui/ui.js; this part adds the turn loop to its
-   prototype, like ui/renderer-*.js does for the renderer.
+   The UI class lives in ui/ui.ts; this part adds the turn loop to its
+   prototype, like ui/renderer-*.ts does for the renderer.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const TIMING = G.UI.TIMING;
@@ -12,9 +12,14 @@
   /* Locally only seat 0 is a person; seats 1-3 and the partner are automatic. */
   const LOCAL_ACTIVE_SEATS = [0];
 
+  /* applyStep's closeTrick result is completeTrick's return, which carries
+     the winning play; other actions carry no `winner`. The static view only
+     enables the `.winner` read the loop has always done. */
+  type Applied = Guinote.RunnerApplyResult & { result?: { winner: unknown } };
+
   Object.assign(G.UI.prototype, {
     /** Plays the automatic turns until a human must act or the hand closes. */
-    async advance() {
+    async advance(this: Guinote.UI) {
       if (this.mode !== "local") return;
       if (this.busy) return;
 
@@ -53,7 +58,7 @@
 
           const applied = G.MatchRunner.applyStep(game, step, {
             activeSeats: LOCAL_ACTIVE_SEATS,
-          });
+          }) as Applied;
           if (!applied.ok) {
             if (applied.changed) continue;
             console.error("Paso automático rechazado:", applied.error);
@@ -66,7 +71,7 @@
             this.sound.play("card");
             this.cueArrastre();
           } else if (step.action === "closeTrick" && applied.result && applied.result.winner) {
-            const info = applied.result;
+            const info = applied.result as Guinote.TrickResult;
             this.sound.play(info.winner.player.team === 0 ? "trickUs" : "trickThem");
             if (info.points > 0) this.renderer.toastTrick(info);
           }
@@ -80,7 +85,11 @@
     },
 
     /** Delay before an automatic step; the exchange and the cante are instant. */
-    paceFor(step, phase) {
+    paceFor(
+      this: Guinote.UI,
+      step: Extract<Guinote.RunnerStep, { kind: "auto" }>,
+      phase: Guinote.Phase,
+    ) {
       if (step.action === "play") {
         return Math.max(
           TIMING.aiDelayFloor,
@@ -93,11 +102,11 @@
       return 0;
     },
 
-    sleep(ms) {
-      return new Promise((resolve) => setTimeout(resolve, ms));
+    sleep(this: Guinote.UI, ms: number) {
+      return new Promise<void>((resolve) => setTimeout(resolve, ms));
     },
 
-    showHandResult(summary) {
+    showHandResult(this: Guinote.UI, summary: Guinote.HandSummary) {
       this.resultShown = true;
       this.setDrawer(false);
 
@@ -122,7 +131,7 @@
       this.startCountdown();
     },
 
-    startCountdown() {
+    startCountdown(this: Guinote.UI) {
       this.stopCountdown();
       this.countdownValue = TIMING.countdownSeconds;
       const text = this.renderer.el.autoNextText;
@@ -139,11 +148,11 @@
       }, 1000);
     },
 
-    stopCountdown() {
+    stopCountdown(this: Guinote.UI) {
       if (this.countdownTimer) {
         clearInterval(this.countdownTimer);
         this.countdownTimer = null;
       }
     },
   });
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

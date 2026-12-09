@@ -1,10 +1,10 @@
 /* ==========================================================================
-   ui/renderer-panels.js · Side panels of Renderer: scoreboard rail, history, log and coach
+   ui/renderer-panels.ts · Side panels of Renderer: scoreboard rail, history, log and coach
    ==========================================================================
    Each prototype part keeps one drawing concern in its own file. The class lives in
-   ui/renderer.js, which loads first; the parts only add methods to it.
+   ui/renderer.ts, which loads first; the parts only add methods to it.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const SUITS = G.SUITS;
@@ -14,7 +14,7 @@
   const suitIcon = G.CardArt.suitIcon;
 
   Object.assign(G.Renderer.prototype, {
-    renderSidebar(game) {
+    renderSidebar(this: Guinote.Renderer, game: Guinote.Game) {
       const trumpSig = [
         game.trumpSuit || "",
         game.trumpCard ? game.trumpCard.id : "",
@@ -33,10 +33,10 @@
         } else if (game.stockRemaining === 0 || game.trumpCardDrawn) {
           this.el.sidebarTrump.innerHTML =
             '<div class="medallion">' + suitIcon(game.trumpSuit) + "</div>";
-          this.el.trumpName.textContent = "Triunfo · " + SUITS[game.trumpSuit].name;
+          this.el.trumpName.textContent = "Triunfo · " + SUITS[game.trumpSuit as Guinote.Suit].name;
         } else {
           this.el.sidebarTrump.innerHTML = cardHTML(game.trumpCard, { mini: true });
-          this.el.trumpName.textContent = "Triunfo · " + SUITS[game.trumpSuit].name;
+          this.el.trumpName.textContent = "Triunfo · " + SUITS[game.trumpSuit as Guinote.Suit].name;
         }
       }
 
@@ -94,7 +94,7 @@
         this.el.seedValue.textContent = game.seed == null ? "—" : String(game.seed);
       }
     },
-    renderHistory(game) {
+    renderHistory(this: Guinote.Renderer, game: Guinote.Game) {
       const last = game.history[game.history.length - 1];
       const sig = game.history.length + ":" + (last ? last.number : 0) + ":" + game.handNumber;
       if (sig === this.historySig) return;
@@ -138,7 +138,7 @@
         })
         .join("");
     },
-    renderLog(game) {
+    renderLog(this: Guinote.Renderer, game: Guinote.Game) {
       const last = game.log[game.log.length - 1];
       const sig = game.log.length + ":" + (last ? last.id : 0);
       if (sig === this.logSig) return;
@@ -168,12 +168,12 @@
         .join("");
       this.el.log.scrollTop = this.el.log.scrollHeight;
     },
-    setCoachVisible(on) {
+    setCoachVisible(this: Guinote.Renderer, on: boolean) {
       if (!this.el.coachPanel) return;
       this.el.coachPanel.hidden = !on;
       if (!on) this.clearCoach();
     },
-    setCoachCollapsed(collapsed) {
+    setCoachCollapsed(this: Guinote.Renderer, collapsed: boolean) {
       if (!this.el.coachPanel || !this.el.coachToggle) return;
       this.el.coachPanel.classList.toggle("collapsed", collapsed);
       this.el.coachToggle.setAttribute("aria-expanded", String(!collapsed));
@@ -182,15 +182,15 @@
         collapsed ? "Desplegar el entrenador" : "Plegar el entrenador",
       );
     },
-    showCoach(advice) {
+    showCoach(this: Guinote.Renderer, advice: Guinote.CoachAdvice | null) {
       if (!advice || !this.el.coachPanel || this.el.coachPanel.hidden) return;
       this.el.coachHeadline.textContent = advice.headline;
       this.el.coachReasons.textContent = advice.reasons.join(" ");
     },
-    clearCoach() {
+    clearCoach(this: Guinote.Renderer) {
       if (!this.el.coachHeadline) return;
       this.el.coachHeadline.textContent = "Juega una carta y te cuento qué habría hecho yo.";
       this.el.coachReasons.textContent = "";
     },
   });
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

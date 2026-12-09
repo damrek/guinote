@@ -1,18 +1,26 @@
 /* ==========================================================================
-   sound.js · Sounds synthesized with WebAudio (no files, no dependencies)
+   sound.ts · Sounds synthesized with WebAudio (no files, no dependencies)
    ==========================================================================
    Every cue is built from oscillators and filtered noise, and all of them go
    through a master gain followed by a limiter: one volume for the whole table,
    and overlapping cues can never clip. The gains inside each cue are relative
    peaks, so LEVEL scales the entire palette at once.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   /* Peak amplitude of a full-scale cue; the master volume scales it down. */
   const LEVEL = 0.55;
 
   class Sound {
+    /* The master node: a gain in the normal path, the destination as a
+       fallback when the limiter cannot be built. */
+    declare enabled: boolean;
+    declare ctx: AudioContext | null;
+    declare master: (AudioNode & { gain?: AudioParam }) | null;
+    declare noise: AudioBuffer | null;
+    declare volume: number;
+
     constructor() {
       this.enabled = false;
       this.ctx = null;
@@ -25,13 +33,13 @@
      * The AudioContext is created only from a user gesture (the sound toggle or
      * the volume slider), which is what browsers require before audio can play.
      */
-    setEnabled(on) {
+    setEnabled(on: boolean) {
       this.enabled = !!on;
       if (this.enabled) this.ensure();
     }
 
     /** User volume, 0-100, as stored in the options. */
-    setVolume(value) {
+    setVolume(value: number) {
       const clamped = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
       this.volume = clamped / 100;
       if (this.master && this.master.gain) {
@@ -43,9 +51,9 @@
       }
     }
 
-    ensure() {
+    ensure(): AudioContext | null {
       if (!this.ctx) {
-        const Ctor = window.AudioContext || window.webkitAudioContext;
+        const Ctor = window.AudioContext || (window as any).webkitAudioContext;
         if (!Ctor) return null;
         try {
           this.ctx = new Ctor();
@@ -79,7 +87,7 @@
     }
 
     /** One tone with an envelope to avoid clicks; `rel` scales the peak. */
-    tone(options) {
+    tone(options: Guinote.ToneOptions) {
       const ctx = this.ensure();
       if (!ctx || !this.master) return;
       const start = ctx.currentTime + (options.delay || 0);
@@ -108,7 +116,7 @@
     }
 
     /** A short burst of filtered white noise. */
-    burst(options) {
+    burst(options: Guinote.BurstOptions) {
       const ctx = this.ensure();
       if (!ctx || !this.master) return;
       if (!this.noise) {
@@ -139,7 +147,7 @@
       }
     }
 
-    play(name) {
+    play(name: string) {
       if (!this.enabled) return;
       switch (name) {
         /* A card lands on the felt: a snap of noise over a low thump. */
@@ -233,4 +241,4 @@
   }
 
   G.Sound = Sound;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

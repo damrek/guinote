@@ -1,12 +1,12 @@
 /* ==========================================================================
-   ui/options.js · Persisted preferences: defaults, reading, saving, applying
+   ui/options.ts · Persisted preferences: defaults, reading, saving, applying
    ==========================================================================
    The stored strings are frozen: they live in `guinote.options` and in the
    `data-*` attributes that styles.css targets, so renaming one would drop
    every saved setting. The identifiers on the left are the English names the
    code uses; `accepts()` is the only validator.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const OPTIONS_KEY = "guinote.options";
@@ -26,11 +26,11 @@
     [ANIMATION_SPEEDS.veryFast]: 0.45,
   };
   const AI_LEVELS = { easy: "facil", normal: "normal", expert: "experto" };
-  const VARIANTS = G.Game.VARIANTS;
+  const VARIANTS = G.Game.VARIANTS as Guinote.VariantMap & Record<string, Guinote.Variant>;
   /* Only integers 0-100 are accepted; the UI clamps before saving. */
   const DEFAULT_VOLUME = 70;
 
-  const ALLOWED = {
+  const ALLOWED: Record<Guinote.OptionsField, Record<string, string>> = {
     fontSize: FONT_SIZES,
     cardSize: CARD_SIZES,
     animationSpeed: ANIMATION_SPEEDS,
@@ -39,12 +39,12 @@
   };
 
   /** Is `value` one of the frozen strings accepted for that option? */
-  function accepts(field, value) {
-    const values = ALLOWED[field];
+  function accepts(field: Guinote.OptionsField, value: unknown): boolean {
+    const values: Record<string, string> = ALLOWED[field];
     return !!values && Object.keys(values).some((key) => values[key] === value);
   }
 
-  function prefersReducedMotion() {
+  function prefersReducedMotion(): boolean {
     try {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch (error) {
@@ -52,13 +52,13 @@
     }
   }
 
-  function defaults() {
+  function defaults(): Guinote.OptionsData {
     return {
       fontSize: FONT_SIZES.normal,
       cardSize: CARD_SIZES.normal,
       animations: !prefersReducedMotion(),
       animationSpeed: ANIMATION_SPEEDS.normal,
-      aiLevel: AI_LEVELS.normal,
+      aiLevel: AI_LEVELS.normal as Guinote.AiLevel,
       variant: VARIANTS.standard,
       matchTarget: 5,
       handOrder: "left",
@@ -70,7 +70,7 @@
   }
 
   /** Saved preferences merged over the defaults; anything invalid is ignored. */
-  function read() {
+  function read(): Guinote.OptionsData {
     const options = defaults();
     try {
       const raw = window.localStorage.getItem(OPTIONS_KEY);
@@ -106,7 +106,7 @@
     return options;
   }
 
-  function save(options) {
+  function save(options: Guinote.OptionsData): void {
     try {
       window.localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
     } catch (error) {
@@ -115,14 +115,14 @@
   }
 
   /** Mirrors the preferences into the attributes that drive the stylesheet. */
-  function applyDocument(options) {
+  function applyDocument(options: Guinote.OptionsData): void {
     const root = document.documentElement;
     root.dataset.fontSize = options.fontSize;
     root.dataset.cardSize = options.cardSize;
     root.dataset.animSpeed = options.animationSpeed;
   }
 
-  function animationTime(options) {
+  function animationTime(options: Guinote.OptionsData): number {
     return ANIMATION_TIME[options.animationSpeed] || 1;
   }
 
@@ -134,4 +134,4 @@
     applyDocument,
     animationTime,
   };
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

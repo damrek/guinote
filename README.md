@@ -84,16 +84,16 @@ src/engine/ai.ts      Decisión de los tres jugadores automáticos
 src/engine/game.ts    Estado de la partida, reparto, robos y tanteo
 src/engine/match-runner.ts  Fase actual compartida: paso humano o automático
 src/engine/coach.ts   Modo aprendiz: qué habría jugado el entrenador
-src/shared/dom.js     Helpers de interfaz compartidos (escape, byId)
-src/ui/card-art.js    HTML de naipes, palos y piedras del marcador
-src/ui/sheet.js       Ventanas con carril lateral (reglas, opciones, sala)
-src/ui/options.js     Preferencias guardadas: lectura, guardado y aplicación
-src/ui/renderer.js    Clase base del dibujo de la mesa
-src/ui/renderer-table.js     Asientos, mano, baza, mazo y marcador
-src/ui/renderer-panels.js    Panel lateral, historial, registro y entrenador
-src/ui/renderer-overlays.js  Diálogos, pantalla de resultado y avisos
-src/ui/sound.js       Sonidos sintetizados con WebAudio
-src/ui/ui.js          Eventos, turnos, pausas y flujo de partida
+src/shared/dom.ts     Helpers de interfaz compartidos (escape, byId)
+src/ui/card-art.ts    HTML de naipes, palos y piedras del marcador
+src/ui/sheet.ts       Ventanas con carril lateral (reglas, opciones, sala)
+src/ui/options.ts     Preferencias guardadas: lectura, guardado y aplicación
+src/ui/renderer.ts    Clase base del dibujo de la mesa
+src/ui/renderer-table.ts     Asientos, mano, baza, mazo y marcador
+src/ui/renderer-panels.ts    Panel lateral, historial, registro y entrenador
+src/ui/renderer-overlays.ts  Diálogos, pantalla de resultado y avisos
+src/ui/sound.ts       Sonidos sintetizados con WebAudio
+src/ui/ui.ts          Eventos, turnos, pausas y flujo de partida
 src/net/net.js        Transporte WebSocket del modo online
 src/net/lobby.js      Sala de espera: asientos, listo, chat y enlaces
 server.js             Servidor HTTP estático y WebSocket de las salas

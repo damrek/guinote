@@ -1,7 +1,7 @@
 /* ==========================================================================
-   renderer.js · Card drawing and interface updates
+   renderer.ts · Card drawing and interface updates
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const byId = G.byId;
@@ -11,7 +11,7 @@
   const { setStones } = G.CardArt;
   const { init: initSheet } = G.SheetUI;
 
-  const TIMING = {
+  const TIMING: Guinote.RendererTiming = {
     modalFocus: 40,
     resultFocus: 50,
     playedFlash: 480,
@@ -26,10 +26,104 @@
 
   /**
    * Draws the table. The table, the side panels and the overlays are separate
-   * parts (ui/renderer-*.js) added to this prototype when those files load.
+   * parts (ui/renderer-*.ts) added to this prototype when those files load.
    */
   class Renderer {
-    constructor(game) {
+    /* Constructor-assigned state: declared, so nothing is emitted. */
+    declare game: Guinote.Game;
+    declare animations: boolean;
+    declare animTime: number;
+    declare onCardClick: ((cardId: string, button: HTMLElement) => void) | null;
+    declare onRename: ((playerId: number, name: string) => void) | null;
+    declare trickEls: Map<number, HTMLElement>;
+    declare handSig: string;
+    declare toolsSig: string;
+    declare handOrder: "left" | "right";
+    declare prevHandIds: Set<string>;
+    declare historySig: string;
+    declare logSig: string;
+    declare stockSig: string;
+    declare trumpPanelSig: string;
+    declare resultHandlers: Partial<Record<string, () => void>> | null;
+    declare resultIsMatch: boolean;
+    declare confirmCallback: (() => void) | null;
+    declare lastFocus: HTMLElement | null;
+    declare toastTimer: NodeJS.Timeout | null;
+    declare onlineAfk: boolean[] | null;
+    declare onlineOffline: boolean;
+    declare onlineTurnSeconds: number | null;
+    declare el: Guinote.RendererElements;
+    /* Assigned by buildBase from the markup it paints itself. */
+    declare trickCenter: HTMLElement | null;
+
+    /* Methods the part files add to this prototype when they load.
+       Every non-null `!` marks an id proven present in index.html
+       (the layout suite pins them all). */
+    declare renderNames: () => void;
+    declare editName: (playerId: number) => void;
+    declare isActive: (player: Guinote.Player) => boolean;
+    declare renderSeats: (game: Guinote.Game) => void;
+    declare updateSeatCount: (player: Guinote.Player, pod: HTMLElement) => void;
+    declare renderOpponentStatus: (
+      player: Guinote.Player,
+      game: Guinote.Game,
+      active: boolean,
+    ) => void;
+    declare opponentStatusText: (
+      player: Guinote.Player,
+      game: Guinote.Game,
+      active: boolean,
+    ) => string;
+    declare renderHumanHint: (player: Guinote.Player, game: Guinote.Game, active: boolean) => void;
+    declare humanHintHTML: (player: Guinote.Player, game: Guinote.Game, active: boolean) => string;
+    declare updateFan: (player: Guinote.Player) => void;
+    declare renderHand: (game: Guinote.Game) => void;
+    declare renderHandTools: (game: Guinote.Game) => void;
+    declare setHandOrder: (order: string) => void;
+    declare restoreHandFocus: (cardId: string) => void;
+    declare clearTrickEls: () => void;
+    declare renderTrick: (game: Guinote.Game) => void;
+    declare renderStock: (game: Guinote.Game) => void;
+    declare renderScore: (game: Guinote.Game) => void;
+    declare setOnlineStatus: (
+      afk: boolean[] | null,
+      remainingMs?: number | null,
+      offline?: boolean,
+    ) => void;
+    declare onlineCountdown: () => string;
+    declare renderStatus: (game: Guinote.Game) => void;
+    declare flashSeat: (playerId: number | undefined) => void;
+    declare shakeCard: (cardId: string) => void;
+    declare renderSidebar: (game: Guinote.Game) => void;
+    declare renderHistory: (game: Guinote.Game) => void;
+    declare renderLog: (game: Guinote.Game) => void;
+    declare setCoachVisible: (on: boolean) => void;
+    declare setCoachCollapsed: (collapsed: boolean) => void;
+    declare showCoach: (advice: Guinote.CoachAdvice | null) => void;
+    declare clearCoach: () => void;
+    declare showToast: (main: string, sub: string, tone?: string, duration?: number) => void;
+    declare toastTrick: (info: Guinote.TrickResult) => void;
+    declare hideToast: () => void;
+    declare openOverlay: (overlay: HTMLElement, focusTarget?: HTMLElement | null) => void;
+    declare closeOverlay: (overlay: HTMLElement) => void;
+    declare openConfirm: (options: Guinote.ConfirmOptions) => void;
+    declare closeConfirm: () => void;
+    declare openRules: () => void;
+    declare closeRules: () => void;
+    declare openOptions: () => void;
+    declare closeOptions: () => void;
+    declare showResult: (
+      summary: Guinote.HandSummary,
+      isMatch: boolean,
+      handlers?: Guinote.ResultHandlers | null,
+    ) => void;
+    declare hideResult: () => void;
+    declare makeConfetti: () => DocumentFragment;
+
+    /* Filled right after registration (G.Renderer.TIMING below). */
+    declare static TIMING: Guinote.RendererTiming;
+
+    constructor(game: Guinote.Game) {
       this.game = game;
       this.animations = true;
       this.animTime = 1;
@@ -54,64 +148,64 @@
       this.onlineTurnSeconds = null;
 
       this.el = {
-        humanBar: byId("humanBar"),
-        humanHand: byId("humanHand"),
-        handTools: byId("handTools"),
+        humanBar: byId("humanBar")!,
+        humanHand: byId("humanHand")!,
+        handTools: byId("handTools")!,
         humanHint: null,
         humanCountNum: null,
-        stockArea: byId("stockArea"),
-        statusBanner: byId("statusBanner"),
-        statusMain: byId("statusMain"),
-        statusSub: byId("statusSub"),
+        stockArea: byId("stockArea")!,
+        statusBanner: byId("statusBanner")!,
+        statusMain: byId("statusMain")!,
+        statusSub: byId("statusSub")!,
         statusSr: byId("statusSr"),
-        trickArea: byId("trickArea"),
-        toast: byId("tableToast"),
+        trickArea: byId("trickArea")!,
+        toast: byId("tableToast")!,
         stonesUs: byId("stonesUs"),
         stonesThem: byId("stonesThem"),
         stonesTarget: byId("stonesTarget"),
-        matchUs: byId("matchUs"),
-        matchThem: byId("matchThem"),
-        handUs: byId("handUs"),
-        handThem: byId("handThem"),
-        sidebarTrump: byId("sidebarTrump"),
-        trumpName: byId("trumpName"),
-        phaseText: byId("phaseText"),
-        phaseChip: byId("phaseChip"),
-        tableMeta: byId("tableMeta"),
-        handNoChip: byId("handNoChip"),
-        trickCountChip: byId("trickCountChip"),
-        scoreboard: byId("scoreboard"),
-        history: byId("history"),
-        log: byId("log"),
+        matchUs: byId("matchUs")!,
+        matchThem: byId("matchThem")!,
+        handUs: byId("handUs")!,
+        handThem: byId("handThem")!,
+        sidebarTrump: byId("sidebarTrump")!,
+        trumpName: byId("trumpName")!,
+        phaseText: byId("phaseText")!,
+        phaseChip: byId("phaseChip")!,
+        tableMeta: byId("tableMeta")!,
+        handNoChip: byId("handNoChip")!,
+        trickCountChip: byId("trickCountChip")!,
+        scoreboard: byId("scoreboard")!,
+        history: byId("history")!,
+        log: byId("log")!,
         seedValue: byId("seedValue"),
         coachPanel: byId("coachPanel"),
         felt: byId("felt"),
         coachToggle: byId("coachToggle"),
-        coachHeadline: byId("coachHeadline"),
-        coachReasons: byId("coachReasons"),
-        overlayConfirm: byId("overlayConfirm"),
-        confirmTitle: byId("confirmTitle"),
-        confirmText: byId("confirmText"),
-        confirmOk: byId("confirmOk"),
-        confirmCancel: byId("confirmCancel"),
-        overlayResult: byId("overlayResult"),
-        resultEyebrow: byId("resultEyebrow"),
-        resultTitle: byId("resultTitle"),
-        resultSub: byId("resultSub"),
-        resultScore: byId("resultScore"),
-        resultScoreLabel: byId("resultScoreLabel"),
-        resultStones: byId("resultStones"),
-        resultActions: byId("resultActions"),
-        autoNext: byId("autoNext"),
-        autoNextText: byId("autoNextText"),
-        confetti: byId("confetti"),
-        overlayRules: byId("overlayRules"),
+        coachHeadline: byId("coachHeadline")!,
+        coachReasons: byId("coachReasons")!,
+        overlayConfirm: byId("overlayConfirm")!,
+        confirmTitle: byId("confirmTitle")!,
+        confirmText: byId("confirmText")!,
+        confirmOk: byId("confirmOk")!,
+        confirmCancel: byId("confirmCancel")!,
+        overlayResult: byId("overlayResult")!,
+        resultEyebrow: byId("resultEyebrow")!,
+        resultTitle: byId("resultTitle")!,
+        resultSub: byId("resultSub")!,
+        resultScore: byId("resultScore")!,
+        resultScoreLabel: byId("resultScoreLabel")!,
+        resultStones: byId("resultStones")!,
+        resultActions: byId("resultActions")!,
+        autoNext: byId("autoNext")!,
+        autoNextText: byId("autoNextText")!,
+        confetti: byId("confetti")!,
+        overlayRules: byId("overlayRules")!,
         rulesModal: byId("rulesModal"),
-        rulesCloseTop: byId("rulesCloseTop"),
-        overlayOptions: byId("overlayOptions"),
+        rulesCloseTop: byId("rulesCloseTop")!,
+        overlayOptions: byId("overlayOptions")!,
         optionsModal: byId("optionsModal"),
-        optionsCloseTop: byId("optionsCloseTop"),
-      };
+        optionsCloseTop: byId("optionsCloseTop")!,
+      } as Guinote.RendererElements;
 
       this.buildBase();
       this.bindModalEvents();
@@ -119,12 +213,12 @@
       initSheet(this.el.optionsModal);
 
       this.el.humanHand.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-card-id]");
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-card-id]");
         if (!button) return;
-        if (this.onCardClick) this.onCardClick(button.dataset.cardId, button);
+        if (this.onCardClick) this.onCardClick(button.dataset.cardId!, button);
       });
       document.addEventListener("click", (event) => {
-        const target = event.target.closest("[data-name-seat]");
+        const target = (event.target as HTMLElement).closest<HTMLElement>("[data-name-seat]");
         if (!target) return;
         this.editName(Number(target.dataset.nameSeat));
       });
@@ -232,10 +326,10 @@
 
       this.el.scoreboardStonesUs = byId("scoreboardStonesUs");
       this.el.scoreboardStonesThem = byId("scoreboardStonesThem");
-      this.el.scoreboardPointsUs = byId("scoreboardPointsUs");
-      this.el.scoreboardPointsThem = byId("scoreboardPointsThem");
-      this.el.totalUs = byId("totalUs");
-      this.el.totalThem = byId("totalThem");
+      this.el.scoreboardPointsUs = byId("scoreboardPointsUs")!;
+      this.el.scoreboardPointsThem = byId("scoreboardPointsThem")!;
+      this.el.totalUs = byId("totalUs")!;
+      this.el.totalThem = byId("totalThem")!;
       this.el.scoreboardTarget = byId("scoreboardTarget");
 
       /* Central trick label */
@@ -265,9 +359,9 @@
       });
 
       this.el.resultActions.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-action]");
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-action]");
         if (!button) return;
-        const handler = this.resultHandlers && this.resultHandlers[button.dataset.action];
+        const handler = this.resultHandlers && this.resultHandlers[button.dataset.action!];
         if (handler) handler();
       });
 
@@ -289,7 +383,7 @@
     /* ---------------------------------------------------------------------
        Main render
        --------------------------------------------------------------------- */
-    render(game) {
+    render(game: Guinote.Game) {
       this.game = game || this.game;
       this.renderSeats(this.game);
       this.renderHand(this.game);
@@ -308,7 +402,7 @@
        Notices and animations
        --------------------------------------------------------------------- */
 
-    setAnimations(on, animTime) {
+    setAnimations(on: boolean, animTime?: number) {
       this.animations = !!on;
       this.animTime = animTime || 1;
       document.body.classList.toggle("no-anim", !on);
@@ -357,11 +451,11 @@
     }
 
     /** Keeps Tab and Shift+Tab inside the open dialog. */
-    trapFocus(event) {
+    trapFocus(event: KeyboardEvent) {
       const overlay = this.activeOverlay();
       if (!overlay) return;
       const focusables = Array.from(
-        overlay.querySelectorAll(
+        overlay.querySelectorAll<HTMLElement>(
           'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((element) => element.getClientRects().length > 0);
@@ -381,4 +475,4 @@
 
   G.Renderer = Renderer;
   G.Renderer.TIMING = TIMING;
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

@@ -1,10 +1,10 @@
 /* ==========================================================================
-   ui/renderer-table.js · Table part of Renderer: seats, hand, trick, stock and score
+   ui/renderer-table.ts · Table part of Renderer: seats, hand, trick, stock and score
    ==========================================================================
    Each prototype part keeps one drawing concern in its own file. The class lives in
-   ui/renderer.js, which loads first; the parts only add methods to it.
+   ui/renderer.ts, which loads first; the parts only add methods to it.
    ========================================================================== */
-(function (G) {
+(function (G: typeof Guinote) {
   "use strict";
 
   const SUITS = G.SUITS;
@@ -19,11 +19,11 @@
 
   Object.assign(G.Renderer.prototype, {
     /** Repaints the names and initials without touching the rest of the table. */
-    renderNames() {
+    renderNames(this: Guinote.Renderer) {
       const game = this.game;
       if (!game || !Array.isArray(game.players)) return;
       for (const player of game.players) {
-        const button = document.querySelector('[data-name-seat="' + player.id + '"]');
+        const button = document.querySelector<HTMLElement>('[data-name-seat="' + player.id + '"]');
         if (button) {
           button.textContent = player.name;
           button.setAttribute("title", "Cambiar el nombre de " + player.name);
@@ -43,12 +43,12 @@
       }
     },
     /** Turns the clicked name into a text field; saves on confirm. */
-    editName(playerId) {
+    editName(this: Guinote.Renderer, playerId: number) {
       const player = this.game.players[playerId];
-      const button = document.querySelector('[data-name-seat="' + playerId + '"]');
+      const button = document.querySelector<HTMLElement>('[data-name-seat="' + playerId + '"]');
       if (!player || !button || button.hidden) return;
 
-      const container = button.parentElement;
+      const container = button.parentElement!;
       const input = document.createElement("input");
       input.type = "text";
       input.className = "name-input";
@@ -63,7 +63,7 @@
       input.select();
 
       let settled = false;
-      const finish = (commit) => {
+      const finish = (commit: boolean) => {
         if (settled) return;
         settled = true;
         const value = G.Names.clean(input.value);
@@ -84,10 +84,10 @@
       });
       input.addEventListener("blur", () => finish(true));
     },
-    isActive(player) {
+    isActive(this: Guinote.Renderer, player: Guinote.Player) {
       return this.game.phase === "playing" && this.game.turn === player.id;
     },
-    renderSeats(game) {
+    renderSeats(this: Guinote.Renderer, game: Guinote.Game) {
       for (const player of game.players) {
         const active = this.isActive(player);
         const pod = player.isHuman ? this.el.humanBar : byId("pod-" + player.id);
@@ -104,7 +104,7 @@
         }
       }
     },
-    updateSeatCount(player, pod) {
+    updateSeatCount(this: Guinote.Renderer, player: Guinote.Player, pod: HTMLElement) {
       if (player.isHuman) {
         if (this.el.humanCountNum) this.el.humanCountNum.textContent = String(player.hand.length);
         return;
@@ -112,14 +112,24 @@
       const count = pod.querySelector(".cc-num");
       if (count) count.textContent = String(player.hand.length);
     },
-    renderOpponentStatus(player, game, active) {
+    renderOpponentStatus(
+      this: Guinote.Renderer,
+      player: Guinote.Player,
+      game: Guinote.Game,
+      active: boolean,
+    ) {
       this.updateFan(player);
       const status = byId("status-" + player.id);
       if (!status) return;
       status.classList.toggle("thinking", active);
       status.textContent = this.opponentStatusText(player, game, active);
     },
-    opponentStatusText(player, game, active) {
+    opponentStatusText(
+      this: Guinote.Renderer,
+      player: Guinote.Player,
+      game: Guinote.Game,
+      active: boolean,
+    ) {
       if (this.onlineAfk && this.onlineAfk[player.id] && game.phase === "playing") return "Ausente";
       if (active) return "Pensando";
       if (
@@ -135,12 +145,22 @@
       }
       return "En espera";
     },
-    renderHumanHint(player, game, active) {
+    renderHumanHint(
+      this: Guinote.Renderer,
+      player: Guinote.Player,
+      game: Guinote.Game,
+      active: boolean,
+    ) {
       if (this.el.humanHint) {
         this.el.humanHint.innerHTML = this.humanHintHTML(player, game, active);
       }
     },
-    humanHintHTML(player, game, active) {
+    humanHintHTML(
+      this: Guinote.Renderer,
+      player: Guinote.Player,
+      game: Guinote.Game,
+      active: boolean,
+    ) {
       if (active) {
         const info = G.Rules.legalInfo(game, player);
         return info.must ? "<strong>" + info.must + "</strong>" : "Elige una carta.";
@@ -160,7 +180,7 @@
       }
       return "Esperando tu turno…";
     },
-    updateFan(player) {
+    updateFan(this: Guinote.Renderer, player: Guinote.Player) {
       const fan = byId("fan-" + player.id);
       if (!fan) return;
       const n = player.hand.length;
@@ -181,7 +201,7 @@
         fan.appendChild(back);
       }
     },
-    renderHand(game) {
+    renderHand(this: Guinote.Renderer, game: Guinote.Game) {
       const player = game.players[0];
       const hand = player.hand.slice().sort(G.Game.compareCards(game.trumpSuit, this.handOrder));
       const humanTurn = game.phase === "playing" && game.turn === 0;
@@ -216,7 +236,7 @@
       const current = new Set(hand.map((card) => card.id));
 
       // Replacing the innerHTML destroys focus: remember where it was to restore it.
-      const active = document.activeElement;
+      const active = document.activeElement as HTMLElement | null;
       const focusedCardId =
         active && active.dataset && this.el.humanHand.contains(active)
           ? active.dataset.cardId
@@ -268,7 +288,7 @@
       this.prevHandIds = current;
       if (focusedCardId) this.restoreHandFocus(focusedCardId);
     },
-    renderHandTools(game) {
+    renderHandTools(this: Guinote.Renderer, game: Guinote.Game) {
       const player = game.players[0];
       const available = game.availableDeclarations ? game.availableDeclarations(0) : [];
       const canExchange = game.canExchangeSeven ? game.canExchangeSeven(0) : false;
@@ -341,7 +361,7 @@
       this.el.handTools.innerHTML = parts.join("");
     },
     /** Human preference: trumps on the left or on the right. */
-    setHandOrder(order) {
+    setHandOrder(this: Guinote.Renderer, order: string) {
       const next = order === "right" ? "right" : "left";
       if (next === this.handOrder) return;
       this.handOrder = next;
@@ -349,18 +369,18 @@
       this.toolsSig = "";
     },
     /** Returns focus to the hand after repainting it, without scroll jumps. */
-    restoreHandFocus(cardId) {
+    restoreHandFocus(this: Guinote.Renderer, cardId: string) {
       const same = this.el.humanHand.querySelector('[data-card-id="' + cardId + '"]');
       const target = same || this.el.humanHand.querySelector(".playable") || this.el.humanHand;
-      target.focus({ preventScroll: true });
+      (target as HTMLElement).focus({ preventScroll: true });
     },
-    clearTrickEls() {
+    clearTrickEls(this: Guinote.Renderer) {
       for (const slot of this.trickEls.values()) {
         if (slot.parentNode) slot.parentNode.removeChild(slot);
       }
       this.trickEls.clear();
     },
-    renderTrick(game) {
+    renderTrick(this: Guinote.Renderer, game: Guinote.Game) {
       const trick = game.trick;
 
       if (!trick || trick.length === 0) {
@@ -421,7 +441,7 @@
           "Baza <b>" + game.currentTrickNumber + "</b> · " + points + " pts";
       }
     },
-    renderStock(game) {
+    renderStock(this: Guinote.Renderer, game: Guinote.Game) {
       const sig = [
         game.stockRemaining,
         game.stock.length,
@@ -459,7 +479,7 @@
           '<span class="stock-label">Arrastre</span>';
         this.el.stockArea.setAttribute(
           "aria-label",
-          "Mazo agotado. Triunfo: " + SUITS[game.trumpSuit].name,
+          "Mazo agotado. Triunfo: " + SUITS[game.trumpSuit as Guinote.Suit].name,
         );
         return;
       }
@@ -478,16 +498,16 @@
           ? '<div class="stock-medallion">' + suitIcon(game.trumpSuit) + "</div>"
           : cardHTML(game.trumpCard, { mini: true })) +
         '<span class="stock-label">Triunfo · ' +
-        SUITS[game.trumpSuit].name +
+        SUITS[game.trumpSuit as Guinote.Suit].name +
         "</span>" +
         "</div>";
 
       this.el.stockArea.setAttribute(
         "aria-label",
-        "Quedan " + remaining + " cartas. Triunfo: " + SUITS[game.trumpSuit].name,
+        "Quedan " + remaining + " cartas. Triunfo: " + SUITS[game.trumpSuit as Guinote.Suit].name,
       );
     },
-    renderScore(game) {
+    renderScore(this: Guinote.Renderer, game: Guinote.Game) {
       /* The match is measured in piedras; the hand only in points. */
       this.el.matchUs.textContent = String(game.stones[0]);
       this.el.matchThem.textContent = String(game.stones[1]);
@@ -513,18 +533,23 @@
      * Room-only status the engine cannot know: a lost socket and the AFK seat
      * that is about to be played by the AI. `remainingMs` is the server's wait.
      */
-    setOnlineStatus(afk, remainingMs, offline) {
+    setOnlineStatus(
+      this: Guinote.Renderer,
+      afk: boolean[] | null,
+      remainingMs?: number | null,
+      offline?: boolean,
+    ) {
       this.onlineAfk = afk || null;
       this.onlineOffline = !!offline;
       this.onlineTurnSeconds =
         typeof remainingMs === "number" ? Math.max(0, Math.ceil(remainingMs / 1000)) : null;
       if (this.game) this.renderStatus(this.game);
     },
-    onlineCountdown() {
+    onlineCountdown(this: Guinote.Renderer) {
       if (this.onlineTurnSeconds == null) return "";
       return " · la IA juega en " + this.onlineTurnSeconds + " s";
     },
-    renderStatus(game) {
+    renderStatus(this: Guinote.Renderer, game: Guinote.Game) {
       let main = "La mesa está lista";
       let sub = "Pulsa «Nueva partida»";
       let tone = "";
@@ -580,7 +605,7 @@
       this.el.statusSub.textContent = sub;
       this.el.statusBanner.dataset.tone = tone;
     },
-    flashSeat(playerId) {
+    flashSeat(this: Guinote.Renderer, playerId: number | undefined) {
       const pod = playerId === 0 ? this.el.humanBar : byId("pod-" + playerId);
       if (!pod) return;
       pod.classList.remove("played");
@@ -591,11 +616,11 @@
         Math.round(TIMING.playedFlash * this.animTime),
       );
     },
-    shakeCard(cardId) {
+    shakeCard(this: Guinote.Renderer, cardId: string) {
       const button = this.el.humanHand.querySelector('[data-card-id="' + cardId + '"]');
       if (!button) return;
       button.classList.remove("hint-wrong");
-      void button.offsetWidth;
+      void (button as HTMLElement).offsetWidth;
       button.classList.add("hint-wrong");
       setTimeout(
         () => button.classList.remove("hint-wrong"),
@@ -603,4 +628,4 @@
       );
     },
   });
-})((window.Guinote = window.Guinote || {}));
+})((window.Guinote = window.Guinote || ({} as typeof Guinote)));

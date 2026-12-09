@@ -41,10 +41,10 @@ reads `dist/src/engine/*.js`; the sources are never evaluated directly).
 - `src/net/` needs a browser but no DOM at load time.
 - `src/shared/` holds browser helpers used by more than one interface module.
 
-`Renderer` keeps its class in `ui/renderer.js`; the table, panels and overlays add their
-methods from `ui/renderer-*.js` through `Object.assign`. `UI` follows the same split:
-`ui/ui.js` holds the class and boots nothing, `ui-turns.js` adds the match loop,
-`ui-online.js` the server bridge and `ui-boot.js` creates `Guinote.app` last.
+`Renderer` keeps its class in `ui/renderer.ts`; the table, panels and overlays add their
+methods from `ui/renderer-*.ts` through `Object.assign`. `UI` follows the same split:
+`ui/ui.ts` holds the class and boots nothing, `ui-turns.ts` adds the match loop,
+`ui-online.ts` the server bridge and `ui-boot.ts` creates `Guinote.app` last.
 
 The per-folder oxlint `env`/`globals` encode this: `src/engine/` gets builtin ES plus
 `window` and `console`;
