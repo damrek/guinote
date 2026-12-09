@@ -4,12 +4,13 @@
   "private": true,
   "description": "Guiñote aragonés en JavaScript vanilla: mesa local sin dependencias y mesa online autoritativa",
   "scripts": {
-    "start": "node server.js",
-    "lint": "eslint .",
-    "test": "node tests/layout.js && node tests/validation.js && node tests/runner.js",
-    "test:server": "node tests/server.js",
-    "test:ui": "node tests/ui.js",
-    "bench": "node tests/ai-levels.js",
+    "start": "npm run build && node dist/server.js",
+    "build": "tsc -p tsconfig.json",
+    "lint": "oxlint .",
+    "test": "npm run build && node dist/tests/layout.js && node dist/tests/validation.js && node dist/tests/runner.js",
+    "test:server": "npm run build && node dist/tests/server.js",
+    "test:ui": "npm run build && node dist/tests/ui.js",
+    "bench": "npm run build && node dist/tests/ai-levels.js",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check"
   },
@@ -17,7 +18,10 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
     "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0"
+    "oxlint": "^1.96.0",
+    "typescript": "^7.0.2"
   }
 }

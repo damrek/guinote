@@ -5,3 +5,6 @@
 # Dependencias y restos de Node
 node_modules/
 npm-debug.log*
+
+# Salida compilada de TypeScript
+dist/

@@ -12,8 +12,10 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const ROOT = path.join(__dirname, "..");
-const ENGINE_DIR = path.join(ROOT, "src", "engine");
+/* Compiled into dist/tools: the repo root (index.html, css, assets) is two
+   levels up, and the compiled engine sits in the sibling dist/src/engine. */
+const ROOT = path.join(__dirname, "..", "..");
+const ENGINE_DIR = path.join(__dirname, "..", "src", "engine");
 
 /* Dependency order: each IIFE reads its dependencies off G when it loads. */
 const ENGINE_FILES = [

@@ -1,8 +1,8 @@
 # Guiñote · mesa aragonesa
 
 Juego completo de **guiñote** para una persona contra tres inteligencias artificiales.
-**HTML5, CSS3 y JavaScript vanilla**: sin frameworks, sin build y sin dependencias para jugar en
-local. El modo online con amigos usa un servidor opcional.
+**HTML5, CSS3 y TypeScript** compilado con `tsc`: sin frameworks, sin bundler y sin
+dependencias en el navegador. El modo online con amigos usa un servidor opcional.
 
 <p align="center">
   <img src="assets/screenshots/mesa.jpg" alt="Una baza en curso con el panel del entrenador">
@@ -14,7 +14,7 @@ local. El modo online con amigos usa un servidor opcional.
 
 | Quiero… | Cómo |
 |---|---|
-| Jugar en local | Abre **`index.html`** en un navegador moderno (Chrome, Firefox, Edge o Safari). |
+| Jugar en local | `npm install` y `npm run build`, luego abre **`index.html`** en un navegador moderno (Chrome, Firefox, Edge o Safari). |
 | Jugar online | `npm install` y `npm start` → http://localhost:8787. Ver [Jugar online](docs/manual.md#jugar-online). |
 | Comprobar el motor | `npm test` |
 | Comprobar el servidor | `npm run test:server` |
@@ -99,8 +99,9 @@ src/net/lobby.js      Sala de espera: asientos, listo, chat y enlaces
 server.js             Servidor HTTP estático y WebSocket de las salas
 server/rooms.js       Salas, asientos, reconexión y partida autoritativa
 server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
-tools/load-engine.js  Carga el motor del navegador dentro de Node
-eslint.config.js      Reglas del linter y globals permitidos en cada capa
+tools/load-engine.js  Carga el motor compilado dentro de Node (dist/src/engine)
+tsconfig.json          Opciones del compilador: estricto, emit a dist/
+.oxlintrc.json         Reglas del linter y globals permitidos en cada capa
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online
@@ -113,26 +114,28 @@ tests/ui.js           Humo de la interfaz en Chrome headless
 tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
 ```
 
-Sin módulos ES a propósito: `index.html` debe funcionar también abierto desde el sistema de
-archivos, sin servidor.
+Sin módulos ES a propósito: `index.html` carga los scripts clásicos compilados en `dist/` y
+funciona también abierto desde el sistema de archivos, sin servidor (tras `npm run build`).
 
 </details>
 
 ## Validación
 
 ```bash
-npm run lint          # ESLint: código muerto, globals sin declarar y errores reales (sin formateo)
+npm run build         # tsc compila el juego a dist/
+npm run fmt           # oxfmt formatea el código (CI comprueba fmt:check)
+npm run lint          # oxlint: globals sin declarar y errores reales (no formatea)
 npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
 npm run test:server   # salas, filtrado, reconexión, AFK, latido y entrega estática
 npm run test:ui       # interfaz real en Chrome headless, incluido el flujo online
 npm run bench         # experto vs normal; falla si el experto baja del 85 %
 ```
 
-GitHub Actions ejecuta esas mismas comprobaciones (lint, motor, servidor, interfaz y bench) en cada
-push a `main` y en cada pull request, con Node 22 y 24.
+GitHub Actions ejecuta esas mismas comprobaciones (formato, lint, build, motor, servidor, interfaz y
+bench) en cada push a `main` y en cada pull request, con Node 22 y 24.
 
-`npm run lint` necesita `npm install` (ESLint es solo de desarrollo) y no formatea: las reglas son
-las recomendadas más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
+`npm run lint` necesita `npm install` (oxlint es solo de desarrollo) y no formatea: sus reglas de
+corrección más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
 globals, así que `document` o `localStorage` dentro de `src/engine/` son un error: el motor también
 corre en Node y debe seguir sin DOM.
 

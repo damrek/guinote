@@ -2,7 +2,8 @@
 
 ## Script loading
 
-`index.html` loads classic scripts in order:
+Sources compile with `tsc` (`npm run build`) into `dist/`, which mirrors the repo;
+`index.html` loads the classic scripts from there, in order:
 
 1. engine: `cards → scoring → rules → ai → game → match-runner → coach`
 2. shared/UI: `shared/dom → ui/card-art → ui/sheet → ui/options → ui/renderer →
@@ -10,7 +11,10 @@
 3. network: `net/net → net/lobby`
 4. app: `ui/ui → ui/ui-turns → ui/ui-online → ui/ui-boot`
 
-Do not use ES modules or reorder; register any new script in `index.html`.
+Do not use ES modules or reorder; register any new script in `index.html`. The
+migration renames sources to `.ts` one file at a time (`allowJs` keeps the rest
+compiling meanwhile); a `.ts` source replaces its `.js` without moving any path
+under `dist/`.
 
 ## Module shapes
 
@@ -25,8 +29,9 @@ list of engine files and evaluates them in a `vm` context, so the server and bot
 suites reuse the exact rules, deal and AI. A new engine module is registered in
 `tools/load-engine.js` and `index.html` and nowhere else; never duplicate the list.
 `tests/validation.js` loads the engine through `tools/load-engine.js`, so
-`require("src/engine/game.js")` fails; focused Node checks call `loadEngine()` from that
-module.
+`require("src/engine/game.js")` fails; focused Node checks call `loadEngine()` from the
+compiled loader — `require("./dist/tools/load-engine.js")` after `npm run build` (it
+reads `dist/src/engine/*.js`; the sources are never evaluated directly).
 
 ## Layers
 

@@ -1,6 +1,6 @@
 /* ==========================================================================
    tests/layout.js · Static checks for the page shell
-   Usage: node tests/layout.js   (also runs first in `npm test`)
+   Usage: npm test   (runs first; compiled into dist/tests)
    ==========================================================================
    Markup and stylesheet invariants that no engine test can see: the cascade
    order of css/, the absence of @import and the two score blocks (top bar and
@@ -11,7 +11,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.join(__dirname, "..");
+/* Compiled into dist/tests: the repo root this suite reads (index.html, css,
+   src/ui) is two levels up from the built file. */
+const ROOT = path.join(__dirname, "..", "..");
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 
 let assertions = 0;

@@ -50,8 +50,9 @@ const MIME = {
   ".woff2": "font/woff2",
 };
 
-/* Only what the game needs is published; never server/, tests/ or .git. */
-const PUBLIC_DIRS = ["css", "src", "assets"];
+/* Only what the game needs is published; never server/, tests/ or .git. The
+   page loads the compiled tree, so dist replaces src. */
+const PUBLIC_DIRS = ["css", "dist", "assets"];
 const PUBLIC_FILES = ["index.html", "favicon.ico"];
 
 /* Text types worth compressing; PNG and the other binaries are already packed. */

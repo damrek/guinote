@@ -472,7 +472,9 @@ async function staticFlow() {
   );
   assert(css.headers["cache-control"] === "no-cache", "el CSS se revalida siempre");
 
-  const small = await request("/src/shared/dom.js", { headers: { "Accept-Encoding": "gzip" } });
+  const small = await request("/dist/src/shared/dom.js", {
+    headers: { "Accept-Encoding": "gzip" },
+  });
   assert(small.status === 200, "los módulos pequeños se sirven");
   assert(small.headers["content-encoding"] === undefined, "lo que no llega a 1 KB no se comprime");
 
@@ -559,7 +561,7 @@ async function websocketFlow() {
 
   const status = async (path) => (await fetch(httpBase + path)).status;
   assert((await status("/")) === 200, "el servidor publica index.html");
-  assert((await status("/src/ui/ui.js")) === 200, "el servidor publica los módulos de src/");
+  assert((await status("/dist/src/ui/ui.js")) === 200, "el servidor publica los módulos de dist/");
   assert((await status("/css/base.css")) === 200, "el servidor publica las hojas de css/");
   assert((await status("/assets/cards/oros-1.png")) === 200, "el servidor publica los naipes");
   assert((await status("/server/rooms.js")) === 404, "el servidor nunca publica server/");

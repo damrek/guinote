@@ -7,9 +7,8 @@ Never task state.
 
 - Hard budget: **200 lines / ~14 KB**; reaching it means merging or removing an entry
   before adding one. This file is rewritten, never appended forever.
-- Write only what the code cannot say: invariants, traps, rationale, contracts; detail
-  already in `docs/manual.md`/`README.md` becomes a pointer. One topic, one entry: merge
-  near-duplicates, drop superseded facts, never record history (git log has it).
+- Write only what the code cannot say (invariants, traps, rationale; docs get a pointer).
+  One topic, one entry: merge near-duplicates, drop superseded facts, no history (git has it).
 
 ## Product decisions
 
@@ -191,7 +190,10 @@ Never task state.
 - `npm run test:server` (full coverage list in `docs/agents/commands.md`) also pins team
   rotation and the classic cante/exchange/pass; the full-hand loop must also run in `trickEnd` and `canteEnd`.
 
-## Known traps
+## Build
 
-- Adding an engine file means registering it in `tools/load-engine.js` and `index.html`,
-  in dependency order (the loader is the single list; `tests/validation.js` only calls it).
+- `tsc` compiles into `dist/` (mirrors the repo): `index.html` tags, the npm scripts and
+  `tools/load-engine.js` (reads `dist/src/engine/*.js`) all run the built tree, never the
+  sources; `server.js` publishes `css`, `dist`, `assets`; the compiled loader and
+  `tests/layout.js` resolve the repo root two levels up; the `.ts` ratchet keeps paths stable.
+- Adding an engine file registers in `tools/load-engine.js` and `index.html`, in dependency order.

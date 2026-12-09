@@ -37,8 +37,8 @@ S6. Docs updated alongside behavior: AGENTS.md (identity + commands), README.md,
 ## Tasks
 
 T1 | S5,S6 | inline | oxfmt: .oxfmtrc.json + devDep + fmt scripts + pure reformat | done · 3336255 (fmt:check + lint + npm test green)
-T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | done (probe-proven; hash lands in the next unit's doc update)
-T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | pending
+T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | done · c4d80fa (probe-proven: document and process flagged in src/engine)
+T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | done (hash lands in the next unit's doc update) — build+test+test:server+test:ui+lint+fmt:check+bench all green from dist
 T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | pending
 T5 | S1,S2,S4 | inline | engine to .ts: ai, game | pending
 T6 | S1,S2,S4 | inline | engine to .ts: match-runner, coach + bench diff vs baseline | pending
@@ -76,3 +76,19 @@ L6. T2 evidence: devDeps swapped to oxlint (eslint/@eslint/js/globals removed),
     npm test (247774 + 714 assertions) and test:server (298) green.
 L7. RDD switch read: off (decided by global, clone-local unset). No native review
     lifecycle; ordinary checks apply and delivery stays human-owned.
+L8. T3 evidence: tsc@7 builds 33 files into dist/ (mirrors the repo). TRAP found live:
+    `module: Node16` wraps every file as a CommonJS module and injects `__esModule`
+    boilerplate, which explodes the IIFE engine inside the vm loader ("exports is not
+    defined"); `module: CommonJS` keeps script files scripts (tsc7 removed node10
+    resolution, so moduleResolution is left to its default). Gates from dist: test
+    (166/247774/714), test:server (298), test:ui (40), lint, fmt:check all green.
+    Bench baseline: 24 partidas · experto 23–1 (95.8%) · piedras 119–43.
+L9. Miss caught in T3: the T2 commit left `"lint": "eslint ."` in package.json (its
+    gates had run `npx oxlint` directly instead of `npm run lint`). Fixed with the
+    scripts rewrite; gates now run through the npm scripts.
+L10. T3 rewiring: index.html 22 tags → dist/src; load-engine and tests/layout.js ROOT
+     resolve the repo root two levels up from dist; PUBLIC_DIRS src→dist;
+     tests/server.js module-fetch asserts repointed (/dist/src/ui/ui.js,
+     /dist/src/shared/dom.js); Dockerfile two-stage (bookworm-slim build for the native
+     tsc binary, alpine runtime) — image build NOT run here (no Docker daemon);
+     CI adds fmt:check and an explicit build step.
