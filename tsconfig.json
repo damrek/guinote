@@ -8,12 +8,10 @@
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
-    "allowJs": true,
-    "checkJs": false,
     "outDir": "dist",
     "rootDir": ".",
     "skipLibCheck": true
   },
-  "include": ["server.js", "src/**/*", "server/**/*", "tools/**/*", "tests/**/*"],
+  "include": ["server.ts", "src/**/*", "server/**/*", "tools/**/*", "tests/**/*"],
   "exclude": ["node_modules", "dist"]
 }

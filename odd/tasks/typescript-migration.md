@@ -46,8 +46,7 @@ T7 | S1,S2,S4 | delegated (backstop) | src/shared + src/ui to .ts | done (hash l
 T8 | S1,S2,S4 | delegated (backstop) | src/net to .ts | done (hash lands in the next unit's doc update) — emit diff: renamed headers only; bench identical; Net ambient added (NetHandlers as METHOD declarations → bivariance), Lobby forward refined (LobbyRoom.you/hostSeat nullable, source-proven); test/server/lint/fmt green
 T9 | S1,S2,S4 | delegated → inline (Go usage limit) | server.js + server/ + tools/ to .ts (@types/node, @types/ws) | done (hash lands in the next unit's doc update) — 5 files, emit diffs comment-only; oxlint server.ts glob added (DOM-free guard re-proven); test 166/247774/714, server 298, lint+fmt clean, bench identical
 T10 | S1,S4 | delegated → inline (usage limits) | tests to .ts | done (hash lands in the next unit's doc update) — 6 suites; emit: marker line per file + one object trailing comma (runner) + 3 erased-cast paren pairs (server), all provably inert; the other 4 files token-identical; test 166/247774/714, server 298, ui 40, bench identical
-T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
-T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | pending
+T11 | S1,S4,S6 | inline | close-out: drop allowJs, final tsconfig, docs pass, all gates + test:ui + bench | done · HEAD of this branch — 34/34 sources .ts, zero .js outside dist; build+fmt:check+lint+test+test:server+test:ui (40)+bench (24·23–1·119–43) all green
 
 ## Log
 
@@ -193,3 +192,10 @@ L21. T10 (worker hit the free usage limit mid-typing; parent finished tests/ui.t
      trailing comma and server three paren pairs around erased casts. Every delta is
      provably behavior-neutral, and the full suites (166 / 247774 / 298 / ui 40 /
      bench 24 · 23–1 · 119–43) pin the outcome.
+L22. T11 close-out: `allowJs`/`checkJs` dropped from tsconfig (34/34 sources are .ts,
+     zero .js outside dist/), include updated to server.ts; architecture.md and
+     MEMORY.md stop describing the ratchet and state the migration is complete. Final
+     gates: build, fmt:check, lint, test (166/247774/714), test:server (298), test:ui
+     (40) and bench (24 partidas · experto 23–1 · 95.8% · piedras 119–43) all green.
+     The feature is complete on feat/typescript-migration; delivery (push/PR/merge)
+     remains the user's decision.

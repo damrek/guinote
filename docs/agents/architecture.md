@@ -11,10 +11,10 @@ Sources compile with `tsc` (`npm run build`) into `dist/`, which mirrors the rep
 3. network: `net/net → net/lobby`
 4. app: `ui/ui → ui/ui-turns → ui/ui-online → ui/ui-boot`
 
-Do not use ES modules or reorder; register any new script in `index.html`. The
-migration renames sources to `.ts` one file at a time (`allowJs` keeps the rest
-compiling meanwhile); a `.ts` source replaces its `.js` without moving any path
-under `dist/`.
+Do not use ES modules or reorder; register any new script in `index.html`. Sources
+are `.ts` (the migration is complete: `tsc` typechecks all of them under `strict`,
+and `src/types/*.d.ts` holds the shared ambient types); the compiled `.js` keeps
+every path under `dist/` unchanged.
 
 ## Module shapes
 

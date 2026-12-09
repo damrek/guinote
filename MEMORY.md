@@ -195,5 +195,6 @@ Never task state.
 - `tsc` compiles into `dist/` (mirrors the repo): `index.html` tags, the npm scripts and
   `tools/load-engine.js` (reads `dist/src/engine/*.js`) all run the built tree, never the
   sources; `server.js` publishes `css`, `dist`, `assets`; the compiled loader and
-  `tests/layout.js` resolve the repo root two levels up; the `.ts` ratchet keeps paths stable.
+  `tests/layout.js` resolve the repo root two levels up; every source is `.ts`
+  (the migration is complete, `allowJs` dropped) while `dist/` paths stay `.js`.
 - Adding an engine file registers in `tools/load-engine.js` and `index.html`, in dependency order.
