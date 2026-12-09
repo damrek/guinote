@@ -1061,9 +1061,9 @@
       const hands = state.players.map((player) => {
         const cards = Array.isArray(player.hand) ? player.hand : [];
         if (cards.length > 0) return cards.map(rebuild);
-        return new Array(Math.max(0, Number(player.handCount) || 0)).fill(null);
+        return Array.from({ length: Math.max(0, Number(player.handCount) || 0) }, () => null);
       });
-      const stock = new Array(Math.max(0, Number(state.stockCount) || 0)).fill(null);
+      const stock = Array.from({ length: Math.max(0, Number(state.stockCount) || 0) }, () => null);
       const played = (state.played || []).map(rebuild);
 
       return Game.hydrate(state, { hands, stock, played, trump: rebuild(state.trumpCard) });

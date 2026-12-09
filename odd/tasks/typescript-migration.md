@@ -36,8 +36,8 @@ S6. Docs updated alongside behavior: AGENTS.md (identity + commands), README.md,
 
 ## Tasks
 
-T1 | S5,S6 | inline | oxfmt: .oxfmtrc.json + devDep + fmt scripts + pure reformat | pending
-T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | pending
+T1 | S5,S6 | inline | oxfmt: .oxfmtrc.json + devDep + fmt scripts + pure reformat | done · 3336255 (fmt:check + lint + npm test green)
+T2 | S5,S6 | inline | oxlint: .oxlintrc.json parity, remove ESLint, engine DOM-free probe | done (probe-proven; hash lands in the next unit's doc update)
 T3 | S3,S4,S6 | inline | build foundation: tsconfig + dist rewiring (index.html, load-engine/layout ROOT, PUBLIC_DIRS, package.json, CI, .gitignore, Dockerfile, docs) + full gates | pending
 T4 | S1,S2,S4 | inline | src/types/*.d.ts + engine to .ts: cards, scoring, rules | pending
 T5 | S1,S2,S4 | inline | engine to .ts: ai, game | pending
@@ -65,3 +65,14 @@ L4. Design: dist mirrors the repo so output paths stay stable while .js and .ts
     from dist; strict applies to each file as it becomes .ts). Route declared inline
     for T1-T3 (small understood changes); later units stay inline unless the context
     backstop fires.
+L5. T1 evidence (commit 3336255): pure reformat of the sources (36 files, 3569+/2090-);
+    fmt:check, ESLint, layout+validation+runner suites all green after the reformat.
+L6. T2 evidence: devDeps swapped to oxlint (eslint/@eslint/js/globals removed),
+    .oxlintrc.json mirrors the per-folder globals architecture. Probe showed oxlint's
+    default category omits no-undef — enabled explicitly; engine DOM-free guard
+    re-proven (document and process flagged inside src/engine, zero false positives
+    elsewhere). Both unicorn/no-new-array findings in Game.fromView fixed as
+    Array.from({ length: n }, () => null), preserving the null-filled contract;
+    npm test (247774 + 714 assertions) and test:server (298) green.
+L7. RDD switch read: off (decided by global, clone-local unset). No native review
+    lifecycle; ordinary checks apply and delivery stays human-owned.

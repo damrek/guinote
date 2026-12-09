@@ -30,7 +30,7 @@ module.
 
 ## Layers
 
-- `src/engine/` must stay DOM-free. ESLint gives it only ES globals plus `window` and
+- `src/engine/` must stay DOM-free. oxlint gives it only ES globals plus `window` and
   `console`, so `no-undef` fails the moment it reaches for `document` or `localStorage`.
 - `src/ui/` needs the DOM.
 - `src/net/` needs a browser but no DOM at load time.
@@ -41,6 +41,7 @@ methods from `ui/renderer-*.js` through `Object.assign`. `UI` follows the same s
 `ui/ui.js` holds the class and boots nothing, `ui-turns.js` adds the match loop,
 `ui-online.js` the server bridge and `ui-boot.js` creates `Guinote.app` last.
 
-The per-folder ESLint globals encode this: `src/engine/` gets ES + `window` + `console`;
+The per-folder oxlint `env`/`globals` encode this: `src/engine/` gets builtin ES plus
+`window` and `console`;
 `src/shared`, `src/net` and `src/ui` get the browser globals; `server.js`, `server/`,
 `tools/` and `tests/` get Node's.

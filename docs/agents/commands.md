@@ -32,12 +32,11 @@ the JS/TS sources (`npm run fmt`; CI runs `npm run fmt:check`); `css/`, `*.html`
 
 ## Lint
 
-`npm run lint` (or `npx eslint .`), before finishing a change. `eslint.config.js` is the
-only config: ESLint's recommended rules plus `eqeqeq`, `no-var`, `prefer-const` and a
-tightened `no-unused-vars`. No formatting rules, because the files keep hand-aligned
-literals and section banners. The per-folder globals carry the architecture — see
-[architecture.md](architecture.md). A rule that reports dead code is fixed in the code,
-not disabled inline.
+`npm run lint` (or `npx oxlint .`), before finishing a change. `.oxlintrc.json` is the
+only config: oxlint's default `correctness` rules plus `eqeqeq`, `no-var`,
+`prefer-const` and a tightened `no-unused-vars`. The per-folder `env`/`globals` carry
+the architecture — see [architecture.md](architecture.md). A rule that reports dead
+code is fixed in the code, not disabled inline.
 
 ## CI
 
