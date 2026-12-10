@@ -7,9 +7,8 @@ Never task state.
 
 - Hard budget: **200 lines / ~14 KB**; reaching it means merging or removing an entry
   before adding one. This file is rewritten, never appended forever.
-- Write only what the code cannot say: invariants, traps, rationale, contracts; detail
-  already in `docs/manual.md`/`README.md` becomes a pointer. One topic, one entry: merge
-  near-duplicates, drop superseded facts, never record history (git log has it).
+- Write only what the code cannot say (invariants, traps, rationale; docs get a pointer).
+  One topic, one entry: merge near-duplicates, drop superseded facts, no history (git has it).
 
 ## Product decisions
 
@@ -56,18 +55,18 @@ Never task state.
 - `player.aiLevel` is `facil | normal | experto` (default `normal`). `experto` samples `MC_SAMPLES`
   worlds (hand sizes and `voids` only), plays each candidate and rolls out with `fastPolicy` on a
   `cloneGame()`, so the real game is never mutated; the seeded bench plays each deal twice so the reparto favours no side.
-- `AI.rankCards(player)` sorts legal cards by heuristic score without noise or rng, and `src/engine/coach.js`
+- `AI.rankCards(player)` sorts legal cards by heuristic score without noise or rng, and `src/engine/coach.ts`
   (`G.Coach.advise`) explains the human's play with it. It is DOM-free, never mutates and never consumes rng
   (asserted), and states only provable facts: who wins with each card, points at stake, partner was winning.
 
 ## UI and validation
 
-- `ui/renderer.js` caches every `index.html` id in `renderer.el` (a new node needs markup
+- `ui/renderer.ts` caches every `index.html` id in `renderer.el` (a new node needs markup
   plus a cache entry; panels live in the `#sidebar` drawer but are still written by
   id), builds HTML strings and delegates `data-card-id` / `data-action` clicks; the
-  table, panels and overlays are `Object.assign`ed parts in `ui/renderer-*.js`.
+  table, panels and overlays are `Object.assign`ed parts in `ui/renderer-*.ts`.
 - Reglas, Opciones and Sala share `.sheet`: `.sheet-bar` (title + the only close button), `.sheet-main` = `.sheet-rail`
-  (`.sheet-nav` + `.sheet-nav-foot`) + `.sheet-body` (`.sheet-pane`). `G.SheetUI` (`initSheet`/`selectSheetPane`, called by `lobby.js#showSection`)
+  (`.sheet-nav` + `.sheet-nav-foot`) + `.sheet-body` (`.sheet-pane`). `G.SheetUI` (`initSheet`/`selectSheetPane`, called by `lobby.ts#showSection`)
   owns the one-open-pane state and the `aria-current`/`aria-expanded` pair; a sheet always shows exactly one pane, and
   clicking the open section never collapses it; there is no footer button (×, Escape or the scrim close it — do not add
   `#rulesClose`/`#optionsClose`/`#lobbyClose` back). Nav buttons wrap an `svg.sheet-nav-ico` (`<use href="#ico-…">`) plus
@@ -81,10 +80,10 @@ Never task state.
   keeps `min-height:520px` (460 on phones, 470 below `max-height:700px`) and the page
   scrolls only under ~650px of height. The top bar restructures at ≤980px (brand + actions,
   then a full-width scoreboard): the fixed-width scoreboard and the actions cannot share one row, and the natural wrap left a dead band.
-- The drawer (`#sidebar`, `#btnPanel`, `#panelClose`, `#drawerScrim`) is driven by `ui.js`
+- The drawer (`#sidebar`, `#btnPanel`, `#panelClose`, `#drawerScrim`) is driven by `ui.ts`
   (`bindDrawer`/`setDrawer`): `.open`, `aria-hidden`, `aria-expanded`, focus to the close
   button and back, Escape only with no overlay open; not a modal — AI turns keep running.
-- Headless Chrome checks live in `tests/ui.js` (`npm run test:ui`): throwaway profile, kill the
+- Headless Chrome checks live in `tests/ui.ts` (`npm run test:ui`): throwaway profile, kill the
   real Chrome binary (the wrapper leaves it alive), delete the profile, leave no server running.
 - Cards: `--card-w` `clamp(76px,7.6vw,118px)` and `--trick-w` `clamp(72px,7.4vw,112px)`, both ×`--card-scale`;
   ≤700px and short desktop (`max-height:860px`, `vh`) override both (`8.6vh` for `--trick-w`: two trick rows must
@@ -111,7 +110,7 @@ Never task state.
   mini-fan ≤380px, its count lives in `.pod-meta`, before the stock may be overlapped.
 - No label is drawn below 9px: `.pod-name small`, `.pod-status`, `.turn-badge`, `.stock-label`, `.trick-center`,
   the history/log `.tag`s, `.rules-credit`, `.result-score-label` and `.score-hand small` (a `<small>` would
-  shrink to 7.5px) keep that floor; `tests/layout.js` fails on any smaller `font-size`.
+  shrink to 7.5px) keep that floor; `tests/layout.ts` fails on any smaller `font-size`.
 - The avatar presence dot (`.avatar::after`) sits on the rim, not over the initial:
   moving it to `-4px` keeps it outside the gold ring and inside the pod.
 - The coach floats over the felt (top-left on wide screens, docked above the hand below
@@ -121,14 +120,14 @@ Never task state.
   felt it may graze the trick's bottom card. The status banner is the live region:
   `renderStatus` shows table state and `#statusSr` carries «Tu turno»; the active pod and
   the hand glow are the visual turn cues.
-- `src/ui/sound.js` synthesizes every cue with WebAudio (`G.Sound`, no files): the
+- `src/ui/sound.ts` synthesizes every cue with WebAudio (`G.Sound`, no files): the
   `AudioContext` appears on the first gesture and cues are wrapped so audio cannot break
   the table. 12 cues share a master gain + limiter scaled by the persisted `soundVolume`
   (0–100, default 70) from the Sonido pane slider and the topbar `#soundPop` popover;
   chat only sounds for other seats.
 - Every response carries the strict CSP from `securityHeaders()` (no `unsafe-inline`): never emit
   `style="..."`. Variables on generated nodes go through `el.style` (CSSOM) and the hand stagger
-  is `.hand .card:nth-child(1..6)`; `tests/layout.js` fails on an inline style attribute in
+  is `.hand .card:nth-child(1..6)`; `tests/layout.ts` fails on an inline style attribute in
   `index.html` or `src/ui/`, and the UI suite boots the page under the real CSP.
 - `localStorage`: `guinote.match` (`toState()`/`fromState()`, schema `v: 1`; the read returns
   null unless the 40-card invariant, phase and seed hold; `boot()` restores it silently), plus
@@ -137,13 +136,13 @@ Never task state.
 - The gear dialog persists `{fontSize, cardSize, animations, animationSpeed}` in
   `guinote.options` as `data-font-size`/`data-card-size`/`data-anim-speed` on `<html>`:
   `--text-scale`, `--card-scale` and `--anim-time` (`1.4`, `1`, `0.7`, `0.45`) carry them;
-  `ui.js` applies the same factors to AI/trick pauses (300/480 ms floors), never to the 5 s countdown, and keeping the dialog open pauses turns.
+  `ui.ts` applies the same factors to AI/trick pauses (300/480 ms floors), never to the 5 s countdown, and keeping the dialog open pauses turns.
 - Seat names are edited inline (Enter/`blur` confirm, Escape cancels) and `G.Names` is the
   only sanitiser (`clean` 14 chars, no `<>`, `initial`, `apply`/`read` in `guinote.names`);
   `boot()` reapplies them after `new Game()`/`fromState()`, `renderNames()` repaints, and
   names reaching `innerHTML` go through `escapeHtml`.
 - The «La mesa» text cites players through `[data-rule-seat]`, filled by
-  `ui.js#renderRuleNames()` from `game.players` at boot, on rename, on restore and on
+  `ui.ts#renderRuleNames()` from `game.players` at boot, on rename, on restore and on
   every online view: never hardcode Nuria/Bruno/Carla there.
 - `.hand .card.enter` and `.trick-slot .card.enter-*` need
   `animation-fill-mode: backwards`, not `both`: `both` keeps `transform:none` forever
@@ -151,16 +150,16 @@ Never task state.
 - CSS is split by area in `css/` (the `index.html` links are the cascade order) and uses
   `:root` properties with breakpoints at 1340, 1220, 1100, 860, 700 and 380px: above
   700px the drawer is 400px wide, below it a full-width sheet with the actions on a
-  second bar row. Animations honour the toggle and `prefers-reduced-motion`, and `ui.js`
+  second bar row. Animations honour the toggle and `prefers-reduced-motion`, and `ui.ts`
   boots on `DOMContentLoaded` (`Guinote.app` is the live instance).
-- `node tests/validation.js` runs 80 seeded matches and has no test filter; focused
-  checks reuse `tools/load-engine.js` and its `mulberry32`.
+- `npm test` builds and runs `tests/validation.ts` (80 seeded matches, no test filter);
+  focused checks reuse `tools/load-engine.ts` and its `mulberry32`.
 
 ## Online (servidor autoritativo)
 
-- `server.js` serves HTTP and `/ws` (heartbeat, per-IP cap, rate limits), `server/session.js`
-  maps a socket to join/actions, `server/rooms.js` holds the rooms and `server/view.js` the
-  per-seat view; `tools/load-engine.js` evaluates the same six `src/engine` modules in a `vm`
+- `server.ts` serves HTTP and `/ws` (heartbeat, per-IP cap, rate limits), `server/session.ts`
+  maps a socket to join/actions, `server/rooms.ts` holds the rooms and `server/view.ts` the
+  per-seat view; `tools/load-engine.ts` evaluates the same six `src/engine` modules in a `vm`
   context, so rules, deal and AI are literally the same. `ws` is the only dependency.
 - Static delivery: `ETag`/`Last-Modified` answer `If-None-Match`/`If-Modified-Since` with
   `304`; html/js/css/json/svg ≥1 KB gzip with `Vary: Accept-Encoding`; text is `no-cache`,
@@ -183,7 +182,7 @@ Never task state.
   take the free seat with nick/initial/`isHuman` synced (`syncPlayer`).
 - Reconnection uses a per-room token in `guinote.rooms` and the URL carries `?sala=CODE`, so a
   reload rejoins the same seat; `leave()` only releases the seat if the socket is still current.
-- Trap: `Room.send` passes objects and Node's `ws` demands text, so `server/session.js` wraps the
+- Trap: `Room.send` passes objects and Node's `ws` demands text, so `server/session.ts` wraps the
   socket in `{send: (m) => sendJson(ws, m), close}`. Without it `ws.send(object)` throws
   and `Room.send`'s `try/catch` swallows it in silence.
 - Trap: the lobby confused "no connection yet" with "no server"; use `G.Net.canConnect()`,
@@ -191,7 +190,11 @@ Never task state.
 - `npm run test:server` (full coverage list in `docs/agents/commands.md`) also pins team
   rotation and the classic cante/exchange/pass; the full-hand loop must also run in `trickEnd` and `canteEnd`.
 
-## Known traps
+## Build
 
-- Adding an engine file means registering it in `tools/load-engine.js` and `index.html`,
-  in dependency order (the loader is the single list; `tests/validation.js` only calls it).
+- `tsc` compiles into `dist/` (mirrors the repo): `index.html` tags, the npm scripts and
+  `tools/load-engine.ts` (reads `dist/src/engine/*.js`) all run the built tree, never the
+  sources; `server.ts` publishes only `css`, `assets` and `dist/src` — never `dist/server`,
+  `dist/tests` or `dist/tools`; the compiled loader and `tests/layout.ts` resolve the repo
+  root two levels up; every source is `.ts` while `dist/` paths stay `.js`.
+- Adding an engine file registers in `tools/load-engine.ts` and `index.html`, in dependency order.

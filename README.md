@@ -1,8 +1,8 @@
 # Guiñote · mesa aragonesa
 
 Juego completo de **guiñote** para una persona contra tres inteligencias artificiales.
-**HTML5, CSS3 y JavaScript vanilla**: sin frameworks, sin build y sin dependencias para jugar en
-local. El modo online con amigos usa un servidor opcional.
+**HTML5, CSS3 y TypeScript** compilado con `tsc`: sin frameworks, sin bundler y sin
+dependencias en el navegador. El modo online con amigos usa un servidor opcional.
 
 <p align="center">
   <img src="assets/screenshots/mesa.jpg" alt="Una baza en curso con el panel del entrenador">
@@ -14,7 +14,7 @@ local. El modo online con amigos usa un servidor opcional.
 
 | Quiero… | Cómo |
 |---|---|
-| Jugar en local | Abre **`index.html`** en un navegador moderno (Chrome, Firefox, Edge o Safari). |
+| Jugar en local | `npm install` y `npm run build`, luego abre **`index.html`** en un navegador moderno (Chrome, Firefox, Edge o Safari). |
 | Jugar online | `npm install` y `npm start` → http://localhost:8787. Ver [Jugar online](docs/manual.md#jugar-online). |
 | Comprobar el motor | `npm test` |
 | Comprobar el servidor | `npm run test:server` |
@@ -77,62 +77,66 @@ css/table.css         Mesa, asientos, baza, mazo, mano y naipes
 css/panels.css        Panel lateral: triunfo, marcador, historial y registro
 css/overlays.css      Entrenador flotante, diálogos, resultado y sala
 css/responsive.css    Puntos de ruptura (se carga al final)
-src/engine/cards.js   Baraja, cartas y jugadores
-src/engine/scoring.js Valores, puntos de baza y resolución de la mano
-src/engine/rules.js   Legalidad: fase libre, asistir, montar y fallar
-src/engine/ai.js      Decisión de los tres jugadores automáticos
-src/engine/game.js    Estado de la partida, reparto, robos y tanteo
-src/engine/match-runner.js  Fase actual compartida: paso humano o automático
-src/engine/coach.js   Modo aprendiz: qué habría jugado el entrenador
-src/shared/dom.js     Helpers de interfaz compartidos (escape, byId)
-src/ui/card-art.js    HTML de naipes, palos y piedras del marcador
-src/ui/sheet.js       Ventanas con carril lateral (reglas, opciones, sala)
-src/ui/options.js     Preferencias guardadas: lectura, guardado y aplicación
-src/ui/renderer.js    Clase base del dibujo de la mesa
-src/ui/renderer-table.js     Asientos, mano, baza, mazo y marcador
-src/ui/renderer-panels.js    Panel lateral, historial, registro y entrenador
-src/ui/renderer-overlays.js  Diálogos, pantalla de resultado y avisos
-src/ui/sound.js       Sonidos sintetizados con WebAudio
-src/ui/ui.js          Eventos, turnos, pausas y flujo de partida
-src/net/net.js        Transporte WebSocket del modo online
-src/net/lobby.js      Sala de espera: asientos, listo, chat y enlaces
-server.js             Servidor HTTP estático y WebSocket de las salas
-server/rooms.js       Salas, asientos, reconexión y partida autoritativa
-server/view.js        Vista de la partida girada a un asiento (sin manos ajenas)
-tools/load-engine.js  Carga el motor del navegador dentro de Node
-eslint.config.js      Reglas del linter y globals permitidos en cada capa
+src/engine/cards.ts   Baraja, cartas y jugadores
+src/engine/scoring.ts Valores, puntos de baza y resolución de la mano
+src/engine/rules.ts   Legalidad: fase libre, asistir, montar y fallar
+src/engine/ai.ts      Decisión de los tres jugadores automáticos
+src/engine/game.ts    Estado de la partida, reparto, robos y tanteo
+src/engine/match-runner.ts  Fase actual compartida: paso humano o automático
+src/engine/coach.ts   Modo aprendiz: qué habría jugado el entrenador
+src/shared/dom.ts     Helpers de interfaz compartidos (escape, byId)
+src/ui/card-art.ts    HTML de naipes, palos y piedras del marcador
+src/ui/sheet.ts       Ventanas con carril lateral (reglas, opciones, sala)
+src/ui/options.ts     Preferencias guardadas: lectura, guardado y aplicación
+src/ui/renderer.ts    Clase base del dibujo de la mesa
+src/ui/renderer-table.ts     Asientos, mano, baza, mazo y marcador
+src/ui/renderer-panels.ts    Panel lateral, historial, registro y entrenador
+src/ui/renderer-overlays.ts  Diálogos, pantalla de resultado y avisos
+src/ui/sound.ts       Sonidos sintetizados con WebAudio
+src/ui/ui.ts          Eventos, turnos, pausas y flujo de partida
+src/net/net.ts        Transporte WebSocket del modo online
+src/net/lobby.ts      Sala de espera: asientos, listo, chat y enlaces
+server.ts             Servidor HTTP estático y WebSocket de las salas
+server/rooms.ts       Salas, asientos, reconexión y partida autoritativa
+server/view.ts        Vista de la partida girada a un asiento (sin manos ajenas)
+tools/load-engine.ts  Carga el motor compilado dentro de Node (dist/src/engine)
+tsconfig.json          Opciones del compilador: estricto, emit a dist/
+.oxlintrc.json         Reglas del linter y globals permitidos en cada capa
 assets/cards/         Recortes PNG de los 40 naipes y el reverso
 assets/screenshots/   Capturas usadas en este README
 docs/manual.md        Reglas, variantes y modo online
 docs/ia.md            Cómo juega la IA y qué explica el entrenador
 docs/deploy.md        Publicar el modo online: Docker, proxy, TLS y límites
 Dockerfile            Imagen de producción del servidor online
-tests/validation.js   Comprobaciones automáticas del motor
-tests/server.js       Comprobaciones de salas, filtrado y reconexión
-tests/ui.js           Humo de la interfaz en Chrome headless
-tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
+tests/validation.ts   Comprobaciones automáticas del motor
+tests/server.ts       Comprobaciones de salas, filtrado y reconexión
+tests/ui.ts           Humo de la interfaz en Chrome headless
+tests/ai-levels.ts    Enfrentamiento sembrado entre niveles de la IA
 ```
 
-Sin módulos ES a propósito: `index.html` debe funcionar también abierto desde el sistema de
-archivos, sin servidor.
+Sin módulos ES a propósito: `index.html` carga los scripts clásicos compilados en `dist/` y
+funciona también abierto desde el sistema de archivos, sin servidor (tras `npm run build`).
 
 </details>
 
 ## Validación
 
 ```bash
-npm run lint          # ESLint: código muerto, globals sin declarar y errores reales (sin formateo)
+npm run build         # tsc compila el juego a dist/
+npm run fmt           # oxfmt formatea el código (CI comprueba fmt:check)
+npm run lint          # oxlint: globals sin declarar y errores reales (no formatea)
 npm test              # maquetación y motor: 80 partidas sembradas IA vs IA
 npm run test:server   # salas, filtrado, reconexión, AFK, latido y entrega estática
 npm run test:ui       # interfaz real en Chrome headless, incluido el flujo online
 npm run bench         # experto vs normal; falla si el experto baja del 85 %
 ```
 
-GitHub Actions ejecuta esas mismas comprobaciones (lint, motor, servidor, interfaz y bench) en cada
-push a `main` y en cada pull request, con Node 22 y 24.
+GitHub Actions ejecuta esas mismas comprobaciones (formato, lint, build, motor, servidor, interfaz y
+bench) en cada push a `main` y en cada pull request, con Node 22 y 24; un trabajo aparte construye
+la imagen Docker y comprueba que arranca y sirve la página.
 
-`npm run lint` necesita `npm install` (ESLint es solo de desarrollo) y no formatea: las reglas son
-las recomendadas más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
+`npm run lint` necesita `npm install` (oxlint es solo de desarrollo) y no formatea: sus reglas de
+corrección más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus
 globals, así que `document` o `localStorage` dentro de `src/engine/` son un error: el motor también
 corre en Node y debe seguir sin DOM.
 

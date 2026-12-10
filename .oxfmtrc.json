@@ -1,0 +1,4 @@
+{
+  "sortPackageJson": false,
+  "ignorePatterns": [".agents/**", "dist/**", "**/*.md", "css/**", "**/*.html"]
+}
