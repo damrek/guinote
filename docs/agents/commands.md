@@ -43,4 +43,6 @@ code is fixed in the code, not disabled inline.
 ## CI
 
 GitHub Actions runs fmt:check, lint, the build, the engine, server and UI suites and
-the bench on Node 22 and 24 for pushes to `main` and pull requests.
+the bench on Node 22 and 24 for pushes to `main` and pull requests. A second job builds
+the Docker image and smokes it: it starts the container and fails unless `GET /`
+answers, so a broken `Dockerfile`, a missing entry point or an empty `dist/` cannot pass.

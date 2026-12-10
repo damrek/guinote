@@ -108,10 +108,10 @@ docs/manual.md        Reglas, variantes y modo online
 docs/ia.md            Cómo juega la IA y qué explica el entrenador
 docs/deploy.md        Publicar el modo online: Docker, proxy, TLS y límites
 Dockerfile            Imagen de producción del servidor online
-tests/validation.js   Comprobaciones automáticas del motor
-tests/server.js       Comprobaciones de salas, filtrado y reconexión
-tests/ui.js           Humo de la interfaz en Chrome headless
-tests/ai-levels.js    Enfrentamiento sembrado entre niveles de la IA
+tests/validation.ts   Comprobaciones automáticas del motor
+tests/server.ts       Comprobaciones de salas, filtrado y reconexión
+tests/ui.ts           Humo de la interfaz en Chrome headless
+tests/ai-levels.ts    Enfrentamiento sembrado entre niveles de la IA
 ```
 
 Sin módulos ES a propósito: `index.html` carga los scripts clásicos compilados en `dist/` y
@@ -132,7 +132,8 @@ npm run bench         # experto vs normal; falla si el experto baja del 85 %
 ```
 
 GitHub Actions ejecuta esas mismas comprobaciones (formato, lint, build, motor, servidor, interfaz y
-bench) en cada push a `main` y en cada pull request, con Node 22 y 24.
+bench) en cada push a `main` y en cada pull request, con Node 22 y 24; un trabajo aparte construye
+la imagen Docker y comprueba que arranca y sirve la página.
 
 `npm run lint` necesita `npm install` (oxlint es solo de desarrollo) y no formatea: sus reglas de
 corrección más `eqeqeq`, `no-var`, `prefer-const` y variables sin usar. Cada carpeta declara sus

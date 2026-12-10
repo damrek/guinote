@@ -12,9 +12,11 @@ docker build -t guinote .
 docker run --rm -p 8787:8787 guinote
 ```
 
-La imagen parte de `node:22-alpine`, instala solo `ws` (`npm ci --omit=dev`), corre como el
-usuario `node` y no necesita build: el juego es HTML, CSS y scripts clásicos. El `HEALTHCHECK`
-pide `GET /` cada 30 s.
+La imagen es de dos etapas: una etapa de compilación (`node:22-bookworm-slim`, con las
+dependencias de desarrollo) ejecuta `npm run build` y deja el árbol compilado en `dist/`; la
+imagen final parte de `node:22-alpine`, instala solo `ws` (`npm ci --omit=dev`), copia `dist/`
+y los estáticos y corre como el usuario `node`. El build ocurre dentro de la imagen, así que
+el `Dockerfile` no necesita nada más. El `HEALTHCHECK` pide `GET /` cada 30 s.
 
 ## Variables
 
@@ -93,7 +95,7 @@ estilos solo del propio origen y **sin `unsafe-inline`**, `X-Frame-Options: DENY
 `Referrer-Policy: no-referrer` y una `Permissions-Policy` que apaga cámara, micrófono y
 geolocalización. `connect-src` deja pasar `ws:` y `wss:` para el socket de las salas. Si algún día
 sirves arte o conectas a otro dominio, amplía `img-src`/`connect-src` en `securityHeaders()`
-(`server.js`); un `<script>` o un `style="..."` inline dejará de funcionar.
+(`server.ts`); un `<script>` o un `style="..."` inline dejará de funcionar.
 
 ## Límites
 
