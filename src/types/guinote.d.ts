@@ -8,6 +8,15 @@
    G at runtime, Guinote.* in type positions. */
 
 declare namespace Guinote {
+  /**
+   * Timer handle as the page receives it: `setTimeout` returns a number in the
+   * browser and a Timeout object in Node, and the one tsconfig typechecks this
+   * tree with `types: ["node"]`. The alias keeps browser code free of the Node
+   * namespace; oxlint's per-folder globals — not tsc — are what keep `process`
+   * and `Buffer` out of `src/`.
+   */
+  type TimerHandle = ReturnType<typeof setTimeout>;
+
   /* ------------------------------ domain -------------------------------- */
 
   /** The four suits, in visual order: oros, copas, espadas, bastos. */
@@ -890,7 +899,7 @@ declare namespace Guinote {
     resultIsMatch: boolean;
     confirmCallback: (() => void) | null;
     lastFocus: HTMLElement | null;
-    toastTimer: NodeJS.Timeout | null;
+    toastTimer: TimerHandle | null;
     onlineAfk: boolean[] | null;
     onlineOffline: boolean;
     onlineTurnSeconds: number | null;
@@ -1007,7 +1016,7 @@ declare namespace Guinote {
     /* Turn loop bookkeeping. */
     runToken: number;
     busy: boolean;
-    countdownTimer: NodeJS.Timeout | null;
+    countdownTimer: TimerHandle | null;
     countdownValue: number;
     resultShown: boolean;
     awaitingHuman: boolean;
@@ -1015,7 +1024,7 @@ declare namespace Guinote {
     onlineAfk: boolean[] | null;
     onlineOffline: boolean;
     turnDeadline: number | null;
-    turnClock: NodeJS.Timeout | null;
+    turnClock: TimerHandle | null;
     /* Drawer handles, bound once. */
     drawer: HTMLElement | null;
     drawerScrim: HTMLElement | null;
@@ -1147,7 +1156,7 @@ declare namespace Guinote {
     socket: WebSocket | null;
     closed: boolean;
     retries: number;
-    timer: NodeJS.Timeout | null;
+    timer: TimerHandle | null;
     /** Seat, room code and reconnection token of this connection. */
     seat: number | null;
     code: string | null;

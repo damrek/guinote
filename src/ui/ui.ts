@@ -66,13 +66,13 @@
     declare lobby: Guinote.Lobby;
     declare runToken: number;
     declare busy: boolean;
-    declare countdownTimer: NodeJS.Timeout | null;
+    declare countdownTimer: Guinote.TimerHandle | null;
     declare countdownValue: number;
     declare resultShown: boolean;
     declare onlineAfk: boolean[] | null;
     declare onlineOffline: boolean;
     declare turnDeadline: number | null;
-    declare turnClock: NodeJS.Timeout | null;
+    declare turnClock: Guinote.TimerHandle | null;
     declare options: Guinote.OptionsData;
     declare coachCollapsed: boolean;
     declare sound: Guinote.Sound;

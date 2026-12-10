@@ -25,7 +25,14 @@
       "env": { "builtin": true, "browser": true }
     },
     {
-      "files": ["server.js", "server.ts", "server/**/*", "tools/**/*", "tests/**/*"],
+      /* The ambient contract describes the browser registry (Window.Guinote)
+         and is only read by tsc from the Node side too, so it is linted as
+         browser code: no runtime lives here. */
+      "files": ["src/types/**/*"],
+      "env": { "builtin": true, "browser": true }
+    },
+    {
+      "files": ["server.ts", "server/**/*", "tools/**/*", "tests/**/*"],
       "env": { "builtin": true, "node": true }
     }
   ]

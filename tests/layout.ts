@@ -108,4 +108,35 @@ for (const name of fs
   assert(!/\bstyle\s*=\s*["']/i.test(source), "sin atributos style inline en src/ui/" + name);
 }
 
+/* The browser files are classic scripts loaded by <script src>: one `import`
+   would make tsc emit CommonJS, and the page would die on `exports is not
+   defined`. Only the real page would notice, so the rule is pinned here. */
+const MODULE_SYNTAX = /^\s*(?:import|export)\b/m;
+for (const dir of ["src/engine", "src/shared", "src/net", "src/ui"]) {
+  for (const name of fs.readdirSync(path.join(ROOT, dir)).filter((file) => file.endsWith(".ts"))) {
+    const source = fs.readFileSync(path.join(ROOT, dir, name), "utf8");
+    assert(!MODULE_SYNTAX.test(source), "sin módulos ES en " + dir + "/" + name);
+  }
+}
+
+/* The sources are `.ts`; only compiled paths under dist/ keep `.js`. The docs
+   are part of the contract here, so a stale name fails like any invariant. */
+const STALE_SOURCE_JS =
+  /(?<!dist\/)(?:tests\/[\w-]+|tools\/load-engine|server\/[\w-]+|src\/[\w/-]+|ui\/[\w-]+)\.js\b/;
+for (const doc of [
+  "docs/agents/architecture.md",
+  "docs/agents/engine-contracts.md",
+  "docs/deploy.md",
+  "MEMORY.md",
+]) {
+  const offending = fs
+    .readFileSync(path.join(ROOT, doc), "utf8")
+    .split("\n")
+    .find((line) => STALE_SOURCE_JS.test(line));
+  assert(
+    !offending,
+    "sin .js de fuentes .ts en " + doc + (offending ? ": " + offending.trim() : ""),
+  );
+}
+
 console.log("OK · " + assertions + " comprobaciones de maquetación");

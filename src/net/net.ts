@@ -21,7 +21,7 @@
     declare socket: WebSocket | null;
     declare closed: boolean;
     declare retries: number;
-    declare timer: NodeJS.Timeout | null;
+    declare timer: Guinote.TimerHandle | null;
     declare seat: number | null;
     declare code: string | null;
     declare token: string | null;

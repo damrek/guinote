@@ -20,7 +20,7 @@
   step with `{ok:false, changed:true}`; it never throws. `decider` defaults to
   `game.ai.choose`; the Monte Carlo rollout passes `fastPolicy`.
 - The runner stops at `handEnd`/`matchEnd`: `nextHand()`, `newMatch()`, pacing, persistence
-  and broadcast stay in the callers. `tests/runner.js` pins the step table.
+  and broadcast stay in the callers. `tests/runner.ts` pins the step table.
 
 ## Players and turns
 
@@ -37,7 +37,7 @@
 ## Seeds and tests
 
 - Seed games with `new Game({ rng: mulberry32(seed) })`; don't rely on global randomness.
-- Add focused rule cases as assertions in `tests/validation.js` (no test filter); card
+- Add focused rule cases as assertions in `tests/validation.ts` (no test filter); card
   IDs look like `"oros-1"`.
 
 ## Product rules
@@ -56,7 +56,7 @@
 ## Server authority
 
 - The online server is the only authority: it deals, validates and decides.
-- `server/view.js` rotates ids and teams to the viewer's seat (viewer = 0 and team 0) and
+- `server/view.ts` rotates ids and teams to the viewer's seat (viewer = 0 and team 0) and
   drops every foreign hand, hidden draw and token.
 - `Game.fromView` rebuilds a real `Game` from that partial view (foreign hands and the
   stock become `null` placeholders) and shares `Game.hydrate` with the save path.

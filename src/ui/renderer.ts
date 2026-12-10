@@ -48,7 +48,7 @@
     declare resultIsMatch: boolean;
     declare confirmCallback: (() => void) | null;
     declare lastFocus: HTMLElement | null;
-    declare toastTimer: NodeJS.Timeout | null;
+    declare toastTimer: Guinote.TimerHandle | null;
     declare onlineAfk: boolean[] | null;
     declare onlineOffline: boolean;
     declare onlineTurnSeconds: number | null;
