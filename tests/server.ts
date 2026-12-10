@@ -11,6 +11,7 @@ const { buildView } = require("../server/view") as typeof import("../server/view
 const { createServer } = require("../server.js") as typeof import("../server");
 import http = require("http");
 import fs = require("fs");
+import path = require("path");
 import zlib = require("zlib");
 
 const G = loadEngine();
@@ -610,6 +611,39 @@ async function staticFlow() {
     "el 404 también lleva la CSP",
   );
 
+  /* Allowlist boundary: only a full segment of a published tree is public, a
+     decoded escape cannot leave it, and a null byte is a 400, not a crash. */
+  assert(
+    (await request("/dist/src/..%2fserver.js")).status === 404,
+    "una salida codificada desde dist/src/ no se sirve",
+  );
+  assert(
+    (await request("/dist/src/%2e%2e%2fserver.js")).status === 404,
+    "los puntos codificados tampoco salen de dist/src/",
+  );
+  assert(
+    (await request("/dist/src/../../server.ts")).status === 404,
+    "una salida anidada desde dist/src/ no se sirve",
+  );
+  assert((await request("/dist")).status === 404, "la raíz de dist/ no se publica");
+  assert((await request("/dist/src")).status === 404, "el árbol publica archivos, no su raíz");
+  assert((await request("/assets/..%00")).status === 400, "el byte nulo en la ruta se rechaza");
+  assert(
+    (await request("/assets/cards/oros-1.png%00")).status === 400,
+    "el byte nulo en un naipe se rechaza",
+  );
+  /* A sibling prefix that shares the published name is not the published tree. */
+  fs.mkdirSync(path.join(ROOT, "dist/srcX"), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, "dist/srcX/x.js"), "x");
+  try {
+    assert(
+      (await request("/dist/srcX/x.js")).status === 404,
+      "un prefijo hermano de dist/src/ no se publica",
+    );
+  } finally {
+    fs.rmSync(path.join(ROOT, "dist/srcX"), { recursive: true, force: true });
+  }
+
   await app.close();
 }
 
@@ -629,11 +663,26 @@ async function websocketFlow() {
 
   const status = async (path: string): Promise<number> => (await fetch(httpBase + path)).status;
   assert((await status("/")) === 200, "el servidor publica index.html");
-  assert((await status("/dist/src/ui/ui.js")) === 200, "el servidor publica los módulos de dist/");
+  assert(
+    (await status("/dist/src/ui/ui.js")) === 200,
+    "el servidor publica los módulos de dist/src/",
+  );
   assert((await status("/css/base.css")) === 200, "el servidor publica las hojas de css/");
   assert((await status("/assets/cards/oros-1.png")) === 200, "el servidor publica los naipes");
   assert((await status("/server/rooms.js")) === 404, "el servidor nunca publica server/");
   assert((await status("/tests/validation.js")) === 404, "el servidor nunca publica tests/");
+  assert(
+    (await status("/dist/server/session.js")) === 404,
+    "el servidor no publica su propio código compilado",
+  );
+  assert(
+    (await status("/dist/tests/validation.js")) === 404,
+    "el servidor no publica los tests compilados",
+  );
+  assert(
+    (await status("/dist/tools/load-engine.js")) === 404,
+    "el servidor no publica las herramientas compiladas",
+  );
   assert((await status("/assets/../server.js")) === 404, "la travesía desde assets/ no sale");
   assert(
     (await status("/assets/..%2fserver.js")) === 404,

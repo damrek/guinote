@@ -28,10 +28,10 @@ Every browser file is an IIFE extending `window.Guinote`:
 list of engine files and evaluates them in a `vm` context, so the server and both test
 suites reuse the exact rules, deal and AI. A new engine module is registered in
 `tools/load-engine.ts` and `index.html` and nowhere else; never duplicate the list.
-`tests/validation.js` loads the engine through `tools/load-engine.ts`, so
-`require("src/engine/game.js")` fails; focused Node checks call `loadEngine()` from the
-compiled loader — `require("./dist/tools/load-engine.js")` after `npm run build` (it
-reads `dist/src/engine/*.js`; the sources are never evaluated directly).
+`tests/validation.ts` loads the engine through `tools/load-engine.ts`, so a plain
+`require("src/engine/game")` fails: the sources are never evaluated. Focused Node checks
+call `loadEngine()` from the compiled loader — `require("./dist/tools/load-engine.js")`
+after `npm run build` (it reads `dist/src/engine/*.js`).
 
 ## Layers
 
@@ -48,5 +48,11 @@ methods from `ui/renderer-*.ts` through `Object.assign`. `UI` follows the same s
 
 The per-folder oxlint `env`/`globals` encode this: `src/engine/` gets builtin ES plus
 `window` and `console`;
-`src/shared`, `src/net` and `src/ui` get the browser globals; `server.js`, `server/`,
+`src/shared`, `src/net` and `src/ui` get the browser globals; `server.ts`, `server/`,
 `tools/` and `tests/` get Node's.
+
+## Static delivery
+
+`server.ts` publishes only `css/`, `assets/` and `dist/src/` (the compiled page). The
+compiled server, tools and test suites under `dist/` are never served: keep the allowlist
+in `resolvePublic` in step with that, because everything under a published tree is public.

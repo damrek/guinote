@@ -54,8 +54,9 @@ const MIME: Record<string, string> = {
 };
 
 /* Only what the game needs is published; never server/, tests/ or .git. The
-   page loads the compiled tree, so dist replaces src. */
-const PUBLIC_DIRS = ["css", "dist", "assets"];
+   page loads the compiled tree, so dist replaces src — and only its client half
+   (dist/src) is public: dist/server, dist/tools and dist/tests stay private. */
+const PUBLIC_TREES = ["css", "assets", "dist/src"];
 const PUBLIC_FILES = ["index.html", "favicon.ico"];
 
 /* Text types worth compressing; PNG and the other binaries are already packed. */
@@ -120,11 +121,11 @@ function securityHeaders() {
 function resolvePublic(pathname: string) {
   const rel = pathname.replace(/^\/+/, "");
   if (!rel) return path.join(ROOT, "index.html");
-  const top = rel.split("/")[0];
-  if (PUBLIC_DIRS.includes(top) && rel.includes("/")) {
-    const root = path.resolve(ROOT, top);
+  const tree = PUBLIC_TREES.find((dir) => rel.startsWith(dir + "/"));
+  if (tree) {
+    const root = path.resolve(ROOT, tree);
     const full = path.resolve(ROOT, rel);
-    /* Decoded `%2f` can smuggle `..` past the URL parser: stay inside the folder. */
+    /* Decoded `%2f` can smuggle `..` past the URL parser: stay inside the tree. */
     return full.startsWith(root + path.sep) ? full : null;
   }
   if (PUBLIC_FILES.includes(rel)) return path.resolve(ROOT, rel);
