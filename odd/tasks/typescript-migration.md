@@ -199,3 +199,10 @@ L22. T11 close-out: `allowJs`/`checkJs` dropped from tsconfig (34/34 sources are
      (40) and bench (24 partidas · experto 23–1 · 95.8% · piedras 119–43) all green.
      The feature is complete on feat/typescript-migration; delivery (push/PR/merge)
      remains the user's decision.
+L23. Review of the branch found three build/deploy defects, fixed in three work units
+     (716a4bd Docker image + CI smoke, 9b8af7e static allowlist narrowed to `dist/src`,
+     02eb6fd browser timer types + layout guards), each independently verified. Gates
+     after the fixes: 192/247774/714, server 309, ui 40, bench unchanged, image builds
+     and serves. Delivery decision (user): one PR with `size:exception` — the diff is
+     mechanical and the emitted JS was diffed against main — so PR #6 into `main` holds
+     all 14 commits; no chained slices.
