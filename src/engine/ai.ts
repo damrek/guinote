@@ -203,14 +203,12 @@
     opponentWinning: boolean;
     playedIds: Set<number>;
     opponents: Guinote.Player[];
-    opponentsBehind: Guinote.Player[];
     unseen: Guinote.Card[];
     trickPoints: number;
     stockRemaining: number;
     stockExhausted: boolean;
     isLastTrick: boolean;
     lastToPlay: boolean;
-    position: number;
     myStones: number;
     oppStones: number;
     myPoints: number;
@@ -388,14 +386,12 @@
         opponentWinning: !!(best && bestPlayer && bestPlayer.team !== player.team),
         playedIds,
         opponents,
-        opponentsBehind: opponents.filter((p) => !playedIds.has(p.id) && p.hand.length > 0),
         unseen: this.unseenCards(player),
         trickPoints: trick.reduce((sum, play) => sum + play.card.value, 0),
         stockRemaining: g.stockRemaining,
         stockExhausted: g.stockExhausted,
         isLastTrick: g.isLastTrick,
         lastToPlay: trick.length === 3,
-        position: trick.length,
         myStones: g.stones[player.team],
         oppStones: g.stones[1 - player.team],
         myPoints: g.handPoints[player.team],
