@@ -30,6 +30,20 @@ function mulberry32(seed: number): () => number {
 const card = (suit: Guinote.Suit, rank: number): Guinote.Card =>
   G.FULL_DECK.find((c) => c.suit === suit && c.rank === rank) as Guinote.Card;
 
+/* Internal AI methods used by the focused probes below. */
+interface AIProbe {
+  makeContext(player: Guinote.Player): unknown;
+  threatAgainst(bestPlay: Guinote.Play | null, ctx: unknown, includeAll?: boolean): number;
+  countBeatersFor(
+    opp: Guinote.Player,
+    bestCard: Guinote.Card,
+    ledSuit: Guinote.Suit,
+    trumpSuit: Guinote.Suit | null,
+    ctx: unknown,
+  ): number;
+  sampleWorld(player: Guinote.Player): Guinote.Game | null;
+}
+
 /** Classic game parked in the cante window with a controlled hand for seat 0. */
 function canteGame(trump: Guinote.Suit, hand: string[], team?: number | null): Guinote.Game {
   const game = new Game({ seed: 1, variant: "clasico" });
@@ -1178,6 +1192,243 @@ function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void 
     "el entrenador no modifica la partida",
   );
   assert(game.players[0].hand.length === 6, "el entrenador no toca la mano");
+}
+
+/* --------------------------------------------------------------------------
+   4i. AI threat model and Monte Carlo sampling
+   -------------------------------------------------------------------------- */
+{
+  const deck = Deck.create();
+  const best = card("copas", 12); // Rey de copas (no triunfo)
+  const trump = card("oros", 1); // As de oros (triunfo)
+  const beaters = deck.filter(
+    (c) => c.id !== best.id && (c.suit === "oros" || (c.suit === "copas" && c.power > best.power)),
+  );
+
+  const threatState = (trumpPlayed: boolean) => {
+    const game = new Game({ seed: 1 });
+    game.newMatch({ seed: 1 });
+    game.phase = "playing";
+    game.handNumber = 1;
+    game.stock = [];
+    game.trick = [];
+    game.turn = 0;
+    game.trumpSuit = "oros";
+    game.trumpCard = trump;
+    game.trumpCardDrawn = true;
+    game.trumpCardDrawnBy = 1;
+    game.played = trumpPlayed ? beaters.slice() : beaters.filter((c) => c.id !== trump.id);
+    game.players[0].hand = [card("espadas", 2), card("espadas", 4)];
+    game.players[1].hand = trumpPlayed
+      ? [card("bastos", 2), card("bastos", 4)]
+      : [trump, card("bastos", 4)];
+    game.players[2].hand = [card("copas", 2), card("copas", 4)];
+    game.players[3].hand = [card("espadas", 5), card("bastos", 2)];
+    for (const player of game.players) player.voids = new Set();
+    return game;
+  };
+
+  const unplayed = threatState(false);
+  const unplayedCtx = (unplayed.ai as unknown as AIProbe).makeContext(unplayed.players[0]);
+  assert(
+    (unplayed.ai as unknown as AIProbe).threatAgainst(
+      { playerId: 0, card: best },
+      unplayedCtx,
+      true,
+    ) === 1,
+    "el triunfo robado y aún en mano rival es una amenaza cierta",
+  );
+
+  const played = threatState(true);
+  const playedCtx = (played.ai as unknown as AIProbe).makeContext(played.players[0]);
+  assert(
+    (played.ai as unknown as AIProbe).threatAgainst(
+      { playerId: 0, card: best },
+      playedCtx,
+      true,
+    ) === 0,
+    "un triunfo robado ya jugado no sigue siendo una amenaza cierta",
+  );
+}
+
+{
+  const deck = Deck.create();
+  const best = card("copas", 12); // Rey de copas (no triunfo)
+  const bestTrump = card("oros", 2); // Dos de oros (triunfo bajo)
+  const hiddenTrump = card("oros", 3); // Tres de oros: supera a ambos
+  const game = new Game({ seed: 1 });
+  game.newMatch({ seed: 1 });
+  game.phase = "playing";
+  game.handNumber = 1;
+  game.stock = [];
+  game.trick = [];
+  game.turn = 0;
+  game.trumpSuit = "oros";
+  game.trumpCard = card("oros", 1);
+  game.trumpCardDrawn = true;
+  game.trumpCardDrawnBy = 1;
+
+  const hands = [
+    [card("espadas", 2)],
+    [hiddenTrump, card("bastos", 2)],
+    [card("espadas", 4)],
+    [card("bastos", 4)],
+  ];
+  game.players.forEach((player, index) => {
+    player.hand = hands[index];
+    player.voids = new Set();
+  });
+  const handIds = new Set(hands.flat().map((c) => c.id));
+  game.played = deck.filter((c) => !handIds.has(c.id));
+
+  const probe = game.ai as unknown as AIProbe;
+  const ctx = probe.makeContext(game.players[0]);
+  const opp = game.players[1];
+  assert(
+    probe.countBeatersFor(opp, best, "copas", "oros", ctx) === 1,
+    "un rival sin vacío probado puede fallar con triunfo una baza sin triunfo",
+  );
+  assert(
+    probe.countBeatersFor(opp, bestTrump, "copas", "oros", ctx) === 1,
+    "un rival sin vacío probado puede pisar un triunfo si falta al palo de salida",
+  );
+}
+
+{
+  const deck = Deck.create();
+  const trump = card("oros", 1);
+  const game = new Game({ seed: 1 });
+  game.newMatch({ seed: 1 });
+  game.phase = "playing";
+  game.handNumber = 1;
+  game.stock = [];
+  game.trick = [];
+  game.turn = 0;
+  game.trumpSuit = "oros";
+  game.trumpCard = trump;
+  game.trumpCardDrawn = true;
+  game.trumpCardDrawnBy = 1;
+
+  const own = [card("espadas", 2), card("espadas", 4), card("espadas", 5)];
+  const p1 = [trump, card("bastos", 2)];
+  const p2 = [card("copas", 2), card("copas", 4)];
+  const p3 = [card("bastos", 4), card("copas", 5)];
+  game.players[0].hand = own;
+  game.players[1].hand = p1;
+  game.players[2].hand = p2;
+  game.players[3].hand = p3;
+  for (const player of game.players) player.voids = new Set();
+  const handIds = new Set([...own, ...p1, ...p2, ...p3].map((c) => c.id));
+  game.played = deck.filter((c) => !handIds.has(c.id));
+
+  const probe = game.ai as unknown as AIProbe;
+  game.ai.rng = G.mulberry32(17);
+  for (let i = 0; i < 40; i++) {
+    const world = probe.sampleWorld(game.players[0]);
+    assert(world !== null, "la muestra con triunfo público se genera");
+    if (!world) continue;
+    assert(world.players[1].hand.length === 2, "el robador conserva el tamaño de su mano");
+    assert(
+      world.players[1].hand.some((c) => c.id === trump.id),
+      "el triunfo robado se queda en la mano de quien lo robó",
+    );
+    assert(
+      [0, 2, 3].every((id) => !world.players[id].hand.some((c) => c.id === trump.id)),
+      "el triunfo robado no se reparte a otras manos",
+    );
+    assert(world.accountedCards() === 40, "la muestra con triunfo público contabiliza 40 cartas");
+  }
+
+  game.played = game.played.concat([trump]);
+  game.players[1].hand = [card("bastos", 2)];
+  game.ai.rng = G.mulberry32(17);
+  for (let i = 0; i < 40; i++) {
+    const world = probe.sampleWorld(game.players[0]);
+    assert(world !== null, "la muestra con triunfo jugado se genera");
+    if (!world) continue;
+    assert(
+      world.players.every((player) => !player.hand.some((c) => c.id === trump.id)),
+      "un triunfo robado ya jugado no vuelve a ninguna mano muestreada",
+    );
+    assert(world.accountedCards() === 40, "la muestra con triunfo jugado contabiliza 40 cartas");
+  }
+}
+
+{
+  const deck = Deck.create();
+  const own = deck.filter((c) => c.suit === "espadas").slice(0, 6);
+  const copas = deck.filter((c) => c.suit === "copas").slice(0, 3);
+  const oros = deck.filter((c) => c.suit === "oros" && c.rank !== 1).slice(0, 2);
+  const pool = [...copas, ...oros];
+  const game = new Game({ seed: 1 });
+  game.newMatch({ seed: 1 });
+  game.phase = "playing";
+  game.handNumber = 1;
+  game.stock = [];
+  game.trick = [];
+  game.turn = 0;
+  game.trumpSuit = "oros";
+  game.trumpCard = card("oros", 1);
+  game.trumpCardDrawn = true;
+  game.trumpCardDrawnBy = 1;
+
+  game.players[0].hand = own;
+  game.players[1].hand = pool.slice(0, 3);
+  game.players[2].hand = pool.slice(0, 2);
+  game.players[3].hand = [];
+  game.players[0].voids = new Set();
+  game.players[1].voids = new Set();
+  game.players[2].voids = new Set(["oros"]);
+  game.players[3].voids = new Set();
+  const heldIds = new Set([...own, ...pool].map((c) => c.id));
+  game.played = deck.filter((c) => !heldIds.has(c.id));
+
+  const probe = game.ai as unknown as AIProbe;
+  const poolIds = pool
+    .map((c) => c.id)
+    .sort()
+    .join(",");
+  game.ai.rng = G.mulberry32(7);
+  for (let i = 0; i < 100; i++) {
+    const world = probe.sampleWorld(game.players[0]);
+    assert(world !== null, "la muestra con vacíos conocidos se genera");
+    if (!world) continue;
+    assert(
+      world.players[1].hand.length === 3 &&
+        world.players[2].hand.length === 2 &&
+        world.players[3].hand.length === 0,
+      "la muestra conserva los tamaños de las manos ajenas",
+    );
+    assert(
+      world.players[2].hand.every((c) => c.suit !== "oros"),
+      "la muestra respeta el vacío conocido en oros",
+    );
+    const dealt = [...world.players[1].hand, ...world.players[2].hand]
+      .map((c) => c.id)
+      .sort()
+      .join(",");
+    assert(dealt === poolIds, "la muestra reparte todas las cartas ocultas");
+    assert(world.stock.length === 0, "la muestra deja vacío el mazo cuando no quedan ocultas");
+  }
+}
+
+{
+  const game = new Game({ seed: 41 });
+  game.newMatch({ seed: 41 });
+  const player = game.players[0];
+  player.aiLevel = "experto";
+  game.ai.rng = G.mulberry32(41);
+  const originalApply = G.MatchRunner.applyStep;
+  G.MatchRunner.applyStep = () => ({ ok: false, error: "fallo simulado" });
+  try {
+    const chosen = game.ai.choose(player);
+    assert(
+      Rules.isLegal(game, player, chosen),
+      "si ningún rollout termina, el experto vuelve a una jugada legal",
+    );
+  } finally {
+    G.MatchRunner.applyStep = originalApply;
+  }
 }
 
 /* --------------------------------------------------------------------------

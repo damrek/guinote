@@ -77,19 +77,28 @@
     return best;
   }
 
-  /** Ends the simulated hand and returns each team's points. */
-  function rolloutHand(game: Guinote.Game): number[] {
+  interface RolloutResult {
+    points: number[];
+    completed: boolean;
+  }
+
+  /** Ends the simulated hand and reports whether it reached hand end. */
+  function rolloutHand(game: Guinote.Game): RolloutResult {
     let guard = 0;
     while (guard++ < MC_ROLLOUT_LIMIT) {
       const step = G.MatchRunner.nextStep(game, { activeSeats: [] });
+      if (step.kind === "end") return { points: game.handPoints, completed: true };
       if (step.kind !== "auto") break;
       const applied = G.MatchRunner.applyStep(game, step, {
         activeSeats: [],
         decider: fastPolicy,
       });
       if (!applied.ok) break;
+      if (game.phase === "handEnd" || game.phase === "matchEnd") {
+        return { points: game.handPoints, completed: true };
+      }
     }
-    return game.handPoints;
+    return { points: game.handPoints, completed: false };
   }
 
   /**
@@ -110,6 +119,76 @@
     return Math.max(0, Math.min(1, 1 - none));
   }
 
+  /**
+   * Deals the unknown cards into the foreign hands without placing a card of
+   * a suit a player is known to be void in. The pool is mutated: the cards
+   * left at the end are the hidden stock. Returns null if no valid deal exists.
+   */
+  function dealHiddenHands(
+    pool: Guinote.Card[],
+    sizes: number[],
+    voids: Set<Guinote.Suit>[],
+  ): Guinote.Card[][] | null {
+    /* The common case: deal each hand in table order, taking the first legal
+       card from the shuffled pool. This is the original sampler, and it never
+       backtracks unless the deal would force a known void. */
+    const greedyHands: Guinote.Card[][] = sizes.map(() => []);
+    const greedyPool = pool.slice();
+    let greedyOk = true;
+    for (let index = 0; index < sizes.length && greedyOk; index++) {
+      for (let slot = 0; slot < sizes[index]; slot++) {
+        const pick = greedyPool.findIndex((card) => !voids[index].has(card.suit));
+        if (pick < 0) {
+          greedyOk = false;
+          break;
+        }
+        greedyHands[index].push(greedyPool.splice(pick, 1)[0]);
+      }
+    }
+    if (greedyOk) {
+      pool.length = 0;
+      pool.push(...greedyPool);
+      return greedyHands;
+    }
+
+    /* Constrained fallback: backtrack over valid deals, filling the tightest
+       hand first so an impossible suit combination is found quickly. */
+    const hands: Guinote.Card[][] = sizes.map(() => []);
+    const remaining = pool.slice();
+    const order = sizes
+      .map((size, index) => ({
+        index,
+        size,
+        slack: remaining.filter((card) => !voids[index].has(card.suit)).length - size,
+      }))
+      .sort((a, b) => a.slack - b.slack);
+
+    if (order.some((entry) => entry.slack < 0)) return null;
+
+    let budget = 20000;
+    const fill = (orderIndex: number, slot: number): boolean => {
+      if (budget-- <= 0) return false;
+      if (orderIndex >= order.length) return true;
+      const { index, size } = order[orderIndex];
+      if (slot >= size) return fill(orderIndex + 1, 0);
+      for (let i = 0; i < remaining.length; i++) {
+        const card = remaining[i];
+        if (voids[index].has(card.suit)) continue;
+        remaining.splice(i, 1);
+        hands[index].push(card);
+        if (fill(orderIndex, slot + 1)) return true;
+        hands[index].pop();
+        remaining.splice(i, 0, card);
+      }
+      return false;
+    };
+
+    if (!fill(0, 0)) return null;
+    pool.length = 0;
+    pool.push(...remaining);
+    return hands;
+  }
+
   /* Everything one decision reads: the game, the player, the trick and
      the counters the heuristics below work with. */
   interface Ctx {
@@ -124,14 +203,12 @@
     opponentWinning: boolean;
     playedIds: Set<number>;
     opponents: Guinote.Player[];
-    opponentsBehind: Guinote.Player[];
     unseen: Guinote.Card[];
     trickPoints: number;
     stockRemaining: number;
     stockExhausted: boolean;
     isLastTrick: boolean;
     lastToPlay: boolean;
-    position: number;
     myStones: number;
     oppStones: number;
     myPoints: number;
@@ -218,25 +295,31 @@
      */
     chooseMonteCarlo(legal: Guinote.Card[], player: Guinote.Player): Guinote.Card | null {
       const worlds = [];
-      for (let i = 0; i < MC_SAMPLES; i++) worlds.push(this.sampleWorld(player));
+      for (let i = 0; i < MC_SAMPLES; i++) {
+        const world = this.sampleWorld(player);
+        if (world) worlds.push(world);
+      }
+      if (worlds.length === 0) return null;
 
       let best = null;
       let bestScore = -Infinity;
 
       for (const card of legal) {
         let total = 0;
+        let valid = 0;
         for (const world of worlds) {
           const game = cloneGame(world);
           const result = game.playCard(player.id, card.id);
-          if (!result.ok) {
-            total -= 500;
-            continue;
-          }
-          const points = rolloutHand(game);
-          total += points[player.team] - points[1 - player.team];
+          if (!result.ok) continue;
+          const rollout = rolloutHand(game);
+          if (!rollout.completed) continue;
+          total += rollout.points[player.team] - rollout.points[1 - player.team];
+          valid += 1;
         }
-        if (total > bestScore) {
-          bestScore = total;
+        if (valid === 0) continue;
+        const score = total / valid;
+        if (score > bestScore) {
+          bestScore = score;
           best = card;
         }
       }
@@ -247,21 +330,33 @@
      * Deals the unseen cards among the foreign hands and the stock, never
      * looking at the real hands: only their sizes and their voids.
      */
-    sampleWorld(player: Guinote.Player): Guinote.Game {
+    sampleWorld(player: Guinote.Player): Guinote.Game | null {
       const world = cloneGame(this.game);
       const pool = shuffleInPlace(this.unseenCards(player).slice(), this.rng);
-
-      for (const opponent of world.players) {
-        if (opponent.id === player.id) continue;
-        const size = opponent.hand.length;
-        const hand = [];
-        for (let i = 0; i < size && pool.length > 0; i++) {
-          let pick = pool.findIndex((card) => !opponent.voids.has(card.suit));
-          if (pick < 0) pick = 0;
-          hand.push(pool.splice(pick, 1)[0]);
-        }
-        opponent.hand = hand;
+      const known = this.knownDrawnTrump();
+      const pinned = new Map<number, Guinote.Card>();
+      if (known && known.holderId !== player.id) {
+        const holder = world.players.find((p) => p.id === known.holderId);
+        if (!holder || holder.hand.length <= 0) return null;
+        pinned.set(known.holderId, known.card);
       }
+
+      const foreign = world.players.filter((opponent) => opponent.id !== player.id);
+      const sizes = foreign.map(
+        (opponent) => opponent.hand.length - (pinned.has(opponent.id) ? 1 : 0),
+      );
+      if (sizes.some((size) => size < 0)) return null;
+      const hands = dealHiddenHands(
+        pool,
+        sizes,
+        foreign.map((opponent) => opponent.voids),
+      );
+      if (!hands) return null;
+
+      foreign.forEach((opponent, index) => {
+        const fixed = pinned.get(opponent.id);
+        opponent.hand = fixed ? [fixed, ...hands[index]] : hands[index];
+      });
       world.stock = pool;
       return world;
     }
@@ -291,14 +386,12 @@
         opponentWinning: !!(best && bestPlayer && bestPlayer.team !== player.team),
         playedIds,
         opponents,
-        opponentsBehind: opponents.filter((p) => !playedIds.has(p.id) && p.hand.length > 0),
         unseen: this.unseenCards(player),
         trickPoints: trick.reduce((sum, play) => sum + play.card.value, 0),
         stockRemaining: g.stockRemaining,
         stockExhausted: g.stockExhausted,
         isLastTrick: g.isLastTrick,
         lastToPlay: trick.length === 3,
-        position: trick.length,
         myStones: g.stones[player.team],
         oppStones: g.stones[1 - player.team],
         myPoints: g.handPoints[player.team],
@@ -306,14 +399,27 @@
       };
     }
 
-    /** Shuffles everything except the own cards, the played cards and the trump still in the stock. */
+    /**
+     * Shuffles everything except the own cards, the played cards, the face-up
+     * trump still in the stock and the publicly known drawn trump.
+     */
     unseenCards(player: Guinote.Player): Guinote.Card[] {
       const g = this.game;
       const seen = new Set();
       for (const card of player.hand) seen.add(card.id);
       for (const card of g.played) seen.add(card.id);
       if (!g.trumpCardDrawn && g.trumpCard) seen.add(g.trumpCard.id);
+      const known = this.knownDrawnTrump();
+      if (known) seen.add(known.card.id);
       return G.FULL_DECK.filter((card) => !seen.has(card.id));
+    }
+
+    /** Publicly known drawn trump that is still held by its drawer. */
+    knownDrawnTrump(): { card: Guinote.Card; holderId: number } | null {
+      const g = this.game;
+      if (!g.trumpCard || !g.trumpCardDrawn || g.trumpCardDrawnBy == null) return null;
+      if (g.played.some((card) => card.id === g.trumpCard!.id)) return null;
+      return { card: g.trumpCard, holderId: g.trumpCardDrawnBy };
     }
 
     /* ---------------------------------------------------------------------
@@ -326,7 +432,7 @@
       const led = ctx.ledSuit || bestCard.suit;
       const trump = g.trumpSuit;
       const unseenTotal = ctx.unseen.length;
-      if (unseenTotal <= 0) return 0;
+      const knownTrump = this.knownDrawnTrump();
 
       let none = 1;
 
@@ -335,15 +441,16 @@
         if (opp.hand.length <= 0) continue;
 
         // The face-up trump card is public information: if this rival drew
-        // it, we know for certain they hold it.
+        // it and still holds it, we know for certain they have it.
         if (
-          g.trumpCardDrawnBy === opp.id &&
-          g.trumpCard &&
-          Rules.beats(g.trumpCard, bestCard, led, trump)
+          knownTrump &&
+          knownTrump.holderId === opp.id &&
+          Rules.beats(knownTrump.card, bestCard, led, trump)
         ) {
           return 1;
         }
 
+        if (unseenTotal <= 0) continue;
         const available = this.countBeatersFor(opp, bestCard, led, trump, ctx);
         const probability = atLeastOne(unseenTotal, available, opp.hand.length);
         none *= 1 - probability;
@@ -374,30 +481,26 @@
 
       const bestIsTrump = bestCard.suit === trumpSuit;
 
-      if (bestIsTrump) {
-        if (ledSuit === trumpSuit) {
-          if (opp.voids.has(trumpSuit)) return 0;
-          return unseen.filter((card) => card.suit === trumpSuit && card.power > bestCard.power)
-            .length;
-        }
-        // Trump over a led suit that is not trump: only someone without the
-        // led suit can beat it (and truly void in it).
-        if (!opp.voids.has(ledSuit)) return 0;
-        return unseen.filter((card) => card.suit === trumpSuit && card.power > bestCard.power)
-          .length;
-      }
+      // Only a proven void rules a line out. Without proof, the rival may be
+      // void in the led suit and beat with a higher trump, so keep that
+      // possibility in the count instead of treating "not proven" as holding it.
+      if (bestIsTrump && ledSuit === trumpSuit && opp.voids.has(trumpSuit)) return 0;
 
-      if (opp.voids.has(ledSuit)) {
+      if (!bestIsTrump && opp.voids.has(ledSuit)) {
         return unseen.filter(
           (card) => card.suit === trumpSuit && Rules.beats(card, bestCard, ledSuit, trumpSuit),
         ).length;
       }
 
-      return unseen.filter((card) => card.suit === ledSuit && card.power > bestCard.power).length;
+      return unseen.filter((card) => Rules.beats(card, bestCard, ledSuit, trumpSuit)).length;
     }
 
     isSuitBoss(card: Guinote.Card, ctx: Ctx): boolean {
       if (ctx.player.hand.some((c) => c.suit === card.suit && c.power > card.power)) {
+        return false;
+      }
+      const known = this.knownDrawnTrump();
+      if (known && known.card.suit === card.suit && known.card.power > card.power) {
         return false;
       }
       return !ctx.unseen.some((c) => c.suit === card.suit && c.power > card.power);
