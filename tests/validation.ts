@@ -30,6 +30,20 @@ function mulberry32(seed: number): () => number {
 const card = (suit: Guinote.Suit, rank: number): Guinote.Card =>
   G.FULL_DECK.find((c) => c.suit === suit && c.rank === rank) as Guinote.Card;
 
+/* Internal AI methods used by the focused probes below. */
+interface AIProbe {
+  makeContext(player: Guinote.Player): unknown;
+  threatAgainst(bestPlay: Guinote.Play | null, ctx: unknown, includeAll?: boolean): number;
+  countBeatersFor(
+    opp: Guinote.Player,
+    bestCard: Guinote.Card,
+    ledSuit: Guinote.Suit,
+    trumpSuit: Guinote.Suit | null,
+    ctx: unknown,
+  ): number;
+  sampleWorld(player: Guinote.Player): Guinote.Game | null;
+}
+
 /** Classic game parked in the cante window with a controlled hand for seat 0. */
 function canteGame(trump: Guinote.Suit, hand: string[], team?: number | null): Guinote.Game {
   const game = new Game({ seed: 1, variant: "clasico" });
@@ -1178,6 +1192,63 @@ function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void 
     "el entrenador no modifica la partida",
   );
   assert(game.players[0].hand.length === 6, "el entrenador no toca la mano");
+}
+
+/* --------------------------------------------------------------------------
+   4i. AI threat model and Monte Carlo sampling
+   -------------------------------------------------------------------------- */
+{
+  const deck = Deck.create();
+  const best = card("copas", 12); // Rey de copas (no triunfo)
+  const trump = card("oros", 1); // As de oros (triunfo)
+  const beaters = deck.filter(
+    (c) => c.id !== best.id && (c.suit === "oros" || (c.suit === "copas" && c.power > best.power)),
+  );
+
+  const threatState = (trumpPlayed: boolean) => {
+    const game = new Game({ seed: 1 });
+    game.newMatch({ seed: 1 });
+    game.phase = "playing";
+    game.handNumber = 1;
+    game.stock = [];
+    game.trick = [];
+    game.turn = 0;
+    game.trumpSuit = "oros";
+    game.trumpCard = trump;
+    game.trumpCardDrawn = true;
+    game.trumpCardDrawnBy = 1;
+    game.played = trumpPlayed ? beaters.slice() : beaters.filter((c) => c.id !== trump.id);
+    game.players[0].hand = [card("espadas", 2), card("espadas", 4)];
+    game.players[1].hand = trumpPlayed
+      ? [card("bastos", 2), card("bastos", 4)]
+      : [trump, card("bastos", 4)];
+    game.players[2].hand = [card("copas", 2), card("copas", 4)];
+    game.players[3].hand = [card("espadas", 5), card("bastos", 2)];
+    for (const player of game.players) player.voids = new Set();
+    return game;
+  };
+
+  const unplayed = threatState(false);
+  const unplayedCtx = (unplayed.ai as unknown as AIProbe).makeContext(unplayed.players[0]);
+  assert(
+    (unplayed.ai as unknown as AIProbe).threatAgainst(
+      { playerId: 0, card: best },
+      unplayedCtx,
+      true,
+    ) === 1,
+    "el triunfo robado y aún en mano rival es una amenaza cierta",
+  );
+
+  const played = threatState(true);
+  const playedCtx = (played.ai as unknown as AIProbe).makeContext(played.players[0]);
+  assert(
+    (played.ai as unknown as AIProbe).threatAgainst(
+      { playerId: 0, card: best },
+      playedCtx,
+      true,
+    ) === 0,
+    "un triunfo robado ya jugado no sigue siendo una amenaza cierta",
+  );
 }
 
 /* --------------------------------------------------------------------------

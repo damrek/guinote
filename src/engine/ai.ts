@@ -316,6 +316,14 @@
       return G.FULL_DECK.filter((card) => !seen.has(card.id));
     }
 
+    /** Publicly known drawn trump that is still held by its drawer. */
+    knownDrawnTrump(): { card: Guinote.Card; holderId: number } | null {
+      const g = this.game;
+      if (!g.trumpCard || !g.trumpCardDrawn || g.trumpCardDrawnBy == null) return null;
+      if (g.played.some((card) => card.id === g.trumpCard!.id)) return null;
+      return { card: g.trumpCard, holderId: g.trumpCardDrawnBy };
+    }
+
     /* ---------------------------------------------------------------------
        Risk: can any rival still to play beat this card?
        --------------------------------------------------------------------- */
@@ -326,7 +334,7 @@
       const led = ctx.ledSuit || bestCard.suit;
       const trump = g.trumpSuit;
       const unseenTotal = ctx.unseen.length;
-      if (unseenTotal <= 0) return 0;
+      const knownTrump = this.knownDrawnTrump();
 
       let none = 1;
 
@@ -335,15 +343,16 @@
         if (opp.hand.length <= 0) continue;
 
         // The face-up trump card is public information: if this rival drew
-        // it, we know for certain they hold it.
+        // it and still holds it, we know for certain they have it.
         if (
-          g.trumpCardDrawnBy === opp.id &&
-          g.trumpCard &&
-          Rules.beats(g.trumpCard, bestCard, led, trump)
+          knownTrump &&
+          knownTrump.holderId === opp.id &&
+          Rules.beats(knownTrump.card, bestCard, led, trump)
         ) {
           return 1;
         }
 
+        if (unseenTotal <= 0) continue;
         const available = this.countBeatersFor(opp, bestCard, led, trump, ctx);
         const probability = atLeastOne(unseenTotal, available, opp.hand.length);
         none *= 1 - probability;
