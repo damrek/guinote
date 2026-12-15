@@ -110,6 +110,76 @@
     return Math.max(0, Math.min(1, 1 - none));
   }
 
+  /**
+   * Deals the unknown cards into the foreign hands without placing a card of
+   * a suit a player is known to be void in. The pool is mutated: the cards
+   * left at the end are the hidden stock. Returns null if no valid deal exists.
+   */
+  function dealHiddenHands(
+    pool: Guinote.Card[],
+    sizes: number[],
+    voids: Set<Guinote.Suit>[],
+  ): Guinote.Card[][] | null {
+    /* The common case: deal each hand in table order, taking the first legal
+       card from the shuffled pool. This is the original sampler, and it never
+       backtracks unless the deal would force a known void. */
+    const greedyHands: Guinote.Card[][] = sizes.map(() => []);
+    const greedyPool = pool.slice();
+    let greedyOk = true;
+    for (let index = 0; index < sizes.length && greedyOk; index++) {
+      for (let slot = 0; slot < sizes[index]; slot++) {
+        const pick = greedyPool.findIndex((card) => !voids[index].has(card.suit));
+        if (pick < 0) {
+          greedyOk = false;
+          break;
+        }
+        greedyHands[index].push(greedyPool.splice(pick, 1)[0]);
+      }
+    }
+    if (greedyOk) {
+      pool.length = 0;
+      pool.push(...greedyPool);
+      return greedyHands;
+    }
+
+    /* Constrained fallback: backtrack over valid deals, filling the tightest
+       hand first so an impossible suit combination is found quickly. */
+    const hands: Guinote.Card[][] = sizes.map(() => []);
+    const remaining = pool.slice();
+    const order = sizes
+      .map((size, index) => ({
+        index,
+        size,
+        slack: remaining.filter((card) => !voids[index].has(card.suit)).length - size,
+      }))
+      .sort((a, b) => a.slack - b.slack);
+
+    if (order.some((entry) => entry.slack < 0)) return null;
+
+    let budget = 20000;
+    const fill = (orderIndex: number, slot: number): boolean => {
+      if (budget-- <= 0) return false;
+      if (orderIndex >= order.length) return true;
+      const { index, size } = order[orderIndex];
+      if (slot >= size) return fill(orderIndex + 1, 0);
+      for (let i = 0; i < remaining.length; i++) {
+        const card = remaining[i];
+        if (voids[index].has(card.suit)) continue;
+        remaining.splice(i, 1);
+        hands[index].push(card);
+        if (fill(orderIndex, slot + 1)) return true;
+        hands[index].pop();
+        remaining.splice(i, 0, card);
+      }
+      return false;
+    };
+
+    if (!fill(0, 0)) return null;
+    pool.length = 0;
+    pool.push(...remaining);
+    return hands;
+  }
+
   /* Everything one decision reads: the game, the player, the trick and
      the counters the heuristics below work with. */
   interface Ctx {
@@ -218,7 +288,11 @@
      */
     chooseMonteCarlo(legal: Guinote.Card[], player: Guinote.Player): Guinote.Card | null {
       const worlds = [];
-      for (let i = 0; i < MC_SAMPLES; i++) worlds.push(this.sampleWorld(player));
+      for (let i = 0; i < MC_SAMPLES; i++) {
+        const world = this.sampleWorld(player);
+        if (world) worlds.push(world);
+      }
+      if (worlds.length === 0) return null;
 
       let best = null;
       let bestScore = -Infinity;
@@ -247,28 +321,33 @@
      * Deals the unseen cards among the foreign hands and the stock, never
      * looking at the real hands: only their sizes and their voids.
      */
-    sampleWorld(player: Guinote.Player): Guinote.Game {
+    sampleWorld(player: Guinote.Player): Guinote.Game | null {
       const world = cloneGame(this.game);
       const pool = shuffleInPlace(this.unseenCards(player).slice(), this.rng);
       const known = this.knownDrawnTrump();
       const pinned = new Map<number, Guinote.Card>();
       if (known && known.holderId !== player.id) {
         const holder = world.players.find((p) => p.id === known.holderId);
-        if (holder && holder.hand.length > 0) pinned.set(known.holderId, known.card);
+        if (!holder || holder.hand.length <= 0) return null;
+        pinned.set(known.holderId, known.card);
       }
 
-      for (const opponent of world.players) {
-        if (opponent.id === player.id) continue;
+      const foreign = world.players.filter((opponent) => opponent.id !== player.id);
+      const sizes = foreign.map(
+        (opponent) => opponent.hand.length - (pinned.has(opponent.id) ? 1 : 0),
+      );
+      if (sizes.some((size) => size < 0)) return null;
+      const hands = dealHiddenHands(
+        pool,
+        sizes,
+        foreign.map((opponent) => opponent.voids),
+      );
+      if (!hands) return null;
+
+      foreign.forEach((opponent, index) => {
         const fixed = pinned.get(opponent.id);
-        const size = opponent.hand.length - (fixed ? 1 : 0);
-        const hand = fixed ? [fixed] : [];
-        for (let i = 0; i < size && pool.length > 0; i++) {
-          let pick = pool.findIndex((card) => !opponent.voids.has(card.suit));
-          if (pick < 0) pick = 0;
-          hand.push(pool.splice(pick, 1)[0]);
-        }
-        opponent.hand = hand;
-      }
+        opponent.hand = fixed ? [fixed, ...hands[index]] : hands[index];
+      });
       world.stock = pool;
       return world;
     }

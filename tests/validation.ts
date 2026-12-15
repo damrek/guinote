@@ -1354,6 +1354,64 @@ function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void 
   }
 }
 
+{
+  const deck = Deck.create();
+  const own = deck.filter((c) => c.suit === "espadas").slice(0, 6);
+  const copas = deck.filter((c) => c.suit === "copas").slice(0, 3);
+  const oros = deck.filter((c) => c.suit === "oros" && c.rank !== 1).slice(0, 2);
+  const pool = [...copas, ...oros];
+  const game = new Game({ seed: 1 });
+  game.newMatch({ seed: 1 });
+  game.phase = "playing";
+  game.handNumber = 1;
+  game.stock = [];
+  game.trick = [];
+  game.turn = 0;
+  game.trumpSuit = "oros";
+  game.trumpCard = card("oros", 1);
+  game.trumpCardDrawn = true;
+  game.trumpCardDrawnBy = 1;
+
+  game.players[0].hand = own;
+  game.players[1].hand = pool.slice(0, 3);
+  game.players[2].hand = pool.slice(0, 2);
+  game.players[3].hand = [];
+  game.players[0].voids = new Set();
+  game.players[1].voids = new Set();
+  game.players[2].voids = new Set(["oros"]);
+  game.players[3].voids = new Set();
+  const heldIds = new Set([...own, ...pool].map((c) => c.id));
+  game.played = deck.filter((c) => !heldIds.has(c.id));
+
+  const probe = game.ai as unknown as AIProbe;
+  const poolIds = pool
+    .map((c) => c.id)
+    .sort()
+    .join(",");
+  game.ai.rng = G.mulberry32(7);
+  for (let i = 0; i < 100; i++) {
+    const world = probe.sampleWorld(game.players[0]);
+    assert(world !== null, "la muestra con vacíos conocidos se genera");
+    if (!world) continue;
+    assert(
+      world.players[1].hand.length === 3 &&
+        world.players[2].hand.length === 2 &&
+        world.players[3].hand.length === 0,
+      "la muestra conserva los tamaños de las manos ajenas",
+    );
+    assert(
+      world.players[2].hand.every((c) => c.suit !== "oros"),
+      "la muestra respeta el vacío conocido en oros",
+    );
+    const dealt = [...world.players[1].hand, ...world.players[2].hand]
+      .map((c) => c.id)
+      .sort()
+      .join(",");
+    assert(dealt === poolIds, "la muestra reparte todas las cartas ocultas");
+    assert(world.stock.length === 0, "la muestra deja vacío el mazo cuando no quedan ocultas");
+  }
+}
+
 /* --------------------------------------------------------------------------
    5. Full AI-vs-AI matches
    -------------------------------------------------------------------------- */
