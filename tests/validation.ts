@@ -1412,6 +1412,25 @@ function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void 
   }
 }
 
+{
+  const game = new Game({ seed: 41 });
+  game.newMatch({ seed: 41 });
+  const player = game.players[0];
+  player.aiLevel = "experto";
+  game.ai.rng = G.mulberry32(41);
+  const originalApply = G.MatchRunner.applyStep;
+  G.MatchRunner.applyStep = () => ({ ok: false, error: "fallo simulado" });
+  try {
+    const chosen = game.ai.choose(player);
+    assert(
+      Rules.isLegal(game, player, chosen),
+      "si ningún rollout termina, el experto vuelve a una jugada legal",
+    );
+  } finally {
+    G.MatchRunner.applyStep = originalApply;
+  }
+}
+
 /* --------------------------------------------------------------------------
    5. Full AI-vs-AI matches
    -------------------------------------------------------------------------- */

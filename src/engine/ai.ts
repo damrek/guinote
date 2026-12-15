@@ -77,19 +77,28 @@
     return best;
   }
 
-  /** Ends the simulated hand and returns each team's points. */
-  function rolloutHand(game: Guinote.Game): number[] {
+  interface RolloutResult {
+    points: number[];
+    completed: boolean;
+  }
+
+  /** Ends the simulated hand and reports whether it reached hand end. */
+  function rolloutHand(game: Guinote.Game): RolloutResult {
     let guard = 0;
     while (guard++ < MC_ROLLOUT_LIMIT) {
       const step = G.MatchRunner.nextStep(game, { activeSeats: [] });
+      if (step.kind === "end") return { points: game.handPoints, completed: true };
       if (step.kind !== "auto") break;
       const applied = G.MatchRunner.applyStep(game, step, {
         activeSeats: [],
         decider: fastPolicy,
       });
       if (!applied.ok) break;
+      if (game.phase === "handEnd" || game.phase === "matchEnd") {
+        return { points: game.handPoints, completed: true };
+      }
     }
-    return game.handPoints;
+    return { points: game.handPoints, completed: false };
   }
 
   /**
@@ -299,18 +308,20 @@
 
       for (const card of legal) {
         let total = 0;
+        let valid = 0;
         for (const world of worlds) {
           const game = cloneGame(world);
           const result = game.playCard(player.id, card.id);
-          if (!result.ok) {
-            total -= 500;
-            continue;
-          }
-          const points = rolloutHand(game);
-          total += points[player.team] - points[1 - player.team];
+          if (!result.ok) continue;
+          const rollout = rolloutHand(game);
+          if (!rollout.completed) continue;
+          total += rollout.points[player.team] - rollout.points[1 - player.team];
+          valid += 1;
         }
-        if (total > bestScore) {
-          bestScore = total;
+        if (valid === 0) continue;
+        const score = total / valid;
+        if (score > bestScore) {
+          bestScore = score;
           best = card;
         }
       }
