@@ -1294,6 +1294,66 @@ function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void 
   );
 }
 
+{
+  const deck = Deck.create();
+  const trump = card("oros", 1);
+  const game = new Game({ seed: 1 });
+  game.newMatch({ seed: 1 });
+  game.phase = "playing";
+  game.handNumber = 1;
+  game.stock = [];
+  game.trick = [];
+  game.turn = 0;
+  game.trumpSuit = "oros";
+  game.trumpCard = trump;
+  game.trumpCardDrawn = true;
+  game.trumpCardDrawnBy = 1;
+
+  const own = [card("espadas", 2), card("espadas", 4), card("espadas", 5)];
+  const p1 = [trump, card("bastos", 2)];
+  const p2 = [card("copas", 2), card("copas", 4)];
+  const p3 = [card("bastos", 4), card("copas", 5)];
+  game.players[0].hand = own;
+  game.players[1].hand = p1;
+  game.players[2].hand = p2;
+  game.players[3].hand = p3;
+  for (const player of game.players) player.voids = new Set();
+  const handIds = new Set([...own, ...p1, ...p2, ...p3].map((c) => c.id));
+  game.played = deck.filter((c) => !handIds.has(c.id));
+
+  const probe = game.ai as unknown as AIProbe;
+  game.ai.rng = G.mulberry32(17);
+  for (let i = 0; i < 40; i++) {
+    const world = probe.sampleWorld(game.players[0]);
+    assert(world !== null, "la muestra con triunfo público se genera");
+    if (!world) continue;
+    assert(world.players[1].hand.length === 2, "el robador conserva el tamaño de su mano");
+    assert(
+      world.players[1].hand.some((c) => c.id === trump.id),
+      "el triunfo robado se queda en la mano de quien lo robó",
+    );
+    assert(
+      [0, 2, 3].every((id) => !world.players[id].hand.some((c) => c.id === trump.id)),
+      "el triunfo robado no se reparte a otras manos",
+    );
+    assert(world.accountedCards() === 40, "la muestra con triunfo público contabiliza 40 cartas");
+  }
+
+  game.played = game.played.concat([trump]);
+  game.players[1].hand = [card("bastos", 2)];
+  game.ai.rng = G.mulberry32(17);
+  for (let i = 0; i < 40; i++) {
+    const world = probe.sampleWorld(game.players[0]);
+    assert(world !== null, "la muestra con triunfo jugado se genera");
+    if (!world) continue;
+    assert(
+      world.players.every((player) => !player.hand.some((c) => c.id === trump.id)),
+      "un triunfo robado ya jugado no vuelve a ninguna mano muestreada",
+    );
+    assert(world.accountedCards() === 40, "la muestra con triunfo jugado contabiliza 40 cartas");
+  }
+}
+
 /* --------------------------------------------------------------------------
    5. Full AI-vs-AI matches
    -------------------------------------------------------------------------- */

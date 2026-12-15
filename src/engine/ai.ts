@@ -250,11 +250,18 @@
     sampleWorld(player: Guinote.Player): Guinote.Game {
       const world = cloneGame(this.game);
       const pool = shuffleInPlace(this.unseenCards(player).slice(), this.rng);
+      const known = this.knownDrawnTrump();
+      const pinned = new Map<number, Guinote.Card>();
+      if (known && known.holderId !== player.id) {
+        const holder = world.players.find((p) => p.id === known.holderId);
+        if (holder && holder.hand.length > 0) pinned.set(known.holderId, known.card);
+      }
 
       for (const opponent of world.players) {
         if (opponent.id === player.id) continue;
-        const size = opponent.hand.length;
-        const hand = [];
+        const fixed = pinned.get(opponent.id);
+        const size = opponent.hand.length - (fixed ? 1 : 0);
+        const hand = fixed ? [fixed] : [];
         for (let i = 0; i < size && pool.length > 0; i++) {
           let pick = pool.findIndex((card) => !opponent.voids.has(card.suit));
           if (pick < 0) pick = 0;
@@ -306,13 +313,18 @@
       };
     }
 
-    /** Shuffles everything except the own cards, the played cards and the trump still in the stock. */
+    /**
+     * Shuffles everything except the own cards, the played cards, the face-up
+     * trump still in the stock and the publicly known drawn trump.
+     */
     unseenCards(player: Guinote.Player): Guinote.Card[] {
       const g = this.game;
       const seen = new Set();
       for (const card of player.hand) seen.add(card.id);
       for (const card of g.played) seen.add(card.id);
       if (!g.trumpCardDrawn && g.trumpCard) seen.add(g.trumpCard.id);
+      const known = this.knownDrawnTrump();
+      if (known) seen.add(known.card.id);
       return G.FULL_DECK.filter((card) => !seen.has(card.id));
     }
 
@@ -399,6 +411,10 @@
 
     isSuitBoss(card: Guinote.Card, ctx: Ctx): boolean {
       if (ctx.player.hand.some((c) => c.suit === card.suit && c.power > card.power)) {
+        return false;
+      }
+      const known = this.knownDrawnTrump();
+      if (known && known.card.suit === card.suit && known.card.power > card.power) {
         return false;
       }
       return !ctx.unseen.some((c) => c.suit === card.suit && c.power > card.power);
