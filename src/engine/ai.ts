@@ -383,26 +383,18 @@
 
       const bestIsTrump = bestCard.suit === trumpSuit;
 
-      if (bestIsTrump) {
-        if (ledSuit === trumpSuit) {
-          if (opp.voids.has(trumpSuit)) return 0;
-          return unseen.filter((card) => card.suit === trumpSuit && card.power > bestCard.power)
-            .length;
-        }
-        // Trump over a led suit that is not trump: only someone without the
-        // led suit can beat it (and truly void in it).
-        if (!opp.voids.has(ledSuit)) return 0;
-        return unseen.filter((card) => card.suit === trumpSuit && card.power > bestCard.power)
-          .length;
-      }
+      // Only a proven void rules a line out. Without proof, the rival may be
+      // void in the led suit and beat with a higher trump, so keep that
+      // possibility in the count instead of treating "not proven" as holding it.
+      if (bestIsTrump && ledSuit === trumpSuit && opp.voids.has(trumpSuit)) return 0;
 
-      if (opp.voids.has(ledSuit)) {
+      if (!bestIsTrump && opp.voids.has(ledSuit)) {
         return unseen.filter(
           (card) => card.suit === trumpSuit && Rules.beats(card, bestCard, ledSuit, trumpSuit),
         ).length;
       }
 
-      return unseen.filter((card) => card.suit === ledSuit && card.power > bestCard.power).length;
+      return unseen.filter((card) => Rules.beats(card, bestCard, ledSuit, trumpSuit)).length;
     }
 
     isSuitBoss(card: Guinote.Card, ctx: Ctx): boolean {

@@ -1251,6 +1251,49 @@ function assertPublicInfoOnly(game: Guinote.Game, player: Guinote.Player): void 
   );
 }
 
+{
+  const deck = Deck.create();
+  const best = card("copas", 12); // Rey de copas (no triunfo)
+  const bestTrump = card("oros", 2); // Dos de oros (triunfo bajo)
+  const hiddenTrump = card("oros", 3); // Tres de oros: supera a ambos
+  const game = new Game({ seed: 1 });
+  game.newMatch({ seed: 1 });
+  game.phase = "playing";
+  game.handNumber = 1;
+  game.stock = [];
+  game.trick = [];
+  game.turn = 0;
+  game.trumpSuit = "oros";
+  game.trumpCard = card("oros", 1);
+  game.trumpCardDrawn = true;
+  game.trumpCardDrawnBy = 1;
+
+  const hands = [
+    [card("espadas", 2)],
+    [hiddenTrump, card("bastos", 2)],
+    [card("espadas", 4)],
+    [card("bastos", 4)],
+  ];
+  game.players.forEach((player, index) => {
+    player.hand = hands[index];
+    player.voids = new Set();
+  });
+  const handIds = new Set(hands.flat().map((c) => c.id));
+  game.played = deck.filter((c) => !handIds.has(c.id));
+
+  const probe = game.ai as unknown as AIProbe;
+  const ctx = probe.makeContext(game.players[0]);
+  const opp = game.players[1];
+  assert(
+    probe.countBeatersFor(opp, best, "copas", "oros", ctx) === 1,
+    "un rival sin vacío probado puede fallar con triunfo una baza sin triunfo",
+  );
+  assert(
+    probe.countBeatersFor(opp, bestTrump, "copas", "oros", ctx) === 1,
+    "un rival sin vacío probado puede pisar un triunfo si falta al palo de salida",
+  );
+}
+
 /* --------------------------------------------------------------------------
    5. Full AI-vs-AI matches
    -------------------------------------------------------------------------- */
